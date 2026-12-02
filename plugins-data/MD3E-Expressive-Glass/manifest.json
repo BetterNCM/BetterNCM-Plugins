@@ -1,0 +1,22 @@
+{
+  "$schema": "https://raw.githubusercontent.com/BetterNCM/BetterNCM-Plugins/refs/heads/master/manifest-schema.json",
+  "manifest_version": 1,
+  "name": "MD3E Expressive Glass",
+  "slug": "md3e-glass-theme",
+  "version": "1.0.0-pre-release",
+  "author": "nicochanyo",
+  "author_link": "https://github.com/nicochanyo",
+  "description": "適用於網易雲音樂 v3 的毛玻璃與 Material 3 風格主題，提供動態極光與專輯背景、逐字歌詞、動態取色及自訂外觀控制面板。",
+  "preview": "preview.jpg",
+  "betterncm_version": ">=1.0.0",
+  "ncm-version-req": ">=3.0.0",
+  "ncm3-compatible": true,
+  "type": "theme",
+  "injects": {
+    "Main": [
+      {
+        "file": "main.js"
+      }
+    ]
+  }
+}
