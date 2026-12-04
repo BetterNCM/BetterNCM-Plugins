@@ -130,6 +130,7 @@
 });
 
 
+
 (function (root, factory) {
   const core = typeof module === "object" && module.exports ? require("./core.js") : root.BNCMDailyHistoryCore;
   const api = factory(core);
@@ -424,6 +425,7 @@
   }
   return { DAILY, HISTORY, isDaily, isHistory, captureRequire, findTool, runEffect, attach };
 });
+
 
 
 (function (root, factory) {
@@ -771,6 +773,7 @@
 });
 
 
+
 (function () {
   "use strict";
   const Core = globalThis.BNCMDailyHistoryCore;
@@ -894,8 +897,8 @@
     view.appendChild(el("h2", "日推本地记录"));
     const links = el("p");
     for (const [label, url] of [
-      ["查看源码", "https://github.com/Etern17y-maker/NCM-daily-recommend-history"],
-      ["反馈问题", "https://github.com/Etern17y-maker/NCM-daily-recommend-history/issues"]
+      ["查看源码", "https://github.com/Etern17y1337/NCM-daily-recommend-history"],
+      ["反馈问题", "https://github.com/Etern17y1337/NCM-daily-recommend-history/issues"]
     ]) {
       const link = el("a", label);
       link.href = url;
@@ -1018,7 +1021,7 @@
       if (badge) badge.remove();
       configViews.clear();
     },
-    diagnostics() { return { version: "2.2", connected: !!connection, message, error: lastError,
+    diagnostics() { return { version: "2.2.1", connected: !!connection, message, error: lastError,
       path: connection ? connection.history.location.pathname : location.pathname,
       localDates: archive.dates(currentUid()), client: "3.1.42 adapter" }; }
   };
