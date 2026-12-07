@@ -35,6 +35,7 @@
 	const RE_RUBY_BASE = new RegExp(`[0-9０-９]*[${KANJI}][${KANJI}ぁ-ゖァ-ヺー]*$`);
 	const RE_KANJI_BASE = new RegExp(`[0-9０-９]*[${KANJI}]+$`);
 	const RE_PAREN = /[（(][^（）()]*[）)]/g;
+	const RE_FOREIGN_RUBY_BASE = /(?:(?![\p{Script=Han}\p{Script_Extensions=Hiragana}\p{Script_Extensions=Katakana}])[\p{L}\p{M}\u200C\u200D])+$/u;
 	const KATAKANA = 'ァ-ヺヽヾヿㇰ-ㇿｦ-ﾟ';
 	const RE_KATAKANA = new RegExp(`[${KATAKANA}]`);
 	const RE_KATAKANA_RUN = new RegExp(`[${KATAKANA}ーｰ－-]+`, 'g');
@@ -780,6 +781,7 @@
 		}
 		if (s.fixed) out.fixed = true;
 		if (s.inlineKana === 'katakana') out.inlineKana = 'katakana';
+		if (s.inlineForeign) out.inlineForeign = true;
 		if (s.inlineLatin) out.inlineLatin = true;
 		if (s.katakana) out.katakana = true;
 		if (s.hidden) out.hidden = true;
@@ -1101,7 +1103,7 @@
 	function segmentsFromDictionary(tokenizer,text,opts={}) {
 		const raw=tokensToSegments(tokenizeForReading(tokenizer,text),{...opts,inlineRuby:false});
 		const notes=inlineRubyRanges(text,raw);
-		if(notes.some(r=>r.script!=='latin'&&(!r.confirmed||readingBefore(raw,r.mid,r.rt,r.from)===null))&&text.length<=4096) {
+		if(notes.some(r=>!r.foreignBase&&r.script!=='latin'&&(!r.confirmed||readingBefore(raw,r.mid,r.rt,r.from)===null))&&text.length<=4096) {
 			const bases=new Map(inlineRubyRanges(text).map(r=>[r.mid,r.from]));
 			// YRC can interrupt an inflected word: 揺(ゆ)れる becomes a noun
 			// 揺(ゆら) if tokenized literally. Check the uninterrupted word first;
@@ -1125,7 +1127,7 @@
 			const location=at=>{let lo=0,hi=offsets.length;while(lo<hi){const mid=(lo+hi)>>1;if(offsets[mid]<at)lo=mid+1;else hi=mid;}return lo;};
 			let inflectionChecks=0;
 			for(const r of notes) {
-				if(r.script==='latin')continue;
+				if(r.foreignBase||r.script==='latin')continue;
 				const end=location(r.mid),start=readingBefore(context,end,r.rt,location(bases.get(r.mid)));
 				if(start===null) {
 					if(r.confirmed)continue; // Keep a deliberate special reading's full base.
@@ -1219,6 +1221,11 @@
 			const rt=katakana?written:toHiragana(written);
 			if(!rt || !/^[ぁ-ゖァ-ヺー]+$/.test(rt) || rt.length>256)continue;
 			const prefix=text.slice(0,m.index).replace(/\s+$/u,''),base=RE_RUBY_BASE.exec(prefix);
+			const foreignBase=katakana&&RE_FOREIGN_RUBY_BASE.exec(prefix);
+			if(foreignBase&&/^\p{L}/u.test(foreignBase[0])&&!backingSound(rt)) {
+				output.push({from:foreignBase.index,mid:prefix.length,open:m.index,to:m.index+m[0].length,rt,confirmed:true,script:'katakana',foreignBase:true});
+				continue;
+			}
 			if(!base)continue;
 			// Both scripts can supply a special reading: 霊(まぼろし), 旋律(メロディ).
 			// Do not require that reading to agree with the source being corrected.
@@ -1267,7 +1274,13 @@
 		for(const p of copySegments(segs,notes.flatMap(r=>preserve?[r.mid,r.to]:[r.from,r.mid,r.to]))) {
 			const r=notes.find(r=>p.start>=(preserve?r.mid:r.from)&&p.start<r.to);
 			if(!r)out.push(stripSegment(p));
-			else if(!preserve&&p.start===r.from)out.push({text:text.slice(r.from,r.mid),rt:r.script==='latin'?r.rt:r.script==='katakana'?toKatakana(r.rt):kanaFn(toKatakana(r.rt)),at:r.from,fixed:true,...(r.script==='katakana'?{inlineKana:'katakana'}:r.script==='latin'?{inlineLatin:true,katakana:true}:{})});
+			else if(!preserve&&p.start===r.from) {
+				const base={text:text.slice(r.from,r.mid),rt:r.script==='latin'?r.rt:r.script==='katakana'?toKatakana(r.rt):kanaFn(toKatakana(r.rt)),at:r.from,fixed:true};
+				if(r.script==='katakana')base.inlineKana='katakana';
+				if(r.script==='latin')Object.assign(base,{inlineLatin:true,katakana:true});
+				if(r.foreignBase)base.inlineForeign=true;
+				out.push(base);
+			}
 			else if(p.start===r.mid)out.push({text:text.slice(r.mid,r.to),hidden:true});
 		}
 		return out.map(s=>s.text).join('')===text?out:null;
@@ -1352,6 +1365,7 @@
 		KANJI_RANGE: KANJI,
 		LOOKUP_VARIANTS,
 		hasKanji: (s) => RE_HAS_KANJI.test(s),
+		hasForeignBaseRuby: (s) => /[（(]/.test(s) && inlineRubyRanges(s).some(r=>r.foreignBase),
 		hasKatakana: (s) => RE_KATAKANA.test(s),
 		englishReading,
 		latinRubyRanges,

@@ -13,11 +13,11 @@
 
 	const LOG = '[jp-furigana-plus]';
 	// 改了实现就换一下，方便确认插件到底有没有被重新加载（JPFuriganaPlus.build）
-	const BUILD = 'standalone-1.6.4';
+	const BUILD = 'standalone-1.6.5';
 	const REPO_URL = 'https://github.com/CarrotLouis/jp-furigana';
 	const CONFIG_KEY = 'jp-furigana-plus.config';
 	// 注音算法改了就换 key，让旧缓存自然失效
-	const CACHE_KEY = 'jp-furigana-plus.cache.v10';
+	const CACHE_KEY = 'jp-furigana-plus.cache.v12';
 	const CACHE_LIMIT = 4000;
 
 	const DEFAULTS = {
@@ -219,7 +219,7 @@
 	const cache = new Map();
 	try {
 		localStorage.removeItem('jp-furigana-plus.cache.v3'); // obsolete results could include missing readings
-		for(const version of ['v4','v5','v6','v7','v8','v9'])localStorage.removeItem(CACHE_KEY.replace(/v10$/,version));
+		for(const version of ['v4','v5','v6','v7','v8','v9','v10','v11'])localStorage.removeItem(CACHE_KEY.replace(/v12$/,version));
 		const raw = JSON.parse(localStorage.getItem(CACHE_KEY));
 		if (raw && typeof raw === 'object')
 			for (const k of Object.keys(raw)) cache.set(k, raw[k]);
@@ -659,7 +659,7 @@
 	/** 这一行要不要跳过（不注音）。制作信息的判定见 furigana.js 的 isCreditLine */
 	function shouldSkipLine(text) {
 		if (config.skipCredits && FuriganaPlusCore.isCreditLine(text)) return true;
-		if (config.skipNoKanaLines && !FuriganaPlusCore.hasKana(text)) return true;
+		if (config.skipNoKanaLines && !FuriganaPlusCore.hasKana(text) && !FuriganaPlusCore.hasForeignBaseRuby(text)) return true;
 		return false;
 	}
 
@@ -951,13 +951,13 @@
 	function groupHosts(hosts, lens, segments) {
 		// 落在注音词内部的位置 = 不能从这里切开
 		const unsafe = new Set();
-		const fullKatakana = new Set();
+		const wholeWords = new Set();
 		let p = 0;
 		for (const seg of segments) {
 			const start = p;
 			p += seg.text.length;
 			if (!seg.rt && !seg.edit) continue;
-			for (let i = start + 1; i < p; i++) { unsafe.add(i); if(seg.katakana)fullKatakana.add(i); }
+			for (let i = start + 1; i < p; i++) { unsafe.add(i); if(seg.katakana||seg.inlineForeign)wholeWords.add(i); }
 		}
 
 		const groups = [];
@@ -968,7 +968,7 @@
 			cur.hosts.push(hosts[i]);
 			pos += lens[i];
 			cur.to = pos;
-			const straddles = unsafe.has(pos) && (cur.to - cur.from < MAX_MERGE || fullKatakana.has(pos));
+			const straddles = unsafe.has(pos) && (cur.to - cur.from < MAX_MERGE || wholeWords.has(pos));
 			if (straddles && i < hosts.length - 1) continue; // 切在词中间，把下一个也并进来
 			groups.push(cur);
 			cur = null;
@@ -1057,7 +1057,7 @@
 			segments = externalClient.segments(text, config.kana, getSegmentsFromRomaji);
 			if (segments) source = 'external';
 		}
-		if(!segments && !FuriganaPlusCore.hasKanji(text) && !FuriganaPlusCore.hasKatakana(text))return {segments:[{text}],source:null};
+		if(!segments && !FuriganaPlusCore.hasKanji(text) && !FuriganaPlusCore.hasKatakana(text) && !FuriganaPlusCore.hasForeignBaseRuby(text))return {segments:[{text}],source:null};
 		if (!segments && (config.readingSource === 'romaji' || config.readingSource === 'external') && state.apiRomaji) {
 			const romaji = getRomaji(text);
 			if (romaji) { segments = getSegmentsFromRomaji(text, romaji); if (segments) source = 'romaji'; }
@@ -1081,7 +1081,7 @@
 			line.__fgHosts = [];
 			return false;
 		}
-		if (!FuriganaPlusCore.hasKanji(text) && !FuriganaPlusCore.hasKatakana(text) && config.readingSource !== 'external') {
+		if (!FuriganaPlusCore.hasKanji(text) && !FuriganaPlusCore.hasKatakana(text) && !FuriganaPlusCore.hasForeignBaseRuby(text) && config.readingSource !== 'external') {
 			line.__fgText = text;
 			line.__fgHosts = [];
 			return false;
