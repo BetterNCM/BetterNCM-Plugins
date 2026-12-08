@@ -3,7 +3,7 @@
   "manifest_version": 1,
   "name": "MD3E Expressive Glass",
   "slug": "md3e-glass-theme",
-  "version": "1.0.0-pre-release",
+  "version": "1.0.12",
   "author": "nicochanyo",
   "author_link": "https://github.com/nicochanyo",
   "description": "適用於網易雲音樂 v3 的毛玻璃與 Material 3 風格主題，提供動態極光與專輯背景、逐字歌詞、動態取色及自訂外觀控制面板。",

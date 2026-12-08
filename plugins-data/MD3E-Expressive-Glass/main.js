@@ -1,5 +1,5 @@
 /*!
- * MD3E Expressive Glass v1.0.0-pre-release
+ * MD3E Expressive Glass v1.0.12
  * BetterNCM Theme Plugin for NetEase CloudMusic v3 (Chromium 91+)
  */
 (function () {
@@ -43,7 +43,7 @@ MD3E.Config = (function () {
     colorScheme: 'expressive',   // 'expressive' | 'vibrant' | 'tonal-spot' | 'fidelity'
     presetId: 'electric-violet',
     customSeedHex: '#9b7cff',
-    nativeMenuTint: true,
+    nativeMenuTint: false,
 
     // 毛玻璃質感
     glassQuality: 'balanced',    // 'ultra-fast' | 'balanced' | 'deep-frost'
@@ -59,10 +59,18 @@ MD3E.Config = (function () {
     vinylGlass: true,
     appleMusicPlayer: true,
     lyricBlur: true,
+    lyricShadow: true,
+    playerCustomBg: true,
     playerBgMode: 'cover-mesh',  // 'cover-mesh' | 'theme-bg'
     playerBgBrightness: 100,     // 40 - 160 %
     playerBgContrast: 100,       // 50 - 160 %
     playerBgScrim: 38,           // 0 - 85 %
+    bgAudioReactive: false,
+    bgAudioIntensity: 100,       // 20 - 160 %
+    lyricAmllTtml: false,
+    lyricDuetAlign: true,
+    lyricBgVocals: true,
+    lyricRomaji: false,
     filmGrain: false,
     hideLogo: false,
     perfBoost: true,
@@ -169,9 +177,18 @@ MD3E.Config = (function () {
     next.sidebarOpacity = clampNumber(next.sidebarOpacity, 0, 80, DEFAULT_CONFIG.sidebarOpacity);
     next.sidebarBrightness = clampNumber(next.sidebarBrightness, 50, 150, DEFAULT_CONFIG.sidebarBrightness);
     next.lyricBlur = Boolean(next.lyricBlur);
+    next.lyricShadow = next.lyricShadow !== false;
+    next.playerCustomBg = next.playerCustomBg !== false;
+    next.appleMusicPlayer = true;
     next.playerBgBrightness = clampNumber(next.playerBgBrightness, 40, 160, DEFAULT_CONFIG.playerBgBrightness);
     next.playerBgContrast = clampNumber(next.playerBgContrast, 50, 160, DEFAULT_CONFIG.playerBgContrast);
     next.playerBgScrim = clampNumber(next.playerBgScrim, 0, 85, DEFAULT_CONFIG.playerBgScrim);
+    next.bgAudioReactive = false;
+    next.bgAudioIntensity = clampNumber(next.bgAudioIntensity, 20, 160, DEFAULT_CONFIG.bgAudioIntensity);
+    next.lyricAmllTtml = Boolean(next.lyricAmllTtml);
+    next.lyricDuetAlign = next.lyricDuetAlign !== false;
+    next.lyricBgVocals = next.lyricBgVocals !== false;
+    next.lyricRomaji = Boolean(next.lyricRomaji);
     if (typeof next.customSeedHex !== 'string' || !/^#[0-9a-fA-F]{6}$/.test(next.customSeedHex)) {
       next.customSeedHex = DEFAULT_CONFIG.customSeedHex;
     }
@@ -370,6 +387,8 @@ MD3E.I18n = (function () {
       'bg.auroraContrast': '極光對比',
       'bg.auroraSpeed': '流動速度',
       'bg.auroraFps': '動態幀率',
+      'bg.playerCustomBg': '啟用 MD3E 播放頁背景',
+      'bg.playerCustomBgDesc': '接管常規黑膠／大封面背景；特殊動態主題將自動退讓',
       'bg.playerBgMode': '背景模式',
       'bg.playerCoverMesh': '封面漸層',
       'bg.playerThemeBg': '沿用主背景',
@@ -441,10 +460,12 @@ MD3E.I18n = (function () {
       'glass.floatingPlaybarDesc': '底部播放控制列改以圓角懸浮樣式顯示',
       'glass.vinylGlass': '播放頁介面融合',
       'glass.vinylGlassDesc': '統一播放頁與主視窗的毛玻璃視覺風格',
-      'glass.appleMusicPlayer': '大封面播放版面',
-      'glass.appleMusicPlayerDesc': '以大尺寸封面與逐字歌詞取代黑膠轉盤',
+      'glass.appleMusicPlayer': '以大封面取代「唱片封面」樣式',
+      'glass.appleMusicPlayerDesc': '於播放器模式選「唱片封面」時顯示大尺寸封面卡片，不影響黑膠與其他風格',
       'glass.lyricBlur': '非當前歌詞模糊',
       'glass.lyricBlurDesc': '對播放頁非當前演唱的歌詞套用柔和景深模糊',
+      'glass.lyricShadow': '當前歌詞陰影與光暈',
+      'glass.lyricShadowDesc': '為當前演唱歌詞（含逐字歌詞）套用陰影與發光效果，增強亮背景可讀性',
       'glass.filmGrain': '細微顆粒紋理',
       'glass.filmGrainDesc': '於背景疊加細微雜訊以平滑漸層過渡',
       'glass.hideLogo': '隱藏左上角標誌',
@@ -484,7 +505,45 @@ MD3E.I18n = (function () {
       'motion.modeShield': '已啟用 MD3E 蘋果風格播放舞台，為避免與原版黑膠封面衝突，已自動屏蔽播放器模式與樣式切換（如需使用原版樣式，請至控制中心關閉「大封面播放版面」）。',
       'motion.coverTitle': '點擊切換播放/暫停',
       'bg.noFileSelected': '未選取圖片檔案',
-      'bg.defaultCustomName': '自訂背景'
+      'bg.defaultCustomName': '自訂背景',
+
+      'stagePanel.title': 'MD3E 播放舞台選項',
+      'stagePanel.subtitle': '大封面模式開啟時，可在此調整音訊律動背景、AMLL 逐字歌詞、對唱與羅馬音（如需切換網易雲原版黑膠樣式，可於下方一鍵關閉大封面版面）。',
+      'stagePanel.disableStageBtn': '關閉大封面版面以使用原版樣式',
+      'stagePanel.audioReactive': '背景跟隨音訊律動',
+      'stagePanel.audioReactiveDesc': '隨音樂節拍與人聲動態律動（支援 WebAudio FFT 與歌詞節奏律動）',
+      'stagePanel.audioIntensity': '律動強度',
+      'stagePanel.audioModeFft': '即時 FFT',
+      'stagePanel.audioModeRhythm': '節奏律動',
+      'stagePanel.amllTtml': 'AMLL TTML 歌詞源',
+      'stagePanel.amllTtmlDesc': '從 amll-ttml-db.gbclstudio.cn 取得逐字歌詞（支援對唱與小字背景人聲）',
+      'stagePanel.duetAlign': '對唱左右雙聲道對齊',
+      'stagePanel.duetAlignDesc': '副唱行靠右對齊顯示，重疊對唱時同步高亮',
+      'stagePanel.bgVocals': '背景人聲小字（和聲）',
+      'stagePanel.bgVocalsDesc': '顯示括號和聲小字與逐字掃光效果',
+      'stagePanel.romaji': '顯示羅馬音音譯',
+      'stagePanel.romajiDesc': '同時顯示日/韓文羅馬音與翻譯字幕（優先讀取 AMLL / 網易雲羅馬音）',
+      'stagePanel.sourceTtml': '目前來源：AMLL TTML',
+      'stagePanel.sourceYrc': '目前來源：網易雲逐字',
+      'stagePanel.sourceLrc': '目前來源：網易雲原版',
+      'stagePanel.needTtmlHint': '對唱與背景人聲小字需搭配 AMLL TTML 歌詞源方能顯示',
+      'drawerStage.title': 'MD3E 舞台與背景',
+      'drawerStage.bgLabel': '播放頁背景',
+      'drawerStage.lyricLabel': '歌詞選項',
+      'drawerStage.bgMesh': '流光混色',
+      'drawerStage.bgTheme': '跟隨主題',
+      'drawerStage.bgNative': '主題原版',
+      'drawerStage.yieldHint': '原版特效背景',
+      'drawerStage.amCover': '大封面替換',
+      'drawerStage.audioReactive': '音訊律動',
+      'drawerStage.amllTtml': 'AMLL 歌詞',
+      'drawerStage.duet': '對唱分列',
+      'drawerStage.bgVocals': '和聲小字',
+      'drawerStage.romaji': '羅馬音',
+      'drawerStage.shadow': '歌詞陰影',
+      'drawerStage.intensity': '律動強度',
+      'drawerStage.fold': '收合',
+      'drawerStage.expand': '展開'
     },
 
     'zh-CN': {
@@ -550,6 +609,8 @@ MD3E.I18n = (function () {
       'bg.auroraContrast': '极光对比度',
       'bg.auroraSpeed': '流动速度',
       'bg.auroraFps': '动态帧率',
+      'bg.playerCustomBg': '启用 MD3E 播放页背景',
+      'bg.playerCustomBgDesc': '接管常规黑胶／大封面背景；特殊动态主题将自动退让',
       'bg.playerBgMode': '背景模式',
       'bg.playerCoverMesh': '封面渐变',
       'bg.playerThemeBg': '沿用主背景',
@@ -621,10 +682,12 @@ MD3E.I18n = (function () {
       'glass.floatingPlaybarDesc': '底部播放控制栏改为圆角悬浮样式显示',
       'glass.vinylGlass': '播放页界面融合',
       'glass.vinylGlassDesc': '统一播放页与主窗口的毛玻璃视觉风格',
-      'glass.appleMusicPlayer': '大封面播放布局',
-      'glass.appleMusicPlayerDesc': '用大尺寸封面与逐字歌词取代黑胶转盘',
+      'glass.appleMusicPlayer': '以大封面取代“唱片封面”样式',
+      'glass.appleMusicPlayerDesc': '在播放器模式选择“唱片封面”时显示大尺寸封面卡片，不影响黑胶与其他风格',
       'glass.lyricBlur': '非当前歌词模糊',
       'glass.lyricBlurDesc': '对播放页非当前演唱的歌词应用柔和景深模糊',
+      'glass.lyricShadow': '当前歌词阴影与光晕',
+      'glass.lyricShadowDesc': '为当前演唱歌词（含逐字歌词）应用阴影与发光效果，增强亮背景可读性',
       'glass.filmGrain': '细微颗粒纹理',
       'glass.filmGrainDesc': '在背景叠加细微噪点以平滑渐变过渡',
       'glass.hideLogo': '隐藏左上角标志',
@@ -664,7 +727,45 @@ MD3E.I18n = (function () {
       'motion.modeShield': '已启用 MD3E 苹果风格播放舞台，为避免与原版黑胶封面冲突，已自动屏蔽播放器模式与样式切换（如需使用原版样式，请前往控制中心关闭“大封面播放布局”）。',
       'motion.coverTitle': '点击切换播放/暂停',
       'bg.noFileSelected': '未选择图片文件',
-      'bg.defaultCustomName': '自定义背景'
+      'bg.defaultCustomName': '自定义背景',
+
+      'stagePanel.title': 'MD3E 播放舞台选项',
+      'stagePanel.subtitle': '大封面模式开启时，可在此调整音频律动背景、AMLL 逐字歌词、对唱与罗马音（如需切换网易云原版黑胶样式，可于下方一键关闭大封面布局）。',
+      'stagePanel.disableStageBtn': '关闭大封面布局以使用原版样式',
+      'stagePanel.audioReactive': '背景跟随音频律动',
+      'stagePanel.audioReactiveDesc': '随音乐节拍与人声动态律动（支持 WebAudio FFT 与歌词节奏律动）',
+      'stagePanel.audioIntensity': '律动强度',
+      'stagePanel.audioModeFft': '实时 FFT',
+      'stagePanel.audioModeRhythm': '节奏律动',
+      'stagePanel.amllTtml': 'AMLL TTML 歌词源',
+      'stagePanel.amllTtmlDesc': '从 amll-ttml-db.gbclstudio.cn 获取逐字歌词（支持对唱与小字背景人声）',
+      'stagePanel.duetAlign': '对唱左右双声道对齐',
+      'stagePanel.duetAlignDesc': '副唱行靠右对齐显示，重叠对唱时同步高亮',
+      'stagePanel.bgVocals': '背景人声小字（和声）',
+      'stagePanel.bgVocalsDesc': '显示括号和声小字与逐字扫光效果',
+      'stagePanel.romaji': '显示罗马音音译',
+      'stagePanel.romajiDesc': '同时显示日/韩文罗马音与翻译字幕（优先读取 AMLL / 网易云罗马音）',
+      'stagePanel.sourceTtml': '当前来源：AMLL TTML',
+      'stagePanel.sourceYrc': '当前来源：网易云逐字',
+      'stagePanel.sourceLrc': '当前来源：网易云原版',
+      'stagePanel.needTtmlHint': '对唱与背景人声小字需配合 AMLL TTML 歌词源显示',
+      'drawerStage.title': 'MD3E 舞台与背景',
+      'drawerStage.bgLabel': '播放页背景',
+      'drawerStage.lyricLabel': '歌词选项',
+      'drawerStage.bgMesh': '流光混色',
+      'drawerStage.bgTheme': '跟随主题',
+      'drawerStage.bgNative': '主题原版',
+      'drawerStage.yieldHint': '原版特效背景',
+      'drawerStage.amCover': '大封面替换',
+      'drawerStage.audioReactive': '音频律动',
+      'drawerStage.amllTtml': 'AMLL 歌词',
+      'drawerStage.duet': '对唱分列',
+      'drawerStage.bgVocals': '和声小字',
+      'drawerStage.romaji': '罗马音',
+      'drawerStage.shadow': '歌词阴影',
+      'drawerStage.intensity': '律动强度',
+      'drawerStage.fold': '收起',
+      'drawerStage.expand': '展开'
     },
 
     'en': {
@@ -730,6 +831,8 @@ MD3E.I18n = (function () {
       'bg.auroraContrast': 'Aurora Contrast',
       'bg.auroraSpeed': 'Flow Speed',
       'bg.auroraFps': 'Frame Rate',
+      'bg.playerCustomBg': 'Enable MD3E Player Backdrop',
+      'bg.playerCustomBgDesc': 'Render MD3E backdrop in classic/cover stages; auto-yields for custom dynamic themes',
       'bg.playerBgMode': 'Background Mode',
       'bg.playerCoverMesh': 'Cover Gradient',
       'bg.playerThemeBg': 'Match Main BG',
@@ -801,10 +904,12 @@ MD3E.I18n = (function () {
       'glass.floatingPlaybarDesc': 'Display bottom playbar as a rounded floating pill',
       'glass.vinylGlass': 'Unified Player Glass',
       'glass.vinylGlassDesc': 'Unify player and main window frosted-glass aesthetics',
-      'glass.appleMusicPlayer': 'Large Cover Stage',
-      'glass.appleMusicPlayerDesc': 'Replace turntable with large cover art & synced word lyrics',
+      'glass.appleMusicPlayer': 'Large Cover for "Album Cover" Mode',
+      'glass.appleMusicPlayerDesc': 'Replace native "唱片封面" with Large Cover card without blocking turntable/effect modes',
       'glass.lyricBlur': 'Non-Active Lyric Blur',
       'glass.lyricBlurDesc': 'Apply soft blur to non-active lyric lines on the player stage',
+      'glass.lyricShadow': 'Active Lyric Shadow & Glow',
+      'glass.lyricShadowDesc': 'Apply drop shadow and soft glow to active lyrics (including word-by-word lyrics)',
       'glass.filmGrain': 'Subtle Film Grain',
       'glass.filmGrainDesc': 'Overlay fine grain texture to smooth out gradient banding',
       'glass.hideLogo': 'Hide Top-Left Logo',
@@ -844,7 +949,45 @@ MD3E.I18n = (function () {
       'motion.modeShield': 'MD3E Large Cover Stage is active. Native turntable modes are disabled to prevent layout conflicts (disable "Large Cover Stage" in Control Center to restore).',
       'motion.coverTitle': 'Click to Play / Pause',
       'bg.noFileSelected': 'No image file selected',
-      'bg.defaultCustomName': 'Custom Wallpaper'
+      'bg.defaultCustomName': 'Custom Wallpaper',
+
+      'stagePanel.title': 'MD3E Stage Options',
+      'stagePanel.subtitle': 'Configure audio-reactive backdrop, AMLL TTML lyrics, duet alignment, background vocals, and romaji here. Disable Large Cover Stage below anytime to use native turntable skins.',
+      'stagePanel.disableStageBtn': 'Turn Off Large Cover Stage for Native Modes',
+      'stagePanel.audioReactive': 'Audio-Reactive Backdrop',
+      'stagePanel.audioReactiveDesc': 'Pulse fluid backdrop & cover glow to music beat (WebAudio FFT / lyric rhythm)',
+      'stagePanel.audioIntensity': 'Pulse Intensity',
+      'stagePanel.audioModeFft': 'Live FFT',
+      'stagePanel.audioModeRhythm': 'Rhythm Sync',
+      'stagePanel.amllTtml': 'AMLL TTML Lyric Source',
+      'stagePanel.amllTtmlDesc': 'Fetch syllable TTML lyrics from amll-ttml-db.gbclstudio.cn (supports duets & backing vocals)',
+      'stagePanel.duetAlign': 'Duet Left/Right Alignment',
+      'stagePanel.duetAlignDesc': 'Align secondary vocalist lines to the right and highlight overlapping duets',
+      'stagePanel.bgVocals': 'Background Vocals (Small Text)',
+      'stagePanel.bgVocalsDesc': 'Render parenthesized backing vocals (x-bg) with syllable sweep',
+      'stagePanel.romaji': 'Show Romaji / Romanization',
+      'stagePanel.romajiDesc': 'Display romanization alongside original lyrics and translation',
+      'stagePanel.sourceTtml': 'Source: AMLL TTML',
+      'stagePanel.sourceYrc': 'Source: NCM YRC',
+      'stagePanel.sourceLrc': 'Source: NCM Native',
+      'stagePanel.needTtmlHint': 'Duet & backing vocals require AMLL TTML source when available',
+      'drawerStage.title': 'MD3E Stage & Backdrop',
+      'drawerStage.bgLabel': 'Stage Backdrop',
+      'drawerStage.lyricLabel': 'Lyrics',
+      'drawerStage.bgMesh': 'Fluid Mesh',
+      'drawerStage.bgTheme': 'Follow Theme',
+      'drawerStage.bgNative': 'Native BG',
+      'drawerStage.yieldHint': 'Native FX BG',
+      'drawerStage.amCover': 'Large Cover',
+      'drawerStage.audioReactive': 'Audio Pulse',
+      'drawerStage.amllTtml': 'AMLL TTML',
+      'drawerStage.duet': 'Duet Split',
+      'drawerStage.bgVocals': 'BG Vocals',
+      'drawerStage.romaji': 'Romaji',
+      'drawerStage.shadow': 'Lyric Shadow',
+      'drawerStage.intensity': 'Pulse',
+      'drawerStage.fold': 'Collapse',
+      'drawerStage.expand': 'Expand'
     }
   };
 
@@ -1544,6 +1687,8 @@ MD3E.BgManager = (function () {
   var blurMipCanvas = null;
   var blurPyramidCanvas = null;
   var playerMeshCanvas = null;
+  var coverUploadCanvas = null;
+  var coverUploadCtx = null;
   var floatSampleCanvas = null;
   var floatBlurBufR = null;
   var floatBlurBufG = null;
@@ -1562,11 +1707,17 @@ MD3E.BgManager = (function () {
   var playerBakeTimer = null;
   var releaseSourceImgTimer = null;
   var parallaxEnabled = false;
+  var parallaxBound = false;
   var currentObjectUrls = {};
   var onWallpaperColorCb = null;
   var parallaxRaf = null;
   var targetPx = 0;
   var targetPy = 0;
+  var parallaxWinW = typeof window !== 'undefined' ? (window.innerWidth || 1) : 1;
+  var parallaxWinH = typeof window !== 'undefined' ? (window.innerHeight || 1) : 1;
+  var lastParallaxAt = 0;
+  var lastCommittedPx = -999;
+  var lastCommittedPy = -999;
   var mainAuroraOrbs = [];
   var playerAuroraOrbs = [];
   var auroraRafId = null;
@@ -1598,6 +1749,19 @@ MD3E.BgManager = (function () {
   var playerFluidEngine = null;
   var lastPlayerFluidCoverUrl = '';
   var isPlaybackActive = null;
+  var audioReactiveMode = 'off';
+  var audioCtx = null;
+  var audioAnalyser = null;
+  var audioFreqBuf = null;
+  var connectedAudioEls = typeof WeakSet !== 'undefined' ? new WeakSet() : null;
+  var audioPulseSmoothed = 0;
+  var audioBassAvg = 0.25;
+  var vocalImpulse = 0;
+  var lastAudioProbePerf = 0;
+  var audioProbeMisses = 0;
+  var lastAudioPulseStr = '';
+  var cachedCoverGlowEl = null;
+  var trackTempoBpm = 112;
 
   function hasBetterNcmFs() {
     return typeof betterncm !== 'undefined' && betterncm && betterncm.fs &&
@@ -1918,6 +2082,7 @@ MD3E.BgManager = (function () {
       'out vec4 fragColor;\n' +
       'uniform float uTime;\n' +
       'uniform float uWarpAmp;\n' +
+      'uniform float uAudioPulse;\n' +
       'uniform vec3 uColor0;\n' +
       'uniform vec3 uColor1;\n' +
       'uniform vec3 uColor2;\n' +
@@ -1951,8 +2116,8 @@ MD3E.BgManager = (function () {
       '  float w1 = exp(-dot(d1, d1) * 4.8) * uBandAlpha.x;\n' +
       '  float w2 = exp(-dot(d2, d2) * 4.4) * uBandAlpha.y;\n' +
       '  float w3 = exp(-dot(d3, d3) * 4.6) * uBandAlpha.z;\n' +
-      '  float wSum = w1 + w2 + w3;\n' +
-      '  float cov = clamp(wSum, 0.0, 0.94);\n' +
+      '  float wSum = (w1 + w2 + w3) * (1.0 + uAudioPulse * 0.24);\n' +
+      '  float cov = clamp(wSum, 0.0, 0.96);\n' +
       '  vec3 accentLab = (uColor1 * w1 + uColor2 * w2 + uColor3 * w3) / max(wSum, 0.0001);\n' +
       '  vec3 lab = mix(uColor0, accentLab, smoothstep(0.0, 0.94, cov));\n' +
       '  fragColor = vec4(oklabToSrgb(lab), 1.0);\n' +
@@ -1968,6 +2133,7 @@ MD3E.BgManager = (function () {
       'uniform float uMix;\n' +
       'uniform float uTime;\n' +
       'uniform float uWarpAmp;\n' +
+      'uniform float uAudioPulse;\n' +
       'vec3 samplePreBlur(sampler2D tex, vec2 uv) {\n' +
       '  vec3 sum = texture(tex, clamp(uv, 0.01, 0.99)).rgb * 4.0;\n' +
       '  sum += texture(tex, clamp(uv + vec2(-0.055, -0.055), 0.01, 0.99)).rgb * 2.0;\n' +
@@ -1981,13 +2147,18 @@ MD3E.BgManager = (function () {
       '  return sum / 16.0;\n' +
       '}\n' +
       'void main() {\n' +
-      '  float mx = sin(uTime * 0.45) * 0.028 * uWarpAmp;\n' +
-      '  float my = cos(uTime * 0.36) * 0.025 * uWarpAmp;\n' +
-      '  float sc = 0.84 - sin(uTime * 0.30) * 0.03 * uWarpAmp;\n' +
+      '  float amp = uWarpAmp * (1.0 + uAudioPulse * 0.65);\n' +
+      '  float mx = sin(uTime * 0.45) * 0.028 * amp;\n' +
+      '  float my = cos(uTime * 0.36) * 0.025 * amp;\n' +
+      '  float sc = 0.84 - sin(uTime * 0.30) * 0.03 * uWarpAmp - uAudioPulse * 0.042;\n' +
       '  vec2 uv = (vUv - 0.5) * vec2(sc, sc * 0.82) + 0.5 + vec2(mx, my);\n' +
       '  vec2 flipped = vec2(uv.x, 1.0 - uv.y);\n' +
-      '  vec3 prevCol = samplePreBlur(uTexPrev, flipped);\n' +
       '  vec3 currCol = samplePreBlur(uTexCurr, flipped);\n' +
+      '  if (uMix >= 0.999) {\n' +
+      '    fragColor = vec4(currCol, 1.0);\n' +
+      '    return;\n' +
+      '  }\n' +
+      '  vec3 prevCol = samplePreBlur(uTexPrev, flipped);\n' +
       '  fragColor = vec4(mix(prevCol, currCol, smoothstep(0.0, 1.0, uMix)), 1.0);\n' +
       '}\n';
 
@@ -2183,6 +2354,7 @@ MD3E.BgManager = (function () {
           prog: progAurora,
           uTime: gl.getUniformLocation(progAurora, 'uTime'),
           uWarpAmp: gl.getUniformLocation(progAurora, 'uWarpAmp'),
+          uAudioPulse: gl.getUniformLocation(progAurora, 'uAudioPulse'),
           uColor0: gl.getUniformLocation(progAurora, 'uColor0'),
           uColor1: gl.getUniformLocation(progAurora, 'uColor1'),
           uColor2: gl.getUniformLocation(progAurora, 'uColor2'),
@@ -2195,7 +2367,8 @@ MD3E.BgManager = (function () {
           uTexCurr: gl.getUniformLocation(progCoverMesh, 'uTexCurr'),
           uMix: gl.getUniformLocation(progCoverMesh, 'uMix'),
           uTime: gl.getUniformLocation(progCoverMesh, 'uTime'),
-          uWarpAmp: gl.getUniformLocation(progCoverMesh, 'uWarpAmp')
+          uWarpAmp: gl.getUniformLocation(progCoverMesh, 'uWarpAmp'),
+          uAudioPulse: gl.getUniformLocation(progCoverMesh, 'uAudioPulse')
         },
         down: {
           prog: progDown,
@@ -2244,19 +2417,21 @@ MD3E.BgManager = (function () {
 
     if (!initResources()) return null;
 
+    function onContextLost(ev) {
+      if (ev && typeof ev.preventDefault === 'function') ev.preventDefault();
+      state.contextLost = true;
+      state.ready = false;
+      if (opts && typeof opts.onLost === 'function') opts.onLost();
+    }
+    function onContextRestored() {
+      state.contextLost = false;
+      if (initResources()) {
+        if (opts && typeof opts.onRestored === 'function') opts.onRestored();
+      }
+    }
     if (typeof canvas.addEventListener === 'function') {
-      canvas.addEventListener('webglcontextlost', function (ev) {
-        if (ev && typeof ev.preventDefault === 'function') ev.preventDefault();
-        state.contextLost = true;
-        state.ready = false;
-        if (opts && typeof opts.onLost === 'function') opts.onLost();
-      }, false);
-      canvas.addEventListener('webglcontextrestored', function () {
-        state.contextLost = false;
-        if (initResources()) {
-          if (opts && typeof opts.onRestored === 'function') opts.onRestored();
-        }
-      }, false);
+      canvas.addEventListener('webglcontextlost', onContextLost, false);
+      canvas.addEventListener('webglcontextrestored', onContextRestored, false);
     }
 
     function setPalette(palette, instant) {
@@ -2305,13 +2480,31 @@ MD3E.BgManager = (function () {
       var h = img.naturalHeight || img.videoHeight || img.height || 0;
       if (!(w > 0 && h > 0)) return false;
 
+      var uploadSrc = img;
       try {
+        if ((w > 128 || h > 128) && typeof document !== 'undefined' && typeof document.createElement === 'function') {
+          try {
+            if (!coverUploadCanvas) {
+              coverUploadCanvas = document.createElement('canvas');
+              coverUploadCanvas.width = 128;
+              coverUploadCanvas.height = 128;
+              coverUploadCtx = coverUploadCanvas.getContext ? coverUploadCanvas.getContext('2d') : null;
+            }
+            if (coverUploadCtx && typeof coverUploadCtx.drawImage === 'function') {
+              coverUploadCtx.clearRect(0, 0, 128, 128);
+              coverUploadCtx.drawImage(img, 0, 0, 128, 128);
+              uploadSrc = coverUploadCanvas;
+            }
+          } catch (downErr) {
+            uploadSrc = img;
+          }
+        }
         gl.activeTexture(gl.TEXTURE0);
         if (!state.coverLoaded || instant) {
           gl.bindTexture(gl.TEXTURE_2D, glRes.coverTexPrev);
-          gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, img);
+          gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, uploadSrc);
           gl.bindTexture(gl.TEXTURE_2D, glRes.coverTexCurr);
-          gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, img);
+          gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, uploadSrc);
           state.coverMix = 1.0;
           state.coverCrossfading = false;
           state.coverLoaded = true;
@@ -2320,7 +2513,7 @@ MD3E.BgManager = (function () {
           glRes.coverTexPrev = glRes.coverTexCurr;
           glRes.coverTexCurr = tmp;
           gl.bindTexture(gl.TEXTURE_2D, glRes.coverTexCurr);
-          gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, img);
+          gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, uploadSrc);
           state.coverMix = 0.0;
           state.coverCrossfading = true;
         }
@@ -2328,6 +2521,10 @@ MD3E.BgManager = (function () {
         state.dirty = true;
         return true;
       } catch (e) {
+        if (uploadSrc === coverUploadCanvas) {
+          coverUploadCanvas = null;
+          coverUploadCtx = null;
+        }
         try { gl.bindTexture(gl.TEXTURE_2D, null); } catch (ignore) {}
         return false;
       }
@@ -2375,11 +2572,13 @@ MD3E.BgManager = (function () {
         gl.uniform1f(glRes.coverMesh.uMix, state.coverMix);
         gl.uniform1f(glRes.coverMesh.uTime, Number(timeSec) || 0);
         gl.uniform1f(glRes.coverMesh.uWarpAmp, p.warpAmp != null ? p.warpAmp : 1.0);
+        gl.uniform1f(glRes.coverMesh.uAudioPulse, p.audioPulse != null ? p.audioPulse : 0.0);
         gl.drawArrays(gl.TRIANGLES, 0, 3);
       } else {
         gl.useProgram(glRes.aurora.prog);
         gl.uniform1f(glRes.aurora.uTime, Number(timeSec) || 0);
         gl.uniform1f(glRes.aurora.uWarpAmp, p.warpAmp != null ? p.warpAmp : 1.0);
+        gl.uniform1f(glRes.aurora.uAudioPulse, p.audioPulse != null ? p.audioPulse : 0.0);
         gl.uniform3f(glRes.aurora.uColor0, currLab[0], currLab[1], currLab[2]);
         gl.uniform3f(glRes.aurora.uColor1, currLab[3], currLab[4], currLab[5]);
         gl.uniform3f(glRes.aurora.uColor2, currLab[6], currLab[7], currLab[8]);
@@ -2441,6 +2640,40 @@ MD3E.BgManager = (function () {
       return state.morphing || state.coverCrossfading;
     }
 
+    function destroy() {
+      if (typeof canvas.removeEventListener === 'function') {
+        canvas.removeEventListener('webglcontextlost', onContextLost, false);
+        canvas.removeEventListener('webglcontextrestored', onContextRestored, false);
+      }
+      if (gl && glRes) {
+        try {
+          for (var i = 0; i < glRes.fbos.length; i++) {
+            if (typeof gl.deleteFramebuffer === 'function') gl.deleteFramebuffer(glRes.fbos[i].fbo);
+            if (typeof gl.deleteTexture === 'function') gl.deleteTexture(glRes.fbos[i].tex);
+          }
+          if (typeof gl.deleteTexture === 'function') {
+            gl.deleteTexture(glRes.coverTexPrev);
+            gl.deleteTexture(glRes.coverTexCurr);
+          }
+          if (glRes.vao && typeof gl.deleteVertexArray === 'function') {
+            gl.deleteVertexArray(glRes.vao);
+          }
+          if (typeof gl.deleteProgram === 'function') {
+            gl.deleteProgram(glRes.aurora.prog);
+            gl.deleteProgram(glRes.coverMesh.prog);
+            gl.deleteProgram(glRes.down.prog);
+            gl.deleteProgram(glRes.up.prog);
+            gl.deleteProgram(glRes.finalPass.prog);
+          }
+          var ext = typeof gl.getExtension === 'function' ? gl.getExtension('WEBGL_lose_context') : null;
+          if (ext && typeof ext.loseContext === 'function') ext.loseContext();
+        } catch (e) {}
+      }
+      glRes = null;
+      state.ready = false;
+      state.contextLost = true;
+    }
+
     return {
       isReady: function () { return state.ready && !state.contextLost; },
       isMorphing: function () { return state.morphing; },
@@ -2458,6 +2691,7 @@ MD3E.BgManager = (function () {
       markDirty: function () { state.dirty = true; },
       setPalette: setPalette,
       render: render,
+      destroy: destroy,
       _getLabs: function () { return { curr: currLab, target: targetLab }; }
     };
   }
@@ -2881,10 +3115,11 @@ MD3E.BgManager = (function () {
     if (hasMainFluid) {
       mainFluidEngine.setPalette(palette, !mainFluidEngine.hasTexture());
     }
-    if (playerFluidEngine && playerFluidEngine.isReady()) {
+    var hasPlayerFluid = Boolean(playerFluidEngine && playerFluidEngine.isReady());
+    if (hasPlayerFluid) {
       playerFluidEngine.setPalette(resolveDarkStagePalette(palette, curCfg), !playerFluidEngine.hasTexture());
     }
-    if (!hasMainFluid || (curCfg && curCfg.playerBgMode === 'theme-bg')) {
+    if (!hasMainFluid || (curCfg && curCfg.playerBgMode === 'theme-bg' && !hasPlayerFluid)) {
       applyBakedOrbTextures(palette);
     }
     if (!auroraLayerA || !auroraLayerB) return;
@@ -3672,6 +3907,7 @@ MD3E.BgManager = (function () {
 
       document.body.classList.toggle('md3e-bg-kenburns', Boolean(cfg.bgKenBurns) && cfg.motionIntensity !== 'reduced');
       parallaxEnabled = Boolean(cfg.bgParallax && cfg.motionIntensity === 'expressive');
+      syncParallaxListeners();
       if (!parallaxEnabled) {
         if (layerA) layerA.style.transform = '';
         if (layerB) layerB.style.transform = '';
@@ -3757,42 +3993,60 @@ MD3E.BgManager = (function () {
     }
   }
 
-  function initParallax() {
-    var winW = window.innerWidth || 1;
-    var winH = window.innerHeight || 1;
-    var lastParallaxAt = 0;
-    var lastCommittedPx = -999;
-    var lastCommittedPy = -999;
-    window.addEventListener('resize', function () {
-      winW = window.innerWidth || 1;
-      winH = window.innerHeight || 1;
-    }, { passive: true });
-    window.addEventListener('pointermove', function (ev) {
-      if (!parallaxEnabled || document.hidden || !currentUrl || document.body.classList.contains('md3e-vinyl-open')) return;
-      var nx = (ev.clientX / winW - 0.5) * -18;
-      var ny = (ev.clientY / winH - 0.5) * -12;
-      if (Math.abs(nx - lastCommittedPx) < 0.35 && Math.abs(ny - lastCommittedPy) < 0.35) return;
-      targetPx = nx;
-      targetPy = ny;
-      if (parallaxRaf === null) {
-        parallaxRaf = requestAnimationFrame(function () {
-          parallaxRaf = null;
-          var now = typeof performance !== 'undefined' && performance.now ? performance.now() : Date.now();
-          var curCfg = MD3E.Config.peek ? MD3E.Config.peek() : MD3E.Config.get();
-          var minStep = curCfg.perfBoost ? 48 : 32;
-          if (now - lastParallaxAt < minStep) return;
-          lastParallaxAt = now;
-          lastCommittedPx = targetPx;
-          lastCommittedPy = targetPy;
-          var activeL = (layerA && layerA.classList.contains('is-active')) ? layerA : layerB;
-          var isBaked = Boolean(activeL && activeL.classList.contains('is-baked'));
-          var overscale = isBaked ? '1.04' : (1.04 + curCfg.bgBlur * 0.0036).toFixed(3);
-          var tf = 'translate3d(' + targetPx.toFixed(1) + 'px, ' + targetPy.toFixed(1) + 'px, 0) scale(' + overscale + ')';
-          if (layerA && layerA.classList.contains('is-active')) layerA.style.transform = tf;
-          if (layerB && layerB.classList.contains('is-active')) layerB.style.transform = tf;
-        });
+  function onParallaxResize() {
+    parallaxWinW = window.innerWidth || 1;
+    parallaxWinH = window.innerHeight || 1;
+  }
+
+  function onParallaxPointerMove(ev) {
+    if (!parallaxEnabled || document.hidden || !currentUrl || document.body.classList.contains('md3e-vinyl-open')) return;
+    var nx = (ev.clientX / parallaxWinW - 0.5) * -18;
+    var ny = (ev.clientY / parallaxWinH - 0.5) * -12;
+    if (Math.abs(nx - lastCommittedPx) < 0.35 && Math.abs(ny - lastCommittedPy) < 0.35) return;
+    targetPx = nx;
+    targetPy = ny;
+    if (parallaxRaf === null) {
+      parallaxRaf = requestAnimationFrame(function () {
+        parallaxRaf = null;
+        var now = typeof performance !== 'undefined' && performance.now ? performance.now() : Date.now();
+        var curCfg = MD3E.Config.peek ? MD3E.Config.peek() : MD3E.Config.get();
+        var minStep = curCfg.perfBoost ? 48 : 32;
+        if (now - lastParallaxAt < minStep) return;
+        lastParallaxAt = now;
+        lastCommittedPx = targetPx;
+        lastCommittedPy = targetPy;
+        var activeL = (layerA && layerA.classList.contains('is-active')) ? layerA : layerB;
+        var isBaked = Boolean(activeL && activeL.classList.contains('is-baked'));
+        var overscale = isBaked ? '1.04' : (1.04 + curCfg.bgBlur * 0.0036).toFixed(3);
+        var tf = 'translate3d(' + targetPx.toFixed(1) + 'px, ' + targetPy.toFixed(1) + 'px, 0) scale(' + overscale + ')';
+        if (layerA && layerA.classList.contains('is-active')) layerA.style.transform = tf;
+        if (layerB && layerB.classList.contains('is-active')) layerB.style.transform = tf;
+      });
+    }
+  }
+
+  function syncParallaxListeners() {
+    if (typeof window === 'undefined' || typeof window.addEventListener !== 'function') return;
+    if (parallaxEnabled && !parallaxBound) {
+      parallaxBound = true;
+      onParallaxResize();
+      window.addEventListener('resize', onParallaxResize, { passive: true });
+      window.addEventListener('pointermove', onParallaxPointerMove, { passive: true });
+    } else if (!parallaxEnabled && parallaxBound) {
+      parallaxBound = false;
+      if (typeof window.removeEventListener === 'function') {
+        window.removeEventListener('resize', onParallaxResize);
+        window.removeEventListener('pointermove', onParallaxPointerMove);
       }
-    }, { passive: true });
+      if (parallaxRaf !== null && typeof cancelAnimationFrame === 'function') {
+        cancelAnimationFrame(parallaxRaf);
+        parallaxRaf = null;
+      }
+    }
+  }
+
+  function initParallax() {
+    syncParallaxListeners();
   }
 
   function ensurePlayerStageBg() {
@@ -4261,12 +4515,41 @@ MD3E.BgManager = (function () {
     });
   }
 
+  function isPlayerCustomBgAllowed(cfg) {
+    var c = cfg || (MD3E.Config.peek ? MD3E.Config.peek() : MD3E.Config.get());
+    if (!c || !c.vinylGlass || c.playerCustomBg === false) return false;
+    if (typeof document !== 'undefined' && document.body && document.body.classList) {
+      if (document.body.classList.contains('md3e-player-bg-native') ||
+          document.body.classList.contains('md3e-player-native-bg-yield')) {
+        return false;
+      }
+    }
+    return true;
+  }
+
   function syncPlayerStageBackground(coverUrl, cfg, thumbImg) {
     if (!cfg || !cfg.vinylGlass) return;
-    if (document.body.classList.contains('rnp-lyric-page-open') || document.body.classList.contains('refined-now-playing')) {
+    if (document.body.classList.contains('rnp-lyric-page-open')) {
       return;
     }
-    var isVinylVisible = document.body.classList.contains('md3e-vinyl-open') || document.body.classList.contains('vinyl-mode');
+    if (!isPlayerCustomBgAllowed(cfg)) {
+      pendingPlayerBg = null;
+      if (playerFluidEngine && typeof playerFluidEngine.destroy === 'function') {
+        playerFluidEngine.destroy();
+        playerFluidEngine = null;
+      }
+      if (playerFluidCanvas && playerFluidCanvas.parentNode) {
+        playerFluidCanvas.parentNode.removeChild(playerFluidCanvas);
+      }
+      playerFluidCanvas = null;
+      if (playerBgEl && playerBgEl.style) {
+        playerBgEl.style.display = 'none';
+      }
+      syncAuroraAnimationState();
+      return;
+    }
+    var isVinylVisible = !document.body.classList.contains('md3e-stage-keepalive-hidden') &&
+      (document.body.classList.contains('md3e-vinyl-open') || document.body.classList.contains('vinyl-mode'));
     if (!isVinylVisible) {
       pendingPlayerBg = { coverUrl: coverUrl, cfg: cfg, thumbImg: thumbImg || null };
       return;
@@ -4275,10 +4558,15 @@ MD3E.BgManager = (function () {
 
     var host = ensurePlayerStageBg();
     if (!host) return;
+    if (host.style && host.style.display === 'none') {
+      host.style.display = '';
+    }
 
     var mode = cfg.playerBgMode || 'cover-mesh';
+    host.classList.remove('is-theme-transparent');
     host.classList.toggle('is-cover-mesh', mode !== 'theme-bg');
-    var themeAuroraFluid = Boolean(mode === 'theme-bg' && !document.body.classList.contains('md3e-has-wallpaper'));
+    var hasWallpaper = document.body.classList.contains('md3e-has-wallpaper');
+    var themeAuroraFluid = Boolean(mode === 'theme-bg' && !hasWallpaper);
     var useFluid = Boolean((mode !== 'theme-bg' || themeAuroraFluid) && playerFluidEngine && playerFluidEngine.isReady());
     host.classList.toggle('is-webgl-fluid', useFluid);
 
@@ -4544,12 +4832,200 @@ MD3E.BgManager = (function () {
     return true;
   }
 
+  function updateTrackTempoSeed(seedStr) {
+    audioProbeMisses = 0;
+    if (!seedStr) return;
+    var hash = 0;
+    for (var i = 0; i < seedStr.length; i++) {
+      hash = ((hash * 31) + seedStr.charCodeAt(i)) & 0x7fffffff;
+    }
+    trackTempoBpm = 94 + (hash % 31);
+  }
+
+  function probeRealAudioSource() {
+    var tNow = nowPerf();
+    var backoffMs = audioProbeMisses >= 3 ? 30000 : (audioProbeMisses >= 1 ? 5000 : 1500);
+    if (tNow - lastAudioProbePerf < backoffMs) return Boolean(audioAnalyser);
+    lastAudioProbePerf = tNow;
+
+    if (typeof window !== 'undefined') {
+      var extAnalyser = window.__md3eAudioAnalyser ||
+        (window.LibFrontendPlay && window.LibFrontendPlay.analyser);
+      if (extAnalyser && typeof extAnalyser.getByteFrequencyData === 'function') {
+        audioAnalyser = extAnalyser;
+        audioProbeMisses = 0;
+        if (!audioFreqBuf || audioFreqBuf.length !== (extAnalyser.frequencyBinCount || 128)) {
+          audioFreqBuf = new Uint8Array(extAnalyser.frequencyBinCount || 128);
+        }
+        return true;
+      }
+    }
+
+    if (typeof document === 'undefined' || typeof window === 'undefined') {
+      audioProbeMisses++;
+      return false;
+    }
+    var AudioCtx = window.AudioContext || window.webkitAudioContext;
+    if (typeof AudioCtx !== 'function') {
+      audioProbeMisses++;
+      return false;
+    }
+
+    try {
+      var mediaEls = document.querySelectorAll('audio, video');
+      var activeEl = null;
+      for (var i = 0; i < mediaEls.length; i++) {
+        var el = mediaEls[i];
+        if (el && !el.paused && el.readyState >= 2) {
+          activeEl = el;
+          break;
+        }
+      }
+      if (!activeEl) {
+        if (!audioAnalyser) audioProbeMisses++;
+        return Boolean(audioAnalyser);
+      }
+      if (connectedAudioEls && connectedAudioEls.has(activeEl)) {
+        if (audioCtx && audioCtx.state === 'suspended' && typeof audioCtx.resume === 'function') {
+          audioCtx.resume().catch(function () {});
+        }
+        audioProbeMisses = 0;
+        return Boolean(audioAnalyser);
+      }
+      if (!audioCtx) audioCtx = new AudioCtx();
+      if (audioCtx.state === 'suspended' && typeof audioCtx.resume === 'function') {
+        audioCtx.resume().catch(function () {});
+      }
+      if (!audioAnalyser && typeof audioCtx.createAnalyser === 'function') {
+        audioAnalyser = audioCtx.createAnalyser();
+        audioAnalyser.fftSize = 256;
+        audioAnalyser.smoothingTimeConstant = 0.78;
+        audioFreqBuf = new Uint8Array(audioAnalyser.frequencyBinCount);
+      }
+      if (audioAnalyser && typeof audioCtx.createMediaElementSource === 'function') {
+        var srcNode = audioCtx.createMediaElementSource(activeEl);
+        srcNode.connect(audioAnalyser);
+        audioAnalyser.connect(audioCtx.destination);
+        if (connectedAudioEls) connectedAudioEls.add(activeEl);
+        audioProbeMisses = 0;
+        return true;
+      }
+    } catch (e) {}
+    if (!audioAnalyser) audioProbeMisses++;
+    return Boolean(audioAnalyser);
+  }
+
+  function pulseAudioImpulse(strength) {
+    var s = Math.max(0, Math.min(1, Number(strength) || 0));
+    if (s <= 0) return;
+    vocalImpulse = Math.min(1.0, Math.max(vocalImpulse, vocalImpulse * 0.35 + s * 0.75));
+  }
+
+  function sampleAudioEnergy(now, dtSec, cfg) {
+    var safeDt = Math.max(0.008, Math.min(0.2, Number(dtSec) || 0.033));
+    if (!cfg || !cfg.bgAudioReactive || cfg.motionIntensity === 'reduced' || !isPlaybackActiveNow()) {
+      audioPulseSmoothed *= Math.exp(-safeDt * 8);
+      vocalImpulse *= Math.exp(-safeDt * 7);
+      if (audioPulseSmoothed < 0.002) audioPulseSmoothed = 0;
+      if (vocalImpulse < 0.002) vocalImpulse = 0;
+      if (audioReactiveMode !== 'off' && (!cfg || !cfg.bgAudioReactive)) {
+        audioReactiveMode = 'off';
+      }
+      return audioPulseSmoothed;
+    }
+
+    var rawEnergy = 0;
+    var gotFft = false;
+    if (audioAnalyser && audioFreqBuf) {
+      try {
+        audioAnalyser.getByteFrequencyData(audioFreqBuf);
+        var bassSum = 0;
+        var bassBins = Math.min(6, audioFreqBuf.length);
+        for (var b = 1; b < bassBins; b++) {
+          bassSum += audioFreqBuf[b];
+        }
+        var midSum = 0;
+        var midEnd = Math.min(26, audioFreqBuf.length);
+        for (var m = bassBins; m < midEnd; m++) {
+          midSum += audioFreqBuf[m];
+        }
+        var bass = bassBins > 1 ? (bassSum / ((bassBins - 1) * 255)) : 0;
+        var mid = midEnd > bassBins ? (midSum / ((midEnd - bassBins) * 255)) : 0;
+        if (bass + mid > 0.015) {
+          gotFft = true;
+          audioReactiveMode = 'fft';
+          audioBassAvg = audioBassAvg * 0.92 + bass * 0.08;
+          var onset = Math.max(0, (bass - audioBassAvg * 1.04) * 2.4);
+          rawEnergy = Math.min(1.25, bass * 0.75 + mid * 0.35 + onset);
+        }
+      } catch (e) {}
+    }
+
+    if (!gotFft) {
+      probeRealAudioSource();
+      audioReactiveMode = 'rhythm';
+      var clockSec = (MD3E.LyricEngine && typeof MD3E.LyricEngine.getCurrentTimeMs === 'function')
+        ? (MD3E.LyricEngine.getCurrentTimeMs() / 1000)
+        : (playerAuroraPhase * 1.25);
+      if (!Number.isFinite(clockSec) || clockSec <= 0) {
+        clockSec = now / 1000;
+      }
+      var beatPhase = clockSec * (trackTempoBpm / 60) * Math.PI;
+      var kick = Math.pow(Math.max(0, Math.sin(beatPhase)), 6) * 0.56;
+      var groove = (0.5 + 0.5 * Math.sin(beatPhase * 0.5 + 0.4)) * 0.16;
+      rawEnergy = Math.min(1.2, kick + groove + vocalImpulse * 0.62);
+    }
+
+    vocalImpulse *= Math.exp(-safeDt * 4.5);
+    if (vocalImpulse < 0.002) vocalImpulse = 0;
+
+    var intensity = Math.min(1.6, Math.max(0.2, (cfg.bgAudioIntensity != null ? Number(cfg.bgAudioIntensity) : 100) / 100));
+    var targetEnergy = Math.min(1.35, rawEnergy * intensity);
+    var rate = targetEnergy > audioPulseSmoothed ? 18 : 6.5;
+    audioPulseSmoothed += (targetEnergy - audioPulseSmoothed) * Math.min(1, 1 - Math.exp(-safeDt * rate));
+    return audioPulseSmoothed;
+  }
+
+  function applyCoverGlowAudioPulse(pulseStr) {
+    if (pulseStr === lastAudioPulseStr) return;
+    lastAudioPulseStr = pulseStr;
+    if (typeof document === 'undefined' || typeof document.querySelector !== 'function') return;
+    if (!cachedCoverGlowEl || cachedCoverGlowEl.isConnected === false) {
+      cachedCoverGlowEl = document.querySelector('.md3e-am-cover-glow');
+    }
+    if (cachedCoverGlowEl && cachedCoverGlowEl.style) {
+      cachedCoverGlowEl.style.setProperty('--md3e-audio-pulse', pulseStr);
+    }
+  }
+
+  function syncAudioReactive(cfg) {
+    var cur = cfg || (MD3E.Config.peek ? MD3E.Config.peek() : MD3E.Config.get());
+    audioProbeMisses = 0;
+    updateTrackTempoSeed(currentPlayerRenderedUrl || currentUrl || 'md3e');
+    if (!cur || !cur.bgAudioReactive || cur.motionIntensity === 'reduced') {
+      audioReactiveMode = 'off';
+      audioPulseSmoothed = 0;
+      vocalImpulse = 0;
+      applyCoverGlowAudioPulse('0');
+    } else {
+      var hasFft = probeRealAudioSource();
+      if (audioReactiveMode === 'off') {
+        audioReactiveMode = hasFft ? 'fft' : 'rhythm';
+      }
+    }
+    if (playerFluidEngine) playerFluidEngine.markDirty();
+    if (mainFluidEngine) mainFluidEngine.markDirty();
+    syncAuroraAnimationState();
+  }
+
   function getActiveAuroraTarget() {
     if (document.hidden || windowUnfocusedHibernated) return null;
     var cfg = MD3E.Config.peek ? MD3E.Config.peek() : MD3E.Config.get();
-    var isRnp = document.body.classList.contains('rnp-lyric-page-open') || document.body.classList.contains('refined-now-playing');
-    var isVinylVisible = document.body.classList.contains('md3e-vinyl-open') || document.body.classList.contains('vinyl-mode');
+    var isRnp = document.body.classList.contains('rnp-lyric-page-open');
+    var isVinylVisible = !document.body.classList.contains('md3e-stage-keepalive-hidden') &&
+      (document.body.classList.contains('md3e-vinyl-open') || document.body.classList.contains('vinyl-mode'));
     if (isVinylVisible && cfg.vinylGlass && !isRnp) {
+      if (!isPlayerCustomBgAllowed(cfg)) return null;
       if (playerBgEl && playerBgEl.classList.contains('is-webgl-fluid') && playerFluidEngine && playerFluidEngine.isReady()) {
         return { mode: 'player-fluid', engine: playerFluidEngine };
       }
@@ -4603,37 +5079,53 @@ MD3E.BgManager = (function () {
         return;
       }
       var fluidBaseFps = Math.min(cfg.perfBoost !== false ? 24 : 30, baseFps);
+      var crossfadeFps = cfg.perfBoost !== false ? 30 : 60;
       var fluidFps = (isCrossfadeActive && !isUnfocused)
-        ? 60
+        ? crossfadeFps
         : ((isScrollingNow || isUnfocused || isTransitioning) ? Math.min(fluidBaseFps, 10) : fluidBaseFps);
-      var fluidMinInterval = (isCrossfadeActive && !isUnfocused) ? 16 : (1000 / fluidFps);
+      var fluidMinInterval = 1000 / fluidFps;
       if (lastAuroraFrameAt > 0 && (now - lastAuroraFrameAt) < (fluidMinInterval - 0.5)) {
         scheduleAuroraFrame(fluidMinInterval - (now - lastAuroraFrameAt));
         return;
       }
       var fluidDt = lastAuroraFrameAt ? Math.min(240, Math.max(0, now - lastAuroraFrameAt)) : fluidMinInterval;
       lastAuroraFrameAt = now;
+      var audioEnergy = sampleAudioEnergy(now, fluidDt / 1000, cfg);
+      if (cfg.bgAudioReactive && cfg.motionIntensity !== 'reduced' &&
+          typeof document !== 'undefined' && document.body && document.body.classList.contains('md3e-am-cover-active')) {
+        var pulseStr = audioEnergy > 0.015 ? (Math.round(audioEnergy * 50) / 50).toFixed(2) : '0';
+        applyCoverGlowAudioPulse(pulseStr);
+      } else if (lastAudioPulseStr !== '0') {
+        applyCoverGlowAudioPulse('0');
+      }
       var fVel = isTransitioning ? 0.35 : 1.0;
       auroraVelocity += (fVel - auroraVelocity) * Math.min(1, fluidDt / 260);
       var fSpeedMul = Math.min(3.0, Math.max(0.2, (cfg.auroraSpeed != null ? Number(cfg.auroraSpeed) : 100) / 100));
-      var fDeltaPhase = fluidFlowActive ? ((fluidDt / 1000) * 0.85 * fSpeedMul * auroraVelocity) : 0;
+      var fDeltaPhase = fluidFlowActive ? ((fluidDt / 1000) * 0.85 * fSpeedMul * auroraVelocity * (1 + audioEnergy * 1.35)) : 0;
       if (target.mode === 'player-fluid') {
         playerAuroraPhase += fDeltaPhase;
         var useCoverMesh = Boolean((cfg.playerBgMode || 'cover-mesh') !== 'theme-bg' && target.engine.hasCover());
+        var isThemeBgFluid = (cfg.playerBgMode === 'theme-bg');
         var playerScrimVal = (cfg.playerBgScrim != null ? Number(cfg.playerBgScrim) : 38) / 100;
-        var playerBriVal = (cfg.playerBgBrightness != null ? Number(cfg.playerBgBrightness) : 100) / 100;
-        var playerConVal = (cfg.playerBgContrast != null ? Number(cfg.playerBgContrast) : 100) / 100;
+        var playerBriVal = isThemeBgFluid
+          ? ((cfg.auroraBrightness != null ? Number(cfg.auroraBrightness) : 100) / 100)
+          : ((cfg.playerBgBrightness != null ? Number(cfg.playerBgBrightness) : 100) / 100);
+        var playerConVal = isThemeBgFluid
+          ? ((cfg.auroraContrast != null ? Number(cfg.auroraContrast) : 100) / 100)
+          : ((cfg.playerBgContrast != null ? Number(cfg.playerBgContrast) : 100) / 100);
+        var baseWarpAmp = dynamicEnabled ? 1.0 : (useCoverMesh ? 0.0 : 0.35);
         target.engine.render(playerAuroraPhase, fluidDt / 1000, {
           mode: useCoverMesh ? 'cover-mesh' : 'aurora',
           blurOffset: useCoverMesh ? 1.85 : 0.62,
-          warpAmp: dynamicEnabled ? 1.0 : (useCoverMesh ? 0.0 : 0.35),
+          warpAmp: baseWarpAmp * (1 + audioEnergy * 0.75),
+          audioPulse: audioEnergy,
           bandAlpha: [0.80, 0.80, 0.74],
-          saturate: useCoverMesh ? 1.62 : 1.18,
-          brightness: useCoverMesh ? (0.88 * playerBriVal) : playerBriVal,
+          saturate: (useCoverMesh ? 1.62 : 1.18) + audioEnergy * 0.15,
+          brightness: (useCoverMesh ? (0.88 * playerBriVal) : playerBriVal) * (1 + audioEnergy * 0.11),
           contrast: playerConVal,
           contrastPivot: useCoverMesh ? 0.36 : 0.30,
-          scrimInner: playerScrimVal * 0.28,
-          scrimOuter: Math.min(0.86, playerScrimVal * 0.92)
+          scrimInner: isThemeBgFluid ? (playerScrimVal * 0.16) : (playerScrimVal * 0.28),
+          scrimOuter: isThemeBgFluid ? Math.min(0.45, playerScrimVal * 0.50) : Math.min(0.86, playerScrimVal * 0.92)
         });
       } else {
         mainAuroraPhase += fDeltaPhase;
@@ -4643,10 +5135,11 @@ MD3E.BgManager = (function () {
         target.engine.render(mainAuroraPhase, fluidDt / 1000, {
           mode: 'aurora',
           blurOffset: 0.62,
-          warpAmp: dynamicEnabled ? 1.0 : 0.35,
+          warpAmp: (dynamicEnabled ? 1.0 : 0.35) * (1 + audioEnergy * 0.65),
+          audioPulse: audioEnergy,
           bandAlpha: isLightMain ? [0.34, 0.32, 0.26] : [0.80, 0.80, 0.72],
-          saturate: isLightMain ? 1.08 : 1.18,
-          brightness: auroraBriVal,
+          saturate: (isLightMain ? 1.08 : 1.18) + audioEnergy * 0.12,
+          brightness: auroraBriVal * (1 + audioEnergy * 0.09),
           contrast: auroraConVal,
           contrastPivot: isLightMain ? 0.68 : 0.30,
           scrimInner: 0.0,
@@ -4842,6 +5335,9 @@ MD3E.BgManager = (function () {
     syncPlayerStageBackground: syncPlayerStageBackground,
     flushPendingPlayerBg: flushPendingPlayerBg,
     syncAuroraAnimationState: syncAuroraAnimationState,
+    syncAudioReactive: syncAudioReactive,
+    pulseAudioImpulse: pulseAudioImpulse,
+    getAudioReactiveMode: function () { return audioReactiveMode; },
     onPlayStateChange: onPlayStateChange,
     onWindowFocusChange: onWindowFocusChange,
     initParallax: initParallax,
@@ -5149,7 +5645,9 @@ MD3E.CoverTracker = (function () {
       }
     }
 
-    var htmlStyleAttr = document.documentElement.getAttribute('style') || '';
+    var htmlStyleAttr = (document.documentElement.getAttribute('style') || '')
+      .replace(/--md3e-[^:;]+:\s*[^;]*;?/g, '')
+      .trim();
     if (htmlStyleAttr !== lastHtmlStyleAttr) {
       var hadPrevStyle = lastHtmlStyleAttr !== '';
       lastHtmlStyleAttr = htmlStyleAttr;
@@ -5264,6 +5762,7 @@ MD3E.MotionEngine = (function () {
   var footerScanTimer = null;
   var sidebarPillTimer = null;
   var glareTargets = [];
+  var glareEnabledNow = false;
   var glarePerf = typeof performance !== 'undefined' && performance.now ? function () { return performance.now(); } : function () { return Date.now(); };
   var vinylSettleTimer = null;
   var vinylClosingUntil = 0;
@@ -5281,7 +5780,9 @@ MD3E.MotionEngine = (function () {
   var playbarRevealPending = false;
   var playbarRevealTimer = null;
   var playbarEnterEndTimer = null;
+  var playbarHideGraceTimer = null;
   var playbarRevealSeq = 0;
+  var drawerStageCollapsed = false;
   var observedVinyl = null;
   var vinylObserver = null;
   var bodyClassObserver = null;
@@ -5291,14 +5792,43 @@ MD3E.MotionEngine = (function () {
   var storeSubscribed = false;
   var portalObserver = null;
   var observedPortal = null;
-  var lastModeGuardAt = 0;
   var lastPlaybarToggleAt = 0;
   var isSyntheticPlaybarClick = false;
   var playbarPointerDown = null;
   var playbarMoved = false;
   var lastAmCoverUrl = '';
-  var MAX_TRACK_IMG_CACHE = 24;
-  var trackImgCache = typeof Map !== 'undefined' ? new Map() : null;
+  var lastResourceId = null;
+  var lastTrackId = '';
+  var VINYL_STYLE_MAP_KEY = 'md3e-glass-theme.vinylStyleMap.v1';
+  var LAST_VINYL_KIND_KEY = 'md3e-glass-theme.lastVinylEffectKind.v1';
+  var learnedStyleMap = null;
+  var pendingCardClickKind = '';
+  var pendingCardClickAt = 0;
+  var currentVinylEffectKind = (function () {
+    try {
+      if (typeof localStorage !== 'undefined') {
+        var savedKind = localStorage.getItem(LAST_VINYL_KIND_KEY);
+        if (savedKind === 'classic-vinyl' || savedKind === 'record-cover' || savedKind === 'special-bg') {
+          return savedKind;
+        }
+      }
+    } catch (e) {}
+    return 'classic-vinyl';
+  })();
+  var keepAliveCollapsed = false;
+  var keepAliveParked = false;
+  var keepAliveParkTimer = null;
+  var keepAliveExpandTimer = null;
+  var keepAliveExpandRaf = 0;
+  var keepAliveAnim = null;
+  var keepAliveSavedHtmlVinylMode = false;
+  var keepAliveSavedHtmlMainHidden = false;
+  var keepAliveSavedBodyVinylMode = false;
+  var keepAliveSavedBodyMainHidden = false;
+  var keepAliveShellClassesStripped = false;
+  var DEFAULT_VINYL_MOTION = { duration: 320, easing: 'ease' };
+  var cachedNativeVinylMotion = null;
+  var lastVinylMotionVarSig = '';
 
   var RIPPLE_TARGETS = [
     '.cmd-button',
@@ -5420,43 +5950,66 @@ MD3E.MotionEngine = (function () {
     if (!el.classList.contains('md3e-glare-target')) {
       el.classList.add('md3e-glare-target');
     }
-    if (el.__md3eGlareBound) return;
-    el.__md3eGlareBound = true;
-    glareTargets.push(el);
-    var glareRafId = null;
-    var pendingX = 0;
-    var pendingY = 0;
-    var lastMoveAt = 0;
-    var lastMx = -9999;
-    var lastMy = -9999;
+    if (!el.__md3eGlareRegistered) {
+      el.__md3eGlareRegistered = true;
+      glareTargets.push(el);
+      var glareRafId = null;
+      var pendingX = 0;
+      var pendingY = 0;
+      var lastMoveAt = 0;
+      var lastMx = -9999;
+      var lastMy = -9999;
+      el.__md3eGlareHandlers = {
+        onEnter: function () {
+          el.__md3eGlareRect = el.getBoundingClientRect();
+        },
+        onMove: function (ev) {
+          if (document.hidden || !glareEnabledNow) return;
+          pendingX = ev.clientX;
+          pendingY = ev.clientY;
+          if (glareRafId !== null) return;
+          glareRafId = requestAnimationFrame(function () {
+            glareRafId = null;
+            var now = glarePerf();
+            if (now - lastMoveAt < 32) return;
+            lastMoveAt = now;
+            var rect = el.__md3eGlareRect || el.getBoundingClientRect();
+            el.__md3eGlareRect = rect;
+            var mx = Math.round(pendingX - rect.left);
+            var my = Math.round(pendingY - rect.top);
+            if (Math.abs(mx - lastMx) < 2 && Math.abs(my - lastMy) < 2) return;
+            lastMx = mx;
+            lastMy = my;
+            el.style.setProperty('--md3e-mx', mx + 'px');
+            el.style.setProperty('--md3e-my', my + 'px');
+          });
+        }
+      };
+    }
+    if (glareEnabledNow && !el.__md3eGlareBound && typeof el.addEventListener === 'function') {
+      el.__md3eGlareBound = true;
+      el.addEventListener('pointerenter', el.__md3eGlareHandlers.onEnter, { passive: true });
+      el.addEventListener('pointermove', el.__md3eGlareHandlers.onMove, { passive: true });
+    }
+  }
 
-    el.addEventListener('pointerenter', function () {
-      el.__md3eGlareRect = el.getBoundingClientRect();
-    }, { passive: true });
-
-    el.addEventListener('pointermove', function (ev) {
-      if (document.hidden) return;
-      var cfg = peekCfg();
-      if (!cfg.enableGlare || cfg.motionIntensity !== 'expressive') return;
-      pendingX = ev.clientX;
-      pendingY = ev.clientY;
-      if (glareRafId !== null) return;
-      glareRafId = requestAnimationFrame(function () {
-        glareRafId = null;
-        var now = glarePerf();
-        if (now - lastMoveAt < 32) return;
-        lastMoveAt = now;
-        var rect = el.__md3eGlareRect || el.getBoundingClientRect();
-        el.__md3eGlareRect = rect;
-        var mx = Math.round(pendingX - rect.left);
-        var my = Math.round(pendingY - rect.top);
-        if (Math.abs(mx - lastMx) < 2 && Math.abs(my - lastMy) < 2) return;
-        lastMx = mx;
-        lastMy = my;
-        el.style.setProperty('--md3e-mx', mx + 'px');
-        el.style.setProperty('--md3e-my', my + 'px');
-      });
-    }, { passive: true });
+  function syncGlareListeners(enabled) {
+    var next = Boolean(enabled);
+    if (next === glareEnabledNow) return;
+    glareEnabledNow = next;
+    for (var i = 0; i < glareTargets.length; i++) {
+      var el = glareTargets[i];
+      if (!el || !el.__md3eGlareHandlers) continue;
+      if (next && !el.__md3eGlareBound && typeof el.addEventListener === 'function') {
+        el.__md3eGlareBound = true;
+        el.addEventListener('pointerenter', el.__md3eGlareHandlers.onEnter, { passive: true });
+        el.addEventListener('pointermove', el.__md3eGlareHandlers.onMove, { passive: true });
+      } else if (!next && el.__md3eGlareBound && typeof el.removeEventListener === 'function') {
+        el.__md3eGlareBound = false;
+        el.removeEventListener('pointerenter', el.__md3eGlareHandlers.onEnter);
+        el.removeEventListener('pointermove', el.__md3eGlareHandlers.onMove);
+      }
+    }
   }
 
   function invalidateGlareRects() {
@@ -5528,6 +6081,7 @@ MD3E.MotionEngine = (function () {
   }
 
   function ensureFlowProgress() {
+    if (document.body && document.body.classList.contains('apb-active')) return;
     var tracks = document.querySelectorAll(
       'footer [class*="StyledSliderContainer_"] .track, ' +
       'footer .slider-default .track, ' +
@@ -5571,10 +6125,10 @@ MD3E.MotionEngine = (function () {
     storeSubscribed = true;
     var lastPageState = null;
     var lastDisplayMode = null;
-    var lastResourceId = null;
+    lastResourceId = null;
     var lastCurPlaying = null;
     var lastPlayingState = null;
-    var lastTrackId = '';
+    lastTrackId = '';
     var lastYrcRaw = null;
     var lastLyricCount = -1;
     var lastLyricOffset = null;
@@ -5608,40 +6162,15 @@ MD3E.MotionEngine = (function () {
         var ps = vp ? vp.pageState : null;
         var dm = ve ? ve.displayMode : null;
         var rid = ve ? ve.currentResourceId : null;
-        if (ps !== lastPageState) {
-          var wasOpenBefore = document.body.classList.contains('md3e-vinyl-open');
-          lastPageState = ps;
-          if (ps === 'opening' || ps === 'closing') {
-            beginVinylTransition(420);
-          } else if (ps === 'opened' || ps === 'closed') {
-            endVinylTransition();
+        if (dm !== lastDisplayMode || rid !== lastResourceId) {
+          if (pendingCardClickKind && (Date.now() - pendingCardClickAt) < 2500 &&
+              ((rid && rid !== lastResourceId) || (dm && dm !== lastDisplayMode))) {
+            recordVinylStyleKind(rid, pendingCardClickKind, dm);
+            pendingCardClickKind = '';
           }
-          if (ps === 'opened') {
-            scheduleVinylSettled(1200);
-          } else if (ps === 'closing') {
-            clearVinylSettled(true);
-          } else {
-            if (ps === 'opening') {
-              vinylClosingUntil = 0;
-              if (MD3E.LyricEngine && typeof MD3E.LyricEngine.prepareForVinylOpen === 'function') {
-                MD3E.LyricEngine.prepareForVinylOpen();
-              }
-            }
-            clearVinylSettled();
-          }
-          detectVinylOpen();
-          if ((ps === 'opening' || ps === 'opened') && wasOpenBefore &&
-              MD3E.LyricEngine && typeof MD3E.LyricEngine.onVinylOpening === 'function') {
-            MD3E.LyricEngine.onVinylOpening();
-          }
-          if (ps === 'opened' || ps === 'closed') {
-            scheduleScan();
-          }
-        }
-        if ((dm !== lastDisplayMode || rid !== lastResourceId) && (ps === 'opened' || ps === 'opening')) {
           lastDisplayMode = dm;
           lastResourceId = rid;
-          enforceAppleMusicPlayerMode();
+          syncVinylEffectState(store);
         } else {
           lastDisplayMode = dm;
           lastResourceId = rid;
@@ -5676,6 +6205,43 @@ MD3E.MotionEngine = (function () {
             }
           }
         }
+        if (ps !== lastPageState) {
+          var wasOpenBefore = document.body.classList.contains('md3e-vinyl-open');
+          lastPageState = ps;
+          if (ps === 'closing' || ps === 'closed') {
+            exitKeepAliveState(false);
+          }
+          if (ps === 'opening' || ps === 'closing' || ps === 'opened') {
+            captureNativeVinylMotion();
+          }
+          if (ps === 'opening' || ps === 'closing') {
+            beginVinylTransition(Math.max(420, readNativeVinylMotion().duration + 60));
+          } else if (ps === 'opened' || ps === 'closed') {
+            endVinylTransition();
+          }
+          if (ps === 'opened') {
+            scheduleVinylSettled(currentVinylEffectKind === 'special-bg' ? 600 : 1200);
+          } else if (ps === 'closing') {
+            clearVinylSettled(true);
+          } else {
+            if (ps === 'opening') {
+              vinylClosingUntil = 0;
+              syncVinylEffectState(store);
+              if (MD3E.LyricEngine && typeof MD3E.LyricEngine.prepareForVinylOpen === 'function') {
+                MD3E.LyricEngine.prepareForVinylOpen();
+              }
+            }
+            clearVinylSettled();
+          }
+          detectVinylOpen();
+          if ((ps === 'opening' || ps === 'opened') && wasOpenBefore &&
+              MD3E.LyricEngine && typeof MD3E.LyricEngine.onVinylOpening === 'function') {
+            MD3E.LyricEngine.onVinylOpening();
+          }
+          if (ps === 'opened' || ps === 'closed') {
+            scheduleScan();
+          }
+        }
         if (al) {
           var nextYrcRaw = al.yrcInfo ? al.yrcInfo.yrc : null;
           var nextLyricCount = al.lyricLines ? al.lyricLines.length : 0;
@@ -5694,6 +6260,7 @@ MD3E.MotionEngine = (function () {
   }
 
   function isVinylOpenNow() {
+    if (keepAliveCollapsed) return false;
     var store = getReduxStore();
     if (store && typeof store.getState === 'function') {
       ensureStoreSubscription(store);
@@ -5723,58 +6290,373 @@ MD3E.MotionEngine = (function () {
     return document.body.classList.contains('vinyl-mode');
   }
 
-  function enforceAppleMusicPlayerMode() {
-    var cfg = peekCfg();
-    var isRnp = document.body.classList.contains('rnp-lyric-page-open') || document.body.classList.contains('refined-now-playing');
-    if (!cfg.vinylGlass || !cfg.appleMusicPlayer || isRnp) return;
-
-    var now = Date.now();
-    if (now - lastModeGuardAt < 350) return;
-
-    var store = getReduxStore();
-    if (!store || typeof store.getState !== 'function' || typeof store.dispatch !== 'function') return;
+  function loadVinylStyleMap() {
+    if (learnedStyleMap) return learnedStyleMap;
+    learnedStyleMap = {};
     try {
-      var ve = store.getState()['page:vinylEffect'];
-      if (!ve) return;
-      if (ve.displayMode && ve.displayMode !== 'classic') {
-        lastModeGuardAt = now;
-        store.dispatch({
-          type: 'page:vinylEffect/updateDisplayMode',
-          payload: { newDisplayMode: 'classic' }
-        });
-      } else if (ve.currentResourceId && ve.currentResourceId !== 'default') {
-        lastModeGuardAt = now;
-        store.dispatch({
-          type: 'page:vinylEffect/startEffect',
-          payload: { displayMode: 'classic', resourceId: 'default', fallbackToDefaultIfNoPrivilege: true }
-        });
+      var raw = typeof localStorage !== 'undefined' && localStorage.getItem(VINYL_STYLE_MAP_KEY);
+      if (raw) {
+        var parsed = JSON.parse(raw);
+        if (parsed && typeof parsed === 'object') learnedStyleMap = parsed;
+      }
+    } catch (e) {}
+    return learnedStyleMap;
+  }
+
+  function persistLastVinylKind(kind) {
+    if (!kind) return;
+    try {
+      if (typeof localStorage !== 'undefined') {
+        localStorage.setItem(LAST_VINYL_KIND_KEY, kind);
       }
     } catch (e) {}
   }
 
-  function syncModeSwitcherShieldBanner() {
+  function recordVinylStyleKind(rid, kind, dm) {
+    if (!kind) return;
+    var map = loadVinylStyleMap();
+    var changed = false;
+    if (rid) {
+      var rKey = String(rid);
+      if (map[rKey] !== kind) {
+        map[rKey] = kind;
+        changed = true;
+      }
+    }
+    if (dm && rid) {
+      var cKey = String(dm) + '|' + String(rid);
+      if (map[cKey] !== kind) {
+        map[cKey] = kind;
+        changed = true;
+      }
+    }
+    persistLastVinylKind(kind);
+    if (!changed) return;
+    try {
+      if (typeof localStorage !== 'undefined') {
+        localStorage.setItem(VINYL_STYLE_MAP_KEY, JSON.stringify(map));
+      }
+    } catch (e) {}
+  }
+
+  function classifyStyleLabel(text) {
+    var txt = String(text || '').replace(/\s+/g, '').trim();
+    if (!txt) return '';
+    if (txt.indexOf('唱片封面') !== -1 && txt.indexOf('全屏') === -1) return 'record-cover';
+    if (txt.indexOf('经典黑胶') !== -1 || txt.indexOf('經典黑膠') !== -1 ||
+        txt.indexOf('光影黑胶') !== -1 || txt.indexOf('光影黑膠') !== -1) {
+      return 'classic-vinyl';
+    }
+    return 'special-bg';
+  }
+
+  function findEffectTitleInRedux(ve, rid) {
+    if (!ve || typeof ve !== 'object' || !rid) return '';
+    var keys = Object.keys(ve);
+    for (var i = 0; i < keys.length; i++) {
+      var val = ve[keys[i]];
+      if (!Array.isArray(val)) continue;
+      for (var j = 0; j < val.length; j++) {
+        var item = val[j];
+        if (!item || typeof item !== 'object') continue;
+        var itemId = item.resourceId || item.id || item.effectId;
+        if (itemId != null && String(itemId) === String(rid)) {
+          return String(item.name || item.title || item.resourceName || '');
+        }
+      }
+    }
+    return '';
+  }
+
+  function detectVinylEffectKind(store) {
+    var s = store || getReduxStore();
+    var ve = null;
+    if (s && typeof s.getState === 'function') {
+      try {
+        ve = s.getState()['page:vinylEffect'];
+      } catch (e) {}
+    }
+
+    var vinylRoot = document.querySelector('[class*="VinylPageContainer_"], #page_pc_songplay, #vinyl-page-container');
+    if (!ve && !vinylRoot) {
+      return currentVinylEffectKind || 'classic-vinyl';
+    }
+    var rid = ve && ve.currentResourceId != null ? String(ve.currentResourceId) : '';
+    var dm = ve && ve.displayMode != null ? String(ve.displayMode) : '';
+    var map = loadVinylStyleMap();
+
+    var panel = document.querySelector('#page_pc_songplay_style_card_choose, [class*="ModeSwitcherSideContainer_"]');
+    if (panel) {
+      var selCard = panel.querySelector('[class*="EffectCardContainer_"] .selected');
+      if (selCard) {
+        var cardWrap = selCard.closest ? selCard.closest('[class*="EffectCardContainer_"]') : null;
+        var selKind = classifyStyleLabel(cardWrap ? cardWrap.textContent : '');
+        if (selKind) {
+          recordVinylStyleKind(rid, selKind, dm);
+          return selKind;
+        }
+      }
+    }
+
+    if (dm && rid && map[dm + '|' + rid]) {
+      return map[dm + '|' + rid];
+    }
+    if (rid && map[rid]) {
+      return map[rid];
+    }
+
+    if (rid && ve) {
+      var reduxTitle = findEffectTitleInRedux(ve, rid);
+      if (reduxTitle) {
+        var reduxKind = classifyStyleLabel(reduxTitle);
+        if (reduxKind) {
+          recordVinylStyleKind(rid, reduxKind, dm);
+          return reduxKind;
+        }
+      }
+    }
+
+    if (vinylRoot) {
+      if (vinylRoot.querySelector('[class*="CoverPageContainer_"], [class*="LyricEffectPageContainer_"], [class*="SoundEffectAnimationContainer_"]')) {
+        return 'special-bg';
+      }
+      if (vinylRoot.querySelector('[class*="VinylCoverContainer_"]')) {
+        return 'record-cover';
+      }
+    }
+
+    if (rid && /^(?:album_?cover|vinyl_?cover|cover_?card|record_?cover|cover)$/i.test(rid)) {
+      return 'record-cover';
+    }
+    if (dm && dm !== 'classic' && dm !== 'standard' && dm !== 'vinyl' && dm !== 'default') {
+      return 'special-bg';
+    }
+    if (!rid || rid === 'default' || rid === 'classic') {
+      return 'classic-vinyl';
+    }
+    return 'special-bg';
+  }
+
+  function syncVinylEffectState(store) {
+    var s = store || getReduxStore();
+    var vp = null;
+    if (s && typeof s.getState === 'function') {
+      try {
+        vp = s.getState()['page:vinylPage'];
+      } catch (e) {}
+    }
+    if ((vp && vp.pageState === 'closing') || Date.now() < vinylClosingUntil) {
+      return;
+    }
+
+    var nextKind = detectVinylEffectKind(s);
+    var cfg = peekCfg();
+    var isRnp = document.body.classList.contains('rnp-lyric-page-open');
+    var coverActive = Boolean(cfg.vinylGlass && !isRnp && nextKind === 'record-cover');
+    var yieldBg = Boolean(!isRnp && nextKind === 'special-bg');
+    var prevYield = document.body.classList.contains('md3e-player-native-bg-yield');
+    var prevCoverActive = document.body.classList.contains('md3e-am-cover-active');
+
+    var prevKind = currentVinylEffectKind;
+    currentVinylEffectKind = nextKind;
+    if (nextKind !== prevKind) {
+      persistLastVinylKind(nextKind);
+    }
+    if (document.body && document.body.classList) {
+      if (prevCoverActive !== coverActive) document.body.classList.toggle('md3e-am-cover-active', coverActive);
+      if (prevYield !== yieldBg) document.body.classList.toggle('md3e-player-native-bg-yield', yieldBg);
+    }
+
+    if (prevCoverActive !== coverActive) {
+      syncAppleMusicPlayer();
+    }
+    if (prevYield !== yieldBg && MD3E.BgManager) {
+      var ts = MD3E.CoverTracker ? MD3E.CoverTracker.getState() : {};
+      if (typeof MD3E.BgManager.syncPlayerStageBackground === 'function') {
+        MD3E.BgManager.syncPlayerStageBackground(ts.highResCover, cfg, ts.coverImgEl);
+      }
+      if (typeof MD3E.BgManager.syncAuroraAnimationState === 'function') {
+        MD3E.BgManager.syncAuroraAnimationState();
+      }
+    }
+    syncModeDrawerStagePanel();
+  }
+
+  function removeLegacyModeShieldBanner() {
+    var banners = document.querySelectorAll('.md3e-mode-shield-banner');
+    for (var i = 0; i < banners.length; i++) {
+      if (banners[i] && banners[i].parentNode) banners[i].parentNode.removeChild(banners[i]);
+    }
+    var shielded = document.querySelectorAll('.md3e-mode-shielded');
+    for (var j = 0; j < shielded.length; j++) {
+      shielded[j].classList.remove('md3e-mode-shielded');
+    }
+  }
+
+  function drawerTr(key, fallback) {
+    if (MD3E.I18n && typeof MD3E.I18n.t === 'function') {
+      var v = MD3E.I18n.t(key);
+      if (v && v !== key) return v;
+    }
+    return fallback;
+  }
+
+  function syncModeDrawerStagePanel() {
     var panel = document.querySelector('#page_pc_songplay_style_card_choose, [class*="ModeSwitcherSideContainer_"]');
     if (!panel) return;
-    var cfg = peekCfg();
-    var isRnp = document.body.classList.contains('rnp-lyric-page-open') || document.body.classList.contains('refined-now-playing');
-    var shouldShield = Boolean(cfg.vinylGlass && cfg.appleMusicPlayer) && !isRnp;
-    panel.classList.toggle('md3e-mode-shielded', shouldShield);
 
-    var banner = panel.querySelector('.md3e-mode-shield-banner');
-    if (shouldShield) {
-      var shieldText = (MD3E.I18n && typeof MD3E.I18n.t === 'function')
-        ? MD3E.I18n.t('motion.modeShield')
-        : '已啟用 MD3E 蘋果風格播放舞台，為避免與原版黑膠封面衝突，已自動屏蔽播放器模式與樣式切換（如需使用原版樣式，請至控制中心關閉「大封面播放版面」）。';
-      if (!banner) {
-        banner = document.createElement('div');
-        banner.className = 'md3e-mode-shield-banner';
-        banner.textContent = shieldText;
-        panel.insertBefore(banner, panel.firstChild);
-      } else if (banner.textContent !== shieldText) {
-        banner.textContent = shieldText;
+    var cfg = peekCfg();
+    var isRnp = document.body.classList.contains('rnp-lyric-page-open');
+    if (!cfg.vinylGlass || isRnp) {
+      var stale = panel.querySelectorAll('.md3e-drawer-stage');
+      for (var sIdx = 0; sIdx < stale.length; sIdx++) {
+        if (stale[sIdx].parentNode) stale[sIdx].parentNode.removeChild(stale[sIdx]);
       }
-    } else if (banner && banner.parentNode === panel) {
-      panel.removeChild(banner);
+      return;
+    }
+
+    var wrapper = panel.querySelector('.effect-wrapper');
+    var box = panel.querySelector('.md3e-drawer-stage');
+    if (!box) {
+      box = document.createElement('div');
+      box.className = 'md3e-drawer-stage';
+      box.innerHTML =
+        '<div class="md3e-drawer-stage-head">' +
+          '<div class="md3e-drawer-stage-title-wrap">' +
+            '<span class="md3e-drawer-stage-title"></span>' +
+            '<span class="md3e-drawer-stage-badge"></span>' +
+          '</div>' +
+          '<button type="button" class="md3e-drawer-stage-fold"></button>' +
+        '</div>' +
+        '<div class="md3e-drawer-stage-body">' +
+          '<div class="md3e-drawer-group">' +
+            '<div class="md3e-drawer-row-label" data-label="bg"></div>' +
+            '<div class="md3e-drawer-seg">' +
+              '<button type="button" class="md3e-drawer-pill" data-bg="cover-mesh"></button>' +
+              '<button type="button" class="md3e-drawer-pill" data-bg="theme-bg"></button>' +
+              '<button type="button" class="md3e-drawer-pill" data-bg="native"></button>' +
+            '</div>' +
+          '</div>' +
+          '<div class="md3e-drawer-group is-separated">' +
+            '<div class="md3e-drawer-row-label" data-label="lyric"></div>' +
+            '<div class="md3e-drawer-chips">' +
+              '<button type="button" class="md3e-drawer-pill" data-toggle="lyricAmllTtml"></button>' +
+              '<button type="button" class="md3e-drawer-pill" data-toggle="lyricDuetAlign"></button>' +
+              '<button type="button" class="md3e-drawer-pill" data-toggle="lyricBgVocals"></button>' +
+              '<button type="button" class="md3e-drawer-pill" data-toggle="lyricRomaji"></button>' +
+              '<button type="button" class="md3e-drawer-pill" data-toggle="lyricShadow"></button>' +
+            '</div>' +
+          '</div>' +
+        '</div>';
+
+      box.addEventListener('mousedown', function (ev) { ev.stopPropagation(); });
+      box.addEventListener('click', function (ev) {
+        ev.stopPropagation();
+        var foldBtn = ev.target && ev.target.closest ? ev.target.closest('.md3e-drawer-stage-fold') : null;
+        if (foldBtn) {
+          drawerStageCollapsed = !drawerStageCollapsed;
+          syncModeDrawerStagePanel();
+          return;
+        }
+        var bgBtn = ev.target && ev.target.closest ? ev.target.closest('[data-bg]') : null;
+        if (bgBtn) {
+          var bgVal = bgBtn.getAttribute('data-bg');
+          if (bgVal === 'native') {
+            MD3E.Config.set({ playerCustomBg: false });
+          } else {
+            MD3E.Config.set({
+              playerCustomBg: true,
+              playerBgMode: bgVal === 'theme-bg' ? 'theme-bg' : 'cover-mesh'
+            });
+          }
+          syncModeDrawerStagePanel();
+          return;
+        }
+        var toggleBtn = ev.target && ev.target.closest ? ev.target.closest('[data-toggle]') : null;
+        if (toggleBtn) {
+          var tKey = toggleBtn.getAttribute('data-toggle');
+          var cur = peekCfg();
+          var curVal = (tKey === 'lyricDuetAlign' || tKey === 'lyricBgVocals' || tKey === 'lyricShadow')
+            ? (cur[tKey] !== false)
+            : Boolean(cur[tKey]);
+          var patch = {};
+          patch[tKey] = !curVal;
+          MD3E.Config.set(patch);
+          syncModeDrawerStagePanel();
+        }
+      });
+    }
+
+    if (wrapper) {
+      box.classList.remove('is-panel-direct');
+      if (box.parentNode !== wrapper || wrapper.firstElementChild !== box) {
+        wrapper.insertBefore(box, wrapper.firstChild);
+      }
+    } else {
+      box.classList.add('is-panel-direct');
+      var anchorLine = panel.querySelector('.line') || panel.querySelector('.modes');
+      if (anchorLine && anchorLine.parentNode && box.previousElementSibling !== anchorLine) {
+        anchorLine.parentNode.insertBefore(box, anchorLine.nextSibling);
+      } else if (!box.parentNode) {
+        panel.appendChild(box);
+      }
+    }
+
+    var isYield = document.body.classList.contains('md3e-player-native-bg-yield');
+    var activeBg = (cfg.playerCustomBg === false || isYield) ? 'native' : (cfg.playerBgMode === 'theme-bg' ? 'theme-bg' : 'cover-mesh');
+    var nextSig = (cfg.language || '') + '|' + (drawerStageCollapsed ? 1 : 0) + '|' + (isYield ? 1 : 0) + '|' + activeBg + '|' +
+      (cfg.lyricAmllTtml ? 1 : 0) + '|' + (cfg.lyricDuetAlign !== false ? 1 : 0) + '|' +
+      (cfg.lyricBgVocals !== false ? 1 : 0) + '|' + (cfg.lyricRomaji ? 1 : 0) + '|' +
+      (cfg.lyricShadow !== false ? 1 : 0) + '|' +
+      (cfg.playerCustomBg !== false ? 1 : 0);
+    if (box.__md3eSig === nextSig) return;
+    box.__md3eSig = nextSig;
+
+    box.classList.toggle('is-collapsed', drawerStageCollapsed);
+    var titleEl = box.querySelector('.md3e-drawer-stage-title');
+    if (titleEl) titleEl.textContent = drawerTr('drawerStage.title', 'MD3E 舞台與背景');
+    var foldEl = box.querySelector('.md3e-drawer-stage-fold');
+    if (foldEl) {
+      foldEl.textContent = drawerStageCollapsed
+        ? drawerTr('drawerStage.expand', '展開')
+        : drawerTr('drawerStage.fold', '收合');
+    }
+    var badgeEl = box.querySelector('.md3e-drawer-stage-badge');
+    if (badgeEl) {
+      badgeEl.textContent = drawerTr('drawerStage.yieldHint', '原版特效背景');
+      badgeEl.classList.toggle('is-visible', isYield);
+    }
+    var bgLabelEl = box.querySelector('.md3e-drawer-row-label[data-label="bg"]');
+    if (bgLabelEl) bgLabelEl.textContent = drawerTr('drawerStage.bgLabel', '播放頁背景');
+    var lyricLabelEl = box.querySelector('.md3e-drawer-row-label[data-label="lyric"]');
+    if (lyricLabelEl) lyricLabelEl.textContent = drawerTr('drawerStage.lyricLabel', '歌詞選項');
+    var bgLabels = {
+      'cover-mesh': drawerTr('drawerStage.bgMesh', '流光混色'),
+      'theme-bg': drawerTr('drawerStage.bgTheme', '跟隨主題'),
+      'native': drawerTr('drawerStage.bgNative', '主題原版')
+    };
+    var bgBtns = box.querySelectorAll('[data-bg]');
+    for (var bi = 0; bi < bgBtns.length; bi++) {
+      var bKind = bgBtns[bi].getAttribute('data-bg');
+      bgBtns[bi].textContent = bgLabels[bKind] || bKind;
+      bgBtns[bi].classList.toggle('is-active', bKind === activeBg);
+      bgBtns[bi].classList.toggle('is-yield', bKind === 'native' && isYield);
+    }
+
+    var toggleMeta = {
+      lyricAmllTtml: { label: drawerTr('drawerStage.amllTtml', 'AMLL 歌詞'), on: Boolean(cfg.lyricAmllTtml) },
+      lyricDuetAlign: { label: drawerTr('drawerStage.duet', '對唱分列'), on: cfg.lyricDuetAlign !== false },
+      lyricBgVocals: { label: drawerTr('drawerStage.bgVocals', '和聲小字'), on: cfg.lyricBgVocals !== false },
+      lyricRomaji: { label: drawerTr('drawerStage.romaji', '羅馬音'), on: Boolean(cfg.lyricRomaji) },
+      lyricShadow: { label: drawerTr('drawerStage.shadow', '歌詞陰影'), on: cfg.lyricShadow !== false }
+    };
+    var tBtns = box.querySelectorAll('[data-toggle]');
+    for (var ti = 0; ti < tBtns.length; ti++) {
+      var tk = tBtns[ti].getAttribute('data-toggle');
+      var meta = toggleMeta[tk];
+      if (!meta) continue;
+      tBtns[ti].textContent = meta.label;
+      tBtns[ti].classList.toggle('is-active', meta.on);
     }
   }
 
@@ -5788,6 +6670,481 @@ MD3E.MotionEngine = (function () {
       if (MD3E.BgManager && typeof MD3E.BgManager.syncAuroraAnimationState === 'function') {
         MD3E.BgManager.syncAuroraAnimationState();
       }
+    }
+  }
+
+  function isNativePlayerBgShowing() {
+    var body = document.body;
+    if (!body) return false;
+    if (body.classList.contains('rnp-lyric-page-open')) {
+      return false;
+    }
+    var cfg = peekCfg();
+    return Boolean(
+      !cfg.vinylGlass ||
+      cfg.playerCustomBg === false ||
+      currentVinylEffectKind === 'special-bg' ||
+      body.classList.contains('md3e-player-bg-native') ||
+      body.classList.contains('md3e-player-native-bg-yield')
+    );
+  }
+
+  function splitCssList(str) {
+    if (!str || typeof str !== 'string') return [];
+    var out = [];
+    var depth = 0;
+    var start = 0;
+    for (var i = 0; i < str.length; i++) {
+      var ch = str.charAt(i);
+      if (ch === '(') depth++;
+      else if (ch === ')' && depth > 0) depth--;
+      else if (ch === ',' && depth === 0) {
+        var part = str.slice(start, i).trim();
+        if (part) out.push(part);
+        start = i + 1;
+      }
+    }
+    var tail = str.slice(start).trim();
+    if (tail) out.push(tail);
+    return out;
+  }
+
+  function parseCssDurationMs(token) {
+    if (!token || typeof token !== 'string') return 0;
+    var t = token.trim().toLowerCase();
+    var num = parseFloat(t);
+    if (!Number.isFinite(num) || num <= 0) return 0;
+    if (t.slice(-2) === 'ms') return num;
+    if (t.slice(-1) === 's') return num * 1000;
+    return 0;
+  }
+
+  function isSafeWaapiEasing(val) {
+    if (!val || typeof val !== 'string') return false;
+    var v = val.trim();
+    if (!v) return false;
+    var lower = v.toLowerCase();
+    if (lower === 'none' || lower === 'initial' || lower === 'inherit' || lower === 'unset') return false;
+    if (lower === 'ease' || lower === 'ease-in' || lower === 'ease-out' || lower === 'ease-in-out' ||
+        lower === 'linear' || lower === 'step-start' || lower === 'step-end') {
+      return true;
+    }
+    return /^(?:cubic-bezier|steps)\([^)]+\)$/i.test(v);
+  }
+
+  function extractMotionFromStyle(cs) {
+    if (!cs) return null;
+    var props = splitCssList(cs.transitionProperty || '');
+    var durs = splitCssList(cs.transitionDuration || '');
+    var eases = splitCssList(cs.transitionTimingFunction || '');
+    var bestPropRank = -1;
+    var bestDur = 0;
+    var bestEase = '';
+    for (var i = 0; i < props.length; i++) {
+      var prop = String(props[i] || '').trim().toLowerCase();
+      if (prop === 'none') continue;
+      var rank = prop === 'transform' ? 2 : (prop === 'all' ? 1 : 0);
+      if (rank === 0) continue;
+      var durToken = durs.length ? durs[i % durs.length] : '';
+      var dur = parseCssDurationMs(durToken);
+      if (dur < 60 || dur > 1200) continue;
+      var easeToken = eases.length ? eases[i % eases.length] : '';
+      var easing = isSafeWaapiEasing(easeToken) ? easeToken.trim() : DEFAULT_VINYL_MOTION.easing;
+      if (rank > bestPropRank) {
+        bestPropRank = rank;
+        bestDur = dur;
+        bestEase = easing;
+      }
+    }
+    if (bestPropRank >= 1) {
+      return { duration: Math.round(bestDur), easing: bestEase };
+    }
+    var animName = cs.animationName ? String(cs.animationName).trim().toLowerCase() : 'none';
+    if (animName && animName !== 'none') {
+      var animDurs = splitCssList(cs.animationDuration || '');
+      var animEases = splitCssList(cs.animationTimingFunction || '');
+      for (var j = 0; j < animDurs.length; j++) {
+        var aDur = parseCssDurationMs(animDurs[j]);
+        if (aDur >= 60 && aDur <= 1200) {
+          var aEaseToken = animEases.length ? animEases[j % animEases.length] : '';
+          return {
+            duration: Math.round(aDur),
+            easing: isSafeWaapiEasing(aEaseToken) ? aEaseToken.trim() : DEFAULT_VINYL_MOTION.easing
+          };
+        }
+      }
+    }
+    return null;
+  }
+
+  function applyVinylMotionCssVars(motion) {
+    if (!motion) return;
+    var root = document.documentElement;
+    if (!root || !root.style || typeof root.style.setProperty !== 'function') return;
+    var sig = motion.duration + '|' + motion.easing;
+    if (sig === lastVinylMotionVarSig) return;
+    lastVinylMotionVarSig = sig;
+    root.style.setProperty('--md3e-vinyl-motion-dur', motion.duration + 'ms');
+    root.style.setProperty('--md3e-vinyl-motion-ease', motion.easing);
+  }
+
+  function captureNativeVinylMotion(vinylEl) {
+    if (document.body && document.body.classList && document.body.classList.contains('md3e-stage-keepalive-animating')) {
+      return cachedNativeVinylMotion;
+    }
+    var vinyl = vinylEl || document.querySelector('[class*="VinylPageContainer_"]') || document.getElementById('vinyl-page-container');
+    if (!vinyl || typeof window === 'undefined' || typeof window.getComputedStyle !== 'function') {
+      return cachedNativeVinylMotion;
+    }
+    try {
+      var cs = window.getComputedStyle(vinyl);
+      var parsed = extractMotionFromStyle(cs);
+      if (parsed) {
+        cachedNativeVinylMotion = parsed;
+        applyVinylMotionCssVars(parsed);
+      }
+    } catch (e) {}
+    return cachedNativeVinylMotion;
+  }
+
+  function readNativeVinylMotion(vinylEl) {
+    var captured = captureNativeVinylMotion(vinylEl);
+    return captured || cachedNativeVinylMotion || DEFAULT_VINYL_MOTION;
+  }
+
+  function cancelKeepAliveAnim() {
+    if (keepAliveAnim) {
+      try { keepAliveAnim.onfinish = null; } catch (e) {}
+      try { keepAliveAnim.cancel(); } catch (e) {}
+      keepAliveAnim = null;
+    }
+  }
+
+  function clearKeepAliveTimers() {
+    cancelKeepAliveAnim();
+    if (keepAliveParkTimer !== null) {
+      clearTimeout(keepAliveParkTimer);
+      keepAliveParkTimer = null;
+    }
+    if (keepAliveExpandTimer !== null) {
+      clearTimeout(keepAliveExpandTimer);
+      keepAliveExpandTimer = null;
+    }
+    if (keepAliveExpandRaf && typeof cancelAnimationFrame === 'function') {
+      cancelAnimationFrame(keepAliveExpandRaf);
+      keepAliveExpandRaf = 0;
+    }
+  }
+
+  function setKeepAliveVideosPaused(paused) {
+    try {
+      var vinyl = document.querySelector('[class*="VinylPageContainer_"]') || document.getElementById('vinyl-page-container');
+      if (!vinyl || !vinyl.querySelectorAll) return;
+      var videos = vinyl.querySelectorAll('video');
+      for (var i = 0; i < videos.length; i++) {
+        var v = videos[i];
+        if (!v) continue;
+        if (paused) {
+          if (!v.paused && typeof v.pause === 'function') {
+            v.__md3ePausedByKeepAlive = true;
+            try { v.pause(); } catch (e) {}
+          }
+        } else if (v.__md3ePausedByKeepAlive) {
+          v.__md3ePausedByKeepAlive = false;
+          if (typeof v.play === 'function') {
+            try { v.play(); } catch (e) {}
+          }
+        }
+      }
+    } catch (e) {}
+  }
+
+  function stripNcmVinylShellClassesForKeepAlive(saveFlags) {
+    var htmlEl = document.documentElement;
+    var bodyEl = document.body;
+    if (saveFlags && !keepAliveShellClassesStripped) {
+      keepAliveSavedHtmlVinylMode = Boolean(htmlEl && htmlEl.classList && htmlEl.classList.contains('vinyl-mode'));
+      keepAliveSavedHtmlMainHidden = Boolean(htmlEl && htmlEl.classList && htmlEl.classList.contains('vinyl-mainpage-hidden'));
+      keepAliveSavedBodyVinylMode = Boolean(bodyEl && bodyEl.classList && bodyEl.classList.contains('vinyl-mode'));
+      keepAliveSavedBodyMainHidden = Boolean(bodyEl && bodyEl.classList && bodyEl.classList.contains('vinyl-mainpage-hidden'));
+    }
+    keepAliveShellClassesStripped = true;
+    if (htmlEl && htmlEl.classList) {
+      htmlEl.classList.remove('vinyl-mode', 'vinyl-mainpage-hidden');
+    }
+    if (bodyEl && bodyEl.classList) {
+      bodyEl.classList.remove('vinyl-mode', 'vinyl-mainpage-hidden');
+    }
+  }
+
+  function restoreNcmVinylShellClassesFromKeepAlive(includeMainHidden) {
+    var htmlEl = document.documentElement;
+    var bodyEl = document.body;
+    if (htmlEl && htmlEl.classList) {
+      if (keepAliveSavedHtmlVinylMode) htmlEl.classList.add('vinyl-mode');
+      if (includeMainHidden && keepAliveSavedHtmlMainHidden) htmlEl.classList.add('vinyl-mainpage-hidden');
+    }
+    if (bodyEl && bodyEl.classList) {
+      if (keepAliveSavedBodyVinylMode) bodyEl.classList.add('vinyl-mode');
+      if (includeMainHidden && keepAliveSavedBodyMainHidden) bodyEl.classList.add('vinyl-mainpage-hidden');
+    }
+    if (includeMainHidden) {
+      keepAliveShellClassesStripped = false;
+    }
+  }
+
+  function installKeepAliveParkGuard() {
+    if (typeof HTMLCanvasElement === 'undefined' || !HTMLCanvasElement.prototype || HTMLCanvasElement.prototype.__md3eParkGuarded) return;
+    var origGetContext = HTMLCanvasElement.prototype.getContext;
+    if (typeof origGetContext !== 'function') return;
+    HTMLCanvasElement.prototype.__md3eParkGuarded = true;
+    HTMLCanvasElement.prototype.getContext = function (type, attrs) {
+      var ctx = origGetContext.apply(this, arguments);
+      if (!ctx || ctx.__md3eParkWrapped) return ctx;
+      var canvasEl = this;
+      var isMd3e = Boolean(canvasEl && canvasEl.id && String(canvasEl.id).indexOf('md3e-') === 0);
+      if (isMd3e) return ctx;
+      var cachedParent = null;
+      var cachedInVinyl = false;
+      function isVinylCanvas() {
+        if (!canvasEl.isConnected) return false;
+        var p = canvasEl.parentNode;
+        if (p !== cachedParent) {
+          cachedParent = p;
+          cachedInVinyl = Boolean(canvasEl.closest && canvasEl.closest('[class*="VinylPageContainer_"]'));
+        }
+        return cachedInVinyl;
+      }
+      var methods = (type === '2d')
+        ? ['clearRect', 'drawImage', 'fillRect']
+        : (type === 'webgl' || type === 'webgl2' || type === 'experimental-webgl')
+          ? ['drawArrays', 'drawElements', 'drawArraysInstanced', 'drawElementsInstanced', 'clear', 'blitFramebuffer']
+          : null;
+      if (!methods) return ctx;
+      ctx.__md3eParkWrapped = true;
+      for (var i = 0; i < methods.length; i++) {
+        (function (m) {
+          var fn = ctx[m];
+          if (typeof fn !== 'function') return;
+          ctx[m] = function () {
+            if (keepAliveParked && isVinylCanvas()) return;
+            return fn.apply(this, arguments);
+          };
+        })(methods[i]);
+      }
+      return ctx;
+    };
+  }
+
+  function canUseKeepAliveStage() {
+    var cfg = peekCfg();
+    var body = document.body;
+    if (!cfg || !cfg.vinylGlass || !body) return false;
+    if (body.classList.contains('rnp-lyric-page-open')) {
+      return false;
+    }
+    if (!isNativePlayerBgShowing()) return false;
+    var vinyl = document.querySelector('[class*="VinylPageContainer_"]') || document.getElementById('vinyl-page-container');
+    if (!vinyl || vinyl.isConnected === false) return false;
+    var store = getReduxStore();
+    if (store && typeof store.getState === 'function') {
+      ensureStoreSubscription(store);
+      try {
+        var vp = store.getState()['page:vinylPage'];
+        if (vp && typeof vp.pageState === 'string') {
+          return vp.pageState === 'opened';
+        }
+      } catch (e) {}
+    }
+    return isVinylOpenNow();
+  }
+
+  function collapseKeepAliveStage() {
+    var vinyl = document.querySelector('[class*="VinylPageContainer_"]') || document.getElementById('vinyl-page-container');
+    var vh = window.innerHeight || 720;
+    var startY = 0;
+    if (vinyl && typeof vinyl.getBoundingClientRect === 'function') {
+      var curRect = vinyl.getBoundingClientRect();
+      startY = Math.max(0, Math.min(vh, Math.round(curRect.top || 0)));
+    }
+    var motion = readNativeVinylMotion(vinyl);
+    var collapseRatio = vh > 0 ? Math.max(0.25, Math.min(1, (vh - startY) / vh)) : 1;
+    var collapseDur = startY > 2 ? Math.max(90, Math.round(motion.duration * collapseRatio)) : motion.duration;
+    clearKeepAliveTimers();
+    keepAliveCollapsed = true;
+    keepAliveParked = false;
+    stripNcmVinylShellClassesForKeepAlive(true);
+    var body = document.body;
+    var htmlEl = document.documentElement;
+    if (htmlEl && htmlEl.classList) {
+      htmlEl.classList.add('md3e-stage-keepalive-hidden');
+    }
+    if (body && body.classList) {
+      body.classList.remove('md3e-vinyl-open', 'md3e-vinyl-settled', 'md3e-stage-keepalive-parked');
+      body.classList.add('md3e-stage-keepalive-animating', 'md3e-stage-keepalive-hidden');
+    }
+    beginVinylTransition(collapseDur + 40);
+    clearVinylSettled(true);
+    if (MD3E.LyricEngine && typeof MD3E.LyricEngine.onVinylClosing === 'function') {
+      MD3E.LyricEngine.onVinylClosing();
+    }
+    if (MD3E.BgManager && typeof MD3E.BgManager.syncAuroraAnimationState === 'function') {
+      MD3E.BgManager.syncAuroraAnimationState();
+    }
+    var finished = false;
+    function finishCollapse() {
+      if (finished) return;
+      finished = true;
+      if (keepAliveParkTimer !== null) {
+        clearTimeout(keepAliveParkTimer);
+        keepAliveParkTimer = null;
+      }
+      if (!keepAliveCollapsed) return;
+      keepAliveParked = true;
+      if (document.body && document.body.classList) {
+        document.body.classList.add('md3e-stage-keepalive-parked');
+      }
+      cancelKeepAliveAnim();
+      if (document.body && document.body.classList) {
+        document.body.classList.remove('md3e-stage-keepalive-animating');
+      }
+      setKeepAliveVideosPaused(true);
+    }
+    if (vinyl && typeof vinyl.animate === 'function') {
+      try {
+        keepAliveAnim = vinyl.animate(
+          [
+            { transform: 'translate3d(0, ' + startY + 'px, 0)' },
+            { transform: 'translate3d(0, 100%, 0)' }
+          ],
+          {
+            duration: collapseDur,
+            easing: motion.easing,
+            fill: 'forwards'
+          }
+        );
+        if (keepAliveAnim) {
+          keepAliveAnim.onfinish = finishCollapse;
+        }
+      } catch (e) {
+        keepAliveAnim = null;
+      }
+    }
+    keepAliveParkTimer = setTimeout(finishCollapse, collapseDur + 40);
+  }
+
+  function expandKeepAliveStage() {
+    var vinyl = document.querySelector('[class*="VinylPageContainer_"]') || document.getElementById('vinyl-page-container');
+    var vh = window.innerHeight || 720;
+    var wasParked = keepAliveParked;
+    var curY = vh;
+    var startTransform = 'translate3d(0, 100%, 0)';
+    if (!wasParked && vinyl && typeof vinyl.getBoundingClientRect === 'function') {
+      var curRect = vinyl.getBoundingClientRect();
+      curY = Math.max(0, Math.min(vh, Math.round(curRect.top || 0)));
+      startTransform = 'translate3d(0, ' + curY + 'px, 0)';
+    }
+    var motion = readNativeVinylMotion(vinyl);
+    var expandRatio = (!wasParked && vh > 0) ? Math.max(0.25, Math.min(1, curY / vh)) : 1;
+    var expandDur = (!wasParked && curY < vh - 2) ? Math.max(90, Math.round(motion.duration * expandRatio)) : motion.duration;
+    clearKeepAliveTimers();
+    vinylClosingUntil = 0;
+    keepAliveCollapsed = false;
+    keepAliveParked = false;
+    var body = document.body;
+    var htmlEl = document.documentElement;
+    if (body && body.classList) {
+      body.classList.remove('md3e-stage-keepalive-parked', 'md3e-stage-keepalive-hidden');
+      body.classList.add('md3e-stage-keepalive-animating', 'md3e-vinyl-open');
+    }
+    if (htmlEl && htmlEl.classList) {
+      htmlEl.classList.remove('md3e-stage-keepalive-hidden');
+    }
+    beginVinylTransition(expandDur + 40);
+    var postCommitDone = false;
+    function runPostCommitWakeups() {
+      keepAliveExpandRaf = 0;
+      if (postCommitDone || keepAliveCollapsed) return;
+      postCommitDone = true;
+      setKeepAliveVideosPaused(false);
+      if (MD3E.LyricEngine && typeof MD3E.LyricEngine.onVinylOpening === 'function') {
+        MD3E.LyricEngine.onVinylOpening();
+      }
+      if (MD3E.BgManager) {
+        if (typeof MD3E.BgManager.flushPendingPlayerBg === 'function') {
+          MD3E.BgManager.flushPendingPlayerBg();
+        }
+        if (typeof MD3E.BgManager.syncAuroraAnimationState === 'function') {
+          MD3E.BgManager.syncAuroraAnimationState();
+        }
+      }
+    }
+    var finished = false;
+    function finishExpand() {
+      if (finished) return;
+      finished = true;
+      if (keepAliveExpandTimer !== null) {
+        clearTimeout(keepAliveExpandTimer);
+        keepAliveExpandTimer = null;
+      }
+      if (keepAliveExpandRaf && typeof cancelAnimationFrame === 'function') {
+        cancelAnimationFrame(keepAliveExpandRaf);
+        keepAliveExpandRaf = 0;
+      }
+      if (keepAliveCollapsed) return;
+      runPostCommitWakeups();
+      cancelKeepAliveAnim();
+      restoreNcmVinylShellClassesFromKeepAlive(true);
+      if (document.body && document.body.classList) {
+        document.body.classList.remove('md3e-stage-keepalive-animating');
+      }
+      endVinylTransition();
+      scheduleVinylSettled(200);
+    }
+    if (vinyl && typeof vinyl.animate === 'function') {
+      try {
+        keepAliveAnim = vinyl.animate(
+          [
+            { transform: startTransform },
+            { transform: 'translate3d(0, 0, 0)' }
+          ],
+          {
+            duration: expandDur,
+            easing: motion.easing,
+            fill: 'forwards'
+          }
+        );
+        if (keepAliveAnim) {
+          keepAliveAnim.onfinish = finishExpand;
+        }
+      } catch (e) {
+        keepAliveAnim = null;
+      }
+    }
+    keepAliveExpandTimer = setTimeout(finishExpand, expandDur + 40);
+    if (typeof requestAnimationFrame === 'function') {
+      keepAliveExpandRaf = requestAnimationFrame(runPostCommitWakeups);
+    } else {
+      runPostCommitWakeups();
+    }
+  }
+
+  function exitKeepAliveState(restoreNative) {
+    clearKeepAliveTimers();
+    setKeepAliveVideosPaused(false);
+    keepAliveCollapsed = false;
+    keepAliveParked = false;
+    keepAliveShellClassesStripped = false;
+    var body = document.body;
+    var htmlEl = document.documentElement;
+    if (body && body.classList) {
+      body.classList.remove('md3e-stage-keepalive-hidden', 'md3e-stage-keepalive-parked', 'md3e-stage-keepalive-animating');
+    }
+    if (htmlEl && htmlEl.classList) {
+      htmlEl.classList.remove('md3e-stage-keepalive-hidden');
+    }
+    if (restoreNative) {
+      restoreNcmVinylShellClassesFromKeepAlive(true);
     }
   }
 
@@ -5832,7 +7189,7 @@ MD3E.MotionEngine = (function () {
       return false;
     }
     var rect = vinyl.getBoundingClientRect();
-    return rect.top <= 2 && rect.height >= ((window.innerHeight || 600) - 8);
+    return rect.top <= 4 && rect.height >= ((window.innerHeight || 600) - 16);
   }
 
   function scheduleVinylSettled(delayMs) {
@@ -5884,7 +7241,7 @@ MD3E.MotionEngine = (function () {
       if (!isOpen) {
         clearVinylSettled();
       } else {
-        scheduleVinylSettled(1200);
+        scheduleVinylSettled(currentVinylEffectKind === 'special-bg' ? 600 : 1200);
       }
       if (MD3E.BgManager && typeof MD3E.BgManager.syncAuroraAnimationState === 'function') {
         MD3E.BgManager.syncAuroraAnimationState();
@@ -5893,7 +7250,7 @@ MD3E.MotionEngine = (function () {
       clearVinylSettled();
     }
     if (isOpen) {
-      enforceAppleMusicPlayerMode();
+      syncVinylEffectState();
       if (!wasOpen) {
         syncAppleMusicPlayer();
         if (MD3E.BgManager && typeof MD3E.BgManager.flushPendingPlayerBg === 'function') {
@@ -5921,22 +7278,43 @@ MD3E.MotionEngine = (function () {
       lastAmCoverUrl = targetUrl;
     }
 
-    var isVinylVisible = document.body.classList.contains('md3e-vinyl-open') || document.body.classList.contains('vinyl-mode');
-    if (!isVinylVisible) return;
-
     var cfg = peekCfg();
-    var isRnp = document.body.classList.contains('rnp-lyric-page-open') || document.body.classList.contains('refined-now-playing');
-    var vinylHost = document.querySelector('[class*="VinylPageContainer_"] .vinyl') ||
-      document.querySelector('#page_pc_songplay .vinyl');
-    if (!vinylHost) return;
-
-    if (!cfg.vinylGlass || !cfg.appleMusicPlayer || isRnp) {
-      vinylHost.classList.remove('md3e-am-active');
+    var isRnp = document.body.classList.contains('rnp-lyric-page-open');
+    var coverModeOn = Boolean(cfg.vinylGlass && !isRnp && currentVinylEffectKind === 'record-cover');
+    if (!coverModeOn) {
+      var allVinylHosts = document.querySelectorAll('[class*="VinylPageContainer_"] .vinyl, [class*="VinylPageContainer_"] [class*="VinylCoverContainer_"], #page_pc_songplay .vinyl');
+      for (var vh = 0; vh < allVinylHosts.length; vh++) {
+        allVinylHosts[vh].classList.remove('md3e-am-active');
+      }
+      var allStages = document.querySelectorAll('[class*="VinylPageContainer_"] .md3e-am-cover-stage, #page_pc_songplay .md3e-am-cover-stage');
+      for (var stIdx = 0; stIdx < allStages.length; stIdx++) {
+        var stEl = allStages[stIdx];
+        if (stEl && stEl.parentNode) stEl.parentNode.removeChild(stEl);
+      }
       return;
     }
 
+    var isVinylVisible = document.body.classList.contains('md3e-vinyl-open') || document.body.classList.contains('vinyl-mode');
+    if (!isVinylVisible) return;
+
+    var vinylEl = document.querySelector('[class*="VinylPageContainer_"] .vinyl, #page_pc_songplay .vinyl');
+    var coverEl = document.querySelector('[class*="VinylPageContainer_"] [class*="VinylCoverContainer_"], #page_pc_songplay [class*="VinylCoverContainer_"]');
+    var vinylHost = (vinylEl && vinylEl.offsetWidth > 40 && vinylEl.offsetHeight > 40) ? vinylEl : (coverEl || vinylEl);
+    if (!vinylHost) return;
+
+    var staleHosts = document.querySelectorAll('[class*="VinylPageContainer_"] .vinyl.md3e-am-active, [class*="VinylPageContainer_"] [class*="VinylCoverContainer_"].md3e-am-active, #page_pc_songplay .vinyl.md3e-am-active');
+    for (var sh = 0; sh < staleHosts.length; sh++) {
+      if (staleHosts[sh] !== vinylHost) staleHosts[sh].classList.remove('md3e-am-active');
+    }
+    var staleStages = document.querySelectorAll('[class*="VinylPageContainer_"] .md3e-am-cover-stage, #page_pc_songplay .md3e-am-cover-stage');
+    for (var ss = 0; ss < staleStages.length; ss++) {
+      if (staleStages[ss].parentNode && staleStages[ss].parentNode !== vinylHost) {
+        staleStages[ss].parentNode.removeChild(staleStages[ss]);
+      }
+    }
+
     vinylHost.classList.add('md3e-am-active');
-    var stage = vinylHost.querySelector('.md3e-am-cover-stage');
+    var stage = vinylHost.querySelector(':scope > .md3e-am-cover-stage') || vinylHost.querySelector('.md3e-am-cover-stage');
     if (!stage) {
       var coverTitle = (MD3E.I18n && typeof MD3E.I18n.t === 'function') ? MD3E.I18n.t('motion.coverTitle') : '點擊切換播放/暫停';
       stage = document.createElement('div');
@@ -6140,6 +7518,25 @@ MD3E.MotionEngine = (function () {
     var hasMinibar = hasMinibarContent(footer);
 
     if (!hasMinibar) {
+      if (lastHasMinibar && footer && footer.isConnected) {
+        if (playbarHideGraceTimer === null) {
+          playbarHideGraceTimer = setTimeout(function () {
+            playbarHideGraceTimer = null;
+            var liveFooter = document.querySelector('footer');
+            if (!hasMinibarContent(liveFooter)) {
+              lastHasMinibar = false;
+              document.body.classList.remove('md3e-has-minibar');
+            } else {
+              syncPlaybarAndFab();
+            }
+          }, 180);
+        }
+        return;
+      }
+      if (playbarHideGraceTimer !== null) {
+        clearTimeout(playbarHideGraceTimer);
+        playbarHideGraceTimer = null;
+      }
       playbarRevealSeq++;
       playbarRevealPending = false;
       if (playbarRevealTimer !== null) {
@@ -6156,10 +7553,18 @@ MD3E.MotionEngine = (function () {
       lastHasMinibar = false;
       document.body.classList.remove('md3e-has-minibar');
     } else if (!lastHasMinibar && !document.body.classList.contains('md3e-has-minibar')) {
+      if (playbarHideGraceTimer !== null) {
+        clearTimeout(playbarHideGraceTimer);
+        playbarHideGraceTimer = null;
+      }
       if (!playbarRevealPending) {
         revealPlaybarSmoothly(footer);
       }
     } else {
+      if (playbarHideGraceTimer !== null) {
+        clearTimeout(playbarHideGraceTimer);
+        playbarHideGraceTimer = null;
+      }
       playbarRevealPending = false;
       lastHasMinibar = true;
       document.body.classList.add('md3e-has-minibar');
@@ -6312,6 +7717,12 @@ MD3E.MotionEngine = (function () {
 
     if (!htmlMinibarObserver && document.documentElement && typeof MutationObserver !== 'undefined') {
       htmlMinibarObserver = new MutationObserver(function () {
+        if (keepAliveCollapsed) {
+          var hCl = document.documentElement.classList;
+          if (hCl && (hCl.contains('vinyl-mode') || hCl.contains('vinyl-mainpage-hidden'))) {
+            stripNcmVinylShellClassesForKeepAlive(false);
+          }
+        }
         var footerNow = document.querySelector('footer');
         var hasNow = hasMinibarContent(footerNow);
         if (playbarRevealPending && hasNow) return;
@@ -6331,8 +7742,21 @@ MD3E.MotionEngine = (function () {
       var vinylContainer = document.querySelector('[class*="VinylPageContainer_"]') || document.getElementById('vinyl-page-container');
       if (vinylContainer && vinylContainer !== observedVinyl) {
         observedVinyl = vinylContainer;
+        captureNativeVinylMotion(vinylContainer);
+        if (!cachedReduxStore) {
+          var st = getReduxStore(vinylContainer);
+          if (st) ensureStoreSubscription(st);
+        }
         if (!vinylObserver) {
           vinylObserver = new MutationObserver(function () {
+            if (!keepAliveCollapsed && document.body && isVinylOpenNow() !== document.body.classList.contains('md3e-vinyl-open')) {
+              if (vinylDetectTimer !== null) {
+                clearTimeout(vinylDetectTimer);
+                vinylDetectTimer = null;
+              }
+              detectVinylOpen();
+              return;
+            }
             if (vinylDetectTimer !== null) return;
             vinylDetectTimer = setTimeout(function () {
               vinylDetectTimer = null;
@@ -6348,11 +7772,12 @@ MD3E.MotionEngine = (function () {
         });
         vinylContainer.addEventListener('transitionend', function (ev) {
           if (ev && ev.target && ev.target !== vinylContainer) return;
+          if (keepAliveCollapsed) return;
           if (!ev || !ev.propertyName || ev.propertyName === 'transform' || ev.propertyName === 'opacity') {
             endVinylTransition();
             detectVinylOpen();
             if (isVinylOpenNow()) {
-              scheduleVinylSettled(1200);
+              scheduleVinylSettled(currentVinylEffectKind === 'special-bg' ? 600 : 1200);
             } else {
               clearVinylSettled();
             }
@@ -6364,6 +7789,13 @@ MD3E.MotionEngine = (function () {
     if (!bodyClassObserver && document.body) {
       lastBodyVinylMode = document.body.classList.contains('vinyl-mode');
       bodyClassObserver = new MutationObserver(function () {
+        if (keepAliveCollapsed) {
+          var bCl = document.body.classList;
+          if (bCl && (bCl.contains('vinyl-mode') || bCl.contains('vinyl-mainpage-hidden'))) {
+            stripNcmVinylShellClassesForKeepAlive(false);
+          }
+          return;
+        }
         var nowVinylMode = document.body.classList.contains('vinyl-mode');
         if (nowVinylMode !== lastBodyVinylMode) {
           lastBodyVinylMode = nowVinylMode;
@@ -6383,12 +7815,12 @@ MD3E.MotionEngine = (function () {
         observedPortal = portalRoot;
         if (!portalObserver) {
           portalObserver = new MutationObserver(function (mutations) {
-            if (!document.body.classList.contains('md3e-vinyl-open')) return;
             var cfg = peekCfg();
-            if (!cfg.vinylGlass || !cfg.appleMusicPlayer) return;
+            if (!cfg.vinylGlass) return;
             for (var i = 0; i < mutations.length; i++) {
               if (hasModeSwitcherNode(mutations[i].addedNodes)) {
-                syncModeSwitcherShieldBanner();
+                syncModeDrawerStagePanel();
+                setTimeout(syncModeDrawerStagePanel, 60);
                 return;
               }
             }
@@ -6525,11 +7957,13 @@ MD3E.MotionEngine = (function () {
 
   function scanDom() {
     attachScopedObservers();
+    removeLegacyModeShieldBanner();
+    syncVinylEffectState();
     detectVinylOpen();
     syncPlaybarAndFab();
     ensureFlowProgress();
     syncAppleMusicPlayer();
-    syncModeSwitcherShieldBanner();
+    syncModeDrawerStagePanel();
     if (MD3E.BgManager && MD3E.CoverTracker) {
       var ts = MD3E.CoverTracker.getState();
       MD3E.BgManager.syncPlayerStageBackground(ts.highResCover, peekCfg(), ts.coverImgEl);
@@ -6570,11 +8004,22 @@ MD3E.MotionEngine = (function () {
       'md3e-motion-expressive', 'md3e-motion-balanced', 'md3e-motion-reduced'
     ]);
     toggleClassIfNeeded(document.body, 'md3e-ripple-enabled', Boolean(cfg.enableRipple) && cfg.motionIntensity !== 'reduced');
-    toggleClassIfNeeded(document.body, 'md3e-glare-enabled', Boolean(cfg.enableGlare) && cfg.motionIntensity === 'expressive');
+    var glareOn = Boolean(cfg.enableGlare) && cfg.motionIntensity === 'expressive';
+    toggleClassIfNeeded(document.body, 'md3e-glare-enabled', glareOn);
+    syncGlareListeners(glareOn);
     toggleClassIfNeeded(document.body, 'md3e-flow-enabled', Boolean(cfg.enableFlowProgress) && cfg.motionIntensity !== 'reduced');
     toggleClassIfNeeded(document.body, 'md3e-morph-enabled', Boolean(cfg.enableShapeMorph) && cfg.motionIntensity !== 'reduced');
-    toggleClassIfNeeded(document.body, 'md3e-am-player-on', Boolean(cfg.vinylGlass && cfg.appleMusicPlayer));
-    syncModeSwitcherShieldBanner();
+    toggleClassIfNeeded(document.body, 'md3e-am-player-on', Boolean(cfg.vinylGlass));
+    if (!cfg.vinylGlass && keepAliveCollapsed) {
+      exitKeepAliveState(true);
+      var closeBtn = findVinylCloseButton();
+      if (closeBtn && typeof closeBtn.click === 'function') {
+        try { closeBtn.click(); } catch (e) {}
+      }
+    }
+    syncVinylEffectState();
+    syncAppleMusicPlayer();
+    syncModeDrawerStagePanel();
     updateSidebarSlidingPill();
   }
 
@@ -6589,24 +8034,65 @@ MD3E.MotionEngine = (function () {
     }
   }
 
+  function findVinylCloseButton() {
+    return (
+      document.querySelector('[class*="VinylPageContainer_"] [data-testid="tid_vinyl_unfold_btn"]') ||
+      document.querySelector('#page_pc_songplay [data-testid="tid_vinyl_unfold_btn"]') ||
+      document.querySelector('[data-testid="tid_vinyl_unfold_btn"]') ||
+      document.querySelector('[class*="VinylPageContainer_"] .page-header .left .close button') ||
+      document.querySelector('[class*="VinylPageContainer_"] .page-header .close-btn') ||
+      document.querySelector('#demo-close-player') ||
+      document.querySelector('[class*="VinylPageContainer_"] .page-header .left .close')
+    );
+  }
+
+  function findPlaybarCoverTrigger(footer) {
+    if (!footer) return null;
+    return (
+      footer.querySelector('[data-testid="tid_btn_pc_minibar_vinyl"]') ||
+      footer.querySelector('.miniVinylWrapper') ||
+      footer.querySelector('#demo-mini-cover') ||
+      footer.querySelector('[class*="vinylImgCls_"]')
+    );
+  }
+
   function triggerCloseVinylPage() {
     clearVinylToggleTimers();
+    if (!keepAliveCollapsed && canUseKeepAliveStage()) {
+      collapseKeepAliveStage();
+      return;
+    }
     beginVinylTransition(420);
     clearVinylSettled(true);
-    var closeBtn = document.querySelector(
-      '[class*="VinylPageContainer_"] [data-testid="tid_vinyl_unfold_btn"], ' +
-      '[class*="VinylPageContainer_"] .page-header .left .close button, ' +
-      '[class*="VinylPageContainer_"] .page-header .close-btn, ' +
-      '#demo-close-player'
-    );
-    if (closeBtn) closeBtn.click();
+    var closeBtn = findVinylCloseButton();
+    if (closeBtn) {
+      closeBtn.click();
+    } else {
+      var vinylRoot = document.querySelector('[class*="VinylPageContainer_"]') || document.getElementById('page_pc_songplay');
+      if (vinylRoot && typeof vinylRoot.dispatchEvent === 'function' && typeof MouseEvent === 'function') {
+        try {
+          vinylRoot.dispatchEvent(new MouseEvent('mousemove', { bubbles: true }));
+        } catch (e) {}
+      }
+      if (typeof requestAnimationFrame === 'function') {
+        requestAnimationFrame(function () {
+          var retryBtn = findVinylCloseButton();
+          if (retryBtn) retryBtn.click();
+        });
+      }
+    }
     vinylToggleTimer1 = setTimeout(detectVinylOpen, 60);
     vinylToggleTimer2 = setTimeout(detectVinylOpen, 450);
   }
 
   function triggerOpenVinylPage(footer) {
     clearVinylToggleTimers();
+    if (keepAliveCollapsed) {
+      expandKeepAliveStage();
+      return;
+    }
     vinylClosingUntil = 0;
+    syncVinylEffectState();
     beginVinylTransition(420);
     if (document.body) {
       document.body.classList.add('md3e-vinyl-open');
@@ -6614,7 +8100,7 @@ MD3E.MotionEngine = (function () {
     if (MD3E.LyricEngine && typeof MD3E.LyricEngine.prepareForVinylOpen === 'function') {
       MD3E.LyricEngine.prepareForVinylOpen();
     }
-    var coverTrigger = footer && footer.querySelector('[data-testid="tid_btn_pc_minibar_vinyl"], .miniVinylWrapper, #demo-mini-cover');
+    var coverTrigger = findPlaybarCoverTrigger(footer);
     if (coverTrigger) {
       isSyntheticPlaybarClick = true;
       try {
@@ -6688,6 +8174,12 @@ MD3E.MotionEngine = (function () {
         '[class*="VinylPageContainer_"] .page-header .close-btn, ' +
         '#demo-close-player'
       )) {
+        if (!keepAliveCollapsed && canUseKeepAliveStage()) {
+          if (typeof ev.stopImmediatePropagation === 'function') ev.stopImmediatePropagation();
+          ev.stopPropagation();
+          ev.preventDefault();
+          return;
+        }
         beginVinylTransition(420);
         clearVinylSettled(true);
       }
@@ -6698,9 +8190,25 @@ MD3E.MotionEngine = (function () {
           playbarMoveListening = true;
           document.addEventListener('mousemove', onPlaybarMouseMove, { capture: true, passive: true });
         }
-        if (!isVinylOpenNow() && MD3E.LyricEngine && typeof MD3E.LyricEngine.prepareForVinylOpen === 'function') {
+        var infoDown = classifyPlaybarTarget(ev.target);
+        if (!keepAliveCollapsed && !isVinylOpenNow() && (infoDown.isCoverExpand || !infoDown.isInteractive) &&
+            MD3E.LyricEngine && typeof MD3E.LyricEngine.prepareForVinylOpen === 'function') {
           MD3E.LyricEngine.prepareForVinylOpen();
         }
+      }
+    }, true);
+
+    document.addEventListener('keydown', function (ev) {
+      if (ev && ev.key === 'Escape' && isVinylOpenNow()) {
+        if (!keepAliveCollapsed && canUseKeepAliveStage()) {
+          if (typeof ev.stopImmediatePropagation === 'function') ev.stopImmediatePropagation();
+          ev.stopPropagation();
+          ev.preventDefault();
+          collapseKeepAliveStage();
+          return;
+        }
+        beginVinylTransition(420);
+        clearVinylSettled(true);
       }
     }, true);
 
@@ -6720,7 +8228,7 @@ MD3E.MotionEngine = (function () {
 
       var cfg = peekCfg();
       if (!cfg.vinylGlass) return;
-      var isRnp = document.body.classList.contains('rnp-lyric-page-open') || document.body.classList.contains('refined-now-playing');
+      var isRnp = document.body.classList.contains('rnp-lyric-page-open');
       if (isRnp || !ev.target || !ev.target.closest) return;
 
       var footer = ev.target.closest('footer');
@@ -6728,7 +8236,7 @@ MD3E.MotionEngine = (function () {
 
       var info = classifyPlaybarTarget(ev.target);
       var openNow = isVinylOpenNow();
-      if (info.commentBtn && openNow) {
+      if (info.commentBtn && (openNow || keepAliveCollapsed)) {
         if (typeof ev.stopImmediatePropagation === 'function') ev.stopImmediatePropagation();
         ev.stopPropagation();
         return;
@@ -6741,7 +8249,7 @@ MD3E.MotionEngine = (function () {
           ev.preventDefault();
           lastPlaybarToggleAt = Date.now();
           triggerCloseVinylPage();
-        } else if (footer.querySelector('[data-testid="tid_btn_pc_minibar_vinyl"], .miniVinylWrapper, #demo-mini-cover')) {
+        } else if (keepAliveCollapsed || findPlaybarCoverTrigger(footer)) {
           if (typeof ev.stopImmediatePropagation === 'function') ev.stopImmediatePropagation();
           ev.stopPropagation();
           ev.preventDefault();
@@ -6755,32 +8263,51 @@ MD3E.MotionEngine = (function () {
       if (isSyntheticPlaybarClick || ev.button !== 0) return;
       if (!ev.target || !ev.target.closest) return;
 
+      var kaCfg = peekCfg();
+      var kaRnp = document.body.classList.contains('rnp-lyric-page-open');
+      if (kaCfg.vinylGlass && !kaRnp) {
+        if (ev.target.closest('[class*="VinylPageContainer_"] [data-testid="tid_vinyl_unfold_btn"], [class*="VinylPageContainer_"] .page-header .left .close, [class*="VinylPageContainer_"] .page-header .close-btn, #demo-close-player')) {
+          if (!keepAliveCollapsed && canUseKeepAliveStage()) {
+            if (typeof ev.stopImmediatePropagation === 'function') ev.stopImmediatePropagation();
+            ev.stopPropagation();
+            ev.preventDefault();
+            collapseKeepAliveStage();
+            return;
+          }
+        }
+        if (keepAliveCollapsed && ev.target.closest('footer [data-testid="tid_btn_pc_minibar_vinyl"], footer .miniVinylWrapper, footer #demo-mini-cover, footer [class*="vinylImgCls_"]')) {
+          if (typeof ev.stopImmediatePropagation === 'function') ev.stopImmediatePropagation();
+          ev.stopPropagation();
+          ev.preventDefault();
+          lastPlaybarToggleAt = Date.now();
+          expandKeepAliveStage();
+          return;
+        }
+      }
+
       if (ev.target.closest('[data-testid="tid_vinyl_unfold_btn"], [class*="VinylPageContainer_"] .close-btn, #demo-close-player')) {
         clearVinylSettled();
       }
 
+      var effectCard = ev.target.closest('#page_pc_songplay_style_card_choose [class*="EffectCardContainer_"], [class*="ModeSwitcherSideContainer_"] [class*="EffectCardContainer_"]');
+      if (effectCard) {
+        var clickedKind = classifyStyleLabel(effectCard.textContent);
+        if (clickedKind) {
+          pendingCardClickKind = clickedKind;
+          pendingCardClickAt = Date.now();
+          setTimeout(function () { syncVinylEffectState(); }, 40);
+          setTimeout(function () { syncVinylEffectState(); }, 180);
+        }
+      }
+
       if (ev.target.closest('[class*="DidplayModeEntryStyle"], #demo-mode-btn')) {
-        setTimeout(syncModeSwitcherShieldBanner, 50);
-        setTimeout(syncModeSwitcherShieldBanner, 220);
+        setTimeout(function () { syncVinylEffectState(); syncModeDrawerStagePanel(); }, 60);
+        setTimeout(function () { syncVinylEffectState(); syncModeDrawerStagePanel(); }, 240);
+        setTimeout(syncModeDrawerStagePanel, 500);
       }
 
       var cfg = peekCfg();
-      var isRnp = document.body.classList.contains('rnp-lyric-page-open') || document.body.classList.contains('refined-now-playing');
-
-      if (cfg.vinylGlass && cfg.appleMusicPlayer && !isRnp) {
-        var shieldedItem = ev.target.closest(
-          '.md3e-mode-shielded .modes, ' +
-          '.md3e-mode-shielded .effect-wrapper, ' +
-          '.md3e-mode-shielded [class*="Header_h1ftwja3"]'
-        );
-        if (shieldedItem) {
-          if (typeof ev.stopImmediatePropagation === 'function') ev.stopImmediatePropagation();
-          ev.stopPropagation();
-          ev.preventDefault();
-          enforceAppleMusicPlayerMode();
-          return;
-        }
-      }
+      var isRnp = document.body.classList.contains('rnp-lyric-page-open');
 
       if (!cfg.vinylGlass || isRnp) return;
 
@@ -6789,10 +8316,13 @@ MD3E.MotionEngine = (function () {
 
       var info = classifyPlaybarTarget(ev.target);
       var openNow = isVinylOpenNow();
-      if (info.commentBtn && openNow) {
+      if (info.commentBtn && (openNow || keepAliveCollapsed)) {
         if (typeof ev.stopImmediatePropagation === 'function') ev.stopImmediatePropagation();
         ev.stopPropagation();
         ev.preventDefault();
+        if (keepAliveCollapsed) {
+          expandKeepAliveStage();
+        }
         toggleInlineVinylComment(info.commentBtn);
         return;
       }
@@ -7003,53 +8533,63 @@ MD3E.MotionEngine = (function () {
     }, true);
   }
 
-  function onImgLoadCapture(ev) {
-    var img = ev && ev.target;
-    if (!img || img.tagName !== 'IMG') return;
-    if (img.decoding !== 'async') {
-      img.decoding = 'async';
+  var STAGE_CFG_KEYS = {
+    vinylGlass: 1,
+    appleMusicPlayer: 1,
+    playerCustomBg: 1,
+    playerBgMode: 1,
+    playerBgBrightness: 1,
+    playerBgContrast: 1,
+    playerBgScrim: 1,
+    language: 1
+  };
+
+  var DRAWER_CFG_KEYS = {
+    lyricAmllTtml: 1,
+    lyricDuetAlign: 1,
+    lyricBgVocals: 1,
+    lyricRomaji: 1,
+    lyricShadow: 1
+  };
+
+  function hasStageCfgChange(changedKeys) {
+    if (!Array.isArray(changedKeys) || !changedKeys.length) return true;
+    for (var i = 0; i < changedKeys.length; i++) {
+      if (STAGE_CFG_KEYS[changedKeys[i]]) return true;
     }
-    if (!img.closest || !img.closest('.tbody .tr')) return;
-    if (!trackImgCache) return;
-    var nw = img.naturalWidth || 0;
-    if (nw <= 0 || nw > 96) return;
-    var src = img.currentSrc || img.src || '';
-    if (!src || (src.indexOf('http') !== 0 && src.indexOf('orpheus://') !== 0)) return;
-    if (trackImgCache.has(src)) {
-      var cachedPin = trackImgCache.get(src);
-      trackImgCache.delete(src);
-      trackImgCache.set(src, cachedPin);
-      return;
+    return false;
+  }
+
+  function hasDrawerCfgChange(changedKeys) {
+    if (!Array.isArray(changedKeys) || !changedKeys.length) return true;
+    for (var i = 0; i < changedKeys.length; i++) {
+      if (DRAWER_CFG_KEYS[changedKeys[i]]) return true;
     }
-    if (trackImgCache.size >= MAX_TRACK_IMG_CACHE) {
-      var oldestKey = trackImgCache.keys().next().value;
-      trackImgCache.delete(oldestKey);
-    }
-    var pin = new Image();
-    pin.decoding = 'async';
-    pin.src = src;
-    trackImgCache.set(src, pin);
+    return false;
   }
 
   function start() {
     if (started) return;
     started = true;
+    installKeepAliveParkGuard();
     initCursorGlare();
     initPopupToggleGuards();
     initPlaybarVinylControls();
     initLyricClickToSeek();
-    document.addEventListener('load', onImgLoadCapture, true);
     document.addEventListener('pointerdown', handlePointerDown, { passive: true });
-    document.addEventListener('visibilitychange', function () {
-      if (document.hidden && trackImgCache) {
-        trackImgCache.clear();
-      }
-    });
     window.addEventListener('resize', function () {
       invalidateGlareRects();
       scheduleScan();
     }, { passive: true });
 
+    if (MD3E.Config && typeof MD3E.Config.subscribe === 'function') {
+      MD3E.Config.subscribe(function (cfg, changedKeys) {
+        var stageChanged = hasStageCfgChange(changedKeys);
+        var drawerChanged = stageChanged || hasDrawerCfgChange(changedKeys);
+        if (stageChanged) syncVinylEffectState();
+        if (drawerChanged) syncModeDrawerStagePanel();
+      });
+    }
     syncBodyClasses(MD3E.Config.get());
     scanDom();
     setInterval(function () {
@@ -7059,14 +8599,11 @@ MD3E.MotionEngine = (function () {
   }
 
   function refreshLocale() {
-    var banner = document.querySelector('.md3e-mode-shield-banner');
-    if (banner && MD3E.I18n && typeof MD3E.I18n.t === 'function') {
-      banner.textContent = MD3E.I18n.t('motion.modeShield');
-    }
     var frame = document.querySelector('.md3e-am-cover-frame');
     if (frame && MD3E.I18n && typeof MD3E.I18n.t === 'function') {
       frame.title = MD3E.I18n.t('motion.coverTitle');
     }
+    syncModeDrawerStagePanel();
   }
 
   return {
@@ -7074,6 +8611,8 @@ MD3E.MotionEngine = (function () {
     scanDom: scanDom,
     syncPlaybarAndFab: syncPlaybarAndFab,
     detectVinylOpen: detectVinylOpen,
+    syncVinylEffectState: syncVinylEffectState,
+    syncModeDrawerStagePanel: syncModeDrawerStagePanel,
     syncBodyClasses: syncBodyClasses,
     syncAppleMusicPlayer: syncAppleMusicPlayer,
     refreshLocale: refreshLocale,
@@ -7095,9 +8634,15 @@ MD3E.LyricEngine = (function () {
   var clockBaseMs = 0;
   var clockBasePerf = 0;
   var lastNativeProgressPerf = 0;
+  var lastBridgeProgressPerf = 0;
   var lastNativeStatePerf = 0;
   var lastReduxStatePerf = 0;
   var lastRawProgressMs = -1;
+  var preSeekProgressMs = -1;
+  var pendingSeekTargetMs = -1;
+  var pendingSeekUntilPerf = 0;
+  var seekConfirmPending = false;
+  var seekConfirmUntilPerf = 0;
   var hasNativeProgress = false;
   var nativePlaying = null;
   var reduxPlaying = null;
@@ -7114,6 +8659,8 @@ MD3E.LyricEngine = (function () {
   var wpRequireCache = null;
   var wpProbeInstalled = false;
   var bridgeRetryTimer = null;
+  var cmderFallbackBound = false;
+  var bridgeFallbackTimer = null;
   var seekListenerBound = false;
   var progressGetter = null;
   var progressObsSub = null;
@@ -7162,6 +8709,7 @@ MD3E.LyricEngine = (function () {
   var baseLyricOffsetMs = 0;
   var baseFirstDataTimeMs = NaN;
   var activeUserOffsetMs = 0;
+  var ttmlUserOffsetMs = 0;
   var lastAppliedRawOffsetMs = 0;
   var freeStartTimeMs = 0;
   var userScrollActive = false;
@@ -7171,6 +8719,22 @@ MD3E.LyricEngine = (function () {
   var parsedYrcCache = [];
   var LINE_LEAD_MS = 180;
   var WORD_LEAD_MS = 110;
+  var TTML_LINE_LEAD_MS = 40;
+  var TTML_WORD_LEAD_MS = 20;
+  var AMLL_TTML_BASE = 'https://amll-ttml-db.gbclstudio.cn/ncm-lyrics/';
+  var ttmlCache = typeof Map !== 'undefined' ? new Map() : null;
+  var romaCache = typeof Map !== 'undefined' ? new Map() : null;
+  var MAX_LYRIC_NET_CACHE = 24;
+  var activeTtmlData = null;
+  var activeTtmlSongId = '';
+  var activeTtmlSignature = '';
+  var ttmlMountEl = null;
+  var ttmlNativeHostEl = null;
+  var activeRomaLines = null;
+  var activeRomaSongId = '';
+  var activeOverlapLineEls = [];
+  var pendingTtmlFetchId = '';
+  var pendingRomaFetchId = '';
 
   function nowMs() {
     if (typeof performance !== 'undefined' && typeof performance.now === 'function') {
@@ -7266,8 +8830,609 @@ MD3E.LyricEngine = (function () {
     return result;
   }
 
+  function decodeXmlEntities(str) {
+    return String(str || '')
+      .replace(/&#x([0-9a-fA-F]+);/g, function (_, hex) {
+        return String.fromCharCode(parseInt(hex, 16));
+      })
+      .replace(/&#(\d+);/g, function (_, dec) {
+        return String.fromCharCode(parseInt(dec, 10));
+      })
+      .replace(/&apos;/g, "'")
+      .replace(/&quot;/g, '"')
+      .replace(/&lt;/g, '<')
+      .replace(/&gt;/g, '>')
+      .replace(/&amp;/g, '&');
+  }
+
+  function parseXmlAttributes(attrText) {
+    var attrs = Object.create(null);
+    if (!attrText) return attrs;
+    var attrRe = /([^\s=/>]+)\s*=\s*(?:"([^"]*)"|'([^']*)')/g;
+    var m;
+    while ((m = attrRe.exec(attrText)) !== null) {
+      var val = m[2] !== undefined ? m[2] : (m[3] || '');
+      attrs[m[1]] = decodeXmlEntities(val);
+    }
+    return attrs;
+  }
+
+  function parseXmlSimpleTree(xmlStr) {
+    var root = { tag: '#root', attrs: {}, children: [] };
+    var stack = [root];
+    var clean = String(xmlStr || '')
+      .replace(/^\uFEFF/, '')
+      .replace(/<\?[\s\S]*?\?>/g, '')
+      .replace(/<!--[\s\S]*?-->/g, '');
+    var tagRe = /<(\/?)([A-Za-z0-9:_-]+)([^>]*?)(\/?)>/g;
+    var lastIdx = 0;
+    var m;
+    while ((m = tagRe.exec(clean)) !== null) {
+      if (m.index > lastIdx) {
+        var textChunk = decodeXmlEntities(clean.slice(lastIdx, m.index));
+        if (textChunk) {
+          stack[stack.length - 1].children.push({ type: 'text', text: textChunk });
+        }
+      }
+      lastIdx = tagRe.lastIndex;
+      var isClose = Boolean(m[1]);
+      var tagName = m[2];
+      var attrRaw = m[3] || '';
+      var isSelfClose = Boolean(m[4]);
+      if (isClose) {
+        for (var s = stack.length - 1; s >= 1; s--) {
+          if (stack[s].tag === tagName) {
+            stack.length = s;
+            break;
+          }
+        }
+      } else {
+        var node = {
+          type: 'el',
+          tag: tagName,
+          localName: tagName.indexOf(':') !== -1 ? tagName.slice(tagName.indexOf(':') + 1) : tagName,
+          attrs: parseXmlAttributes(attrRaw),
+          children: []
+        };
+        stack[stack.length - 1].children.push(node);
+        if (!isSelfClose) {
+          stack.push(node);
+        }
+      }
+    }
+    return root;
+  }
+
+  function getXmlNodeAttr(node, name) {
+    if (!node) return '';
+    var shortName = name.indexOf(':') !== -1 ? name.slice(name.indexOf(':') + 1) : name;
+    if (node.type === 'el') {
+      if (node.attrs && Object.prototype.hasOwnProperty.call(node.attrs, name)) return node.attrs[name];
+      if (node.attrs && Object.prototype.hasOwnProperty.call(node.attrs, shortName)) return node.attrs[shortName];
+      if (node.attrs) {
+        var attrKeys = Object.keys(node.attrs);
+        for (var ak = 0; ak < attrKeys.length; ak++) {
+          var key = attrKeys[ak];
+          var ci = key.indexOf(':');
+          if ((ci !== -1 ? key.slice(ci + 1) : key) === shortName) {
+            return node.attrs[key];
+          }
+        }
+      }
+      return '';
+    }
+    if (typeof node.getAttribute === 'function') {
+      var direct = node.getAttribute(name);
+      if (direct !== null && direct !== undefined && direct !== '') return direct;
+      if (shortName !== name) {
+        var byLocal = node.getAttribute(shortName);
+        if (byLocal !== null && byLocal !== undefined && byLocal !== '') return byLocal;
+      }
+      if (node.attributes && typeof node.attributes.length === 'number') {
+        for (var ai = 0; ai < node.attributes.length; ai++) {
+          var attr = node.attributes[ai];
+          if (!attr) continue;
+          var aName = attr.name || attr.nodeName || '';
+          var aLocal = attr.localName || (aName.indexOf(':') !== -1 ? aName.slice(aName.indexOf(':') + 1) : aName);
+          if (aLocal === shortName && attr.value !== null && attr.value !== undefined && attr.value !== '') {
+            return attr.value;
+          }
+        }
+      }
+    }
+    return '';
+  }
+
+  function getXmlTagLocal(node) {
+    if (!node) return '';
+    if (node.localName) return String(node.localName).toLowerCase();
+    var raw = node.tag || node.tagName || '';
+    var ci = raw.indexOf(':');
+    return (ci !== -1 ? raw.slice(ci + 1) : raw).toLowerCase();
+  }
+
+  function getXmlChildren(node) {
+    if (!node) return [];
+    if (Array.isArray(node.children)) return node.children;
+    if (node.childNodes && typeof node.childNodes.length === 'number') {
+      var out = [];
+      for (var i = 0; i < node.childNodes.length; i++) {
+        out.push(node.childNodes[i]);
+      }
+      return out;
+    }
+    return [];
+  }
+
+  function collectXmlText(node) {
+    if (!node) return '';
+    if (node.type === 'text' || node.nodeType === 3 || node.nodeType === 4) {
+      return node.type === 'text' ? (node.text || '') : (node.nodeValue || '');
+    }
+    var children = getXmlChildren(node);
+    var buf = [];
+    for (var i = 0; i < children.length; i++) {
+      buf.push(collectXmlText(children[i]));
+    }
+    return buf.join('');
+  }
+
+  function collectDirectVocalText(node) {
+    if (!node) return '';
+    if (node.type === 'text' || node.nodeType === 3 || node.nodeType === 4) {
+      return node.type === 'text' ? (node.text || '') : (node.nodeValue || '');
+    }
+    if ((node.type === 'el' || node.nodeType === 1) && getXmlTagLocal(node) === 'span') {
+      var role = getXmlNodeAttr(node, 'ttm:role');
+      if (role === 'x-translation' || role === 'x-roman' || role === 'x-bg') {
+        return '';
+      }
+    }
+    var children = getXmlChildren(node);
+    var buf = [];
+    for (var i = 0; i < children.length; i++) {
+      buf.push(collectDirectVocalText(children[i]));
+    }
+    return buf.join('');
+  }
+
+  function collectXmlElementsByLocal(node, localName, out) {
+    var list = out || [];
+    var children = getXmlChildren(node);
+    for (var i = 0; i < children.length; i++) {
+      var ch = children[i];
+      if (!ch || (ch.type !== 'el' && ch.nodeType !== 1)) continue;
+      if (getXmlTagLocal(ch) === localName) {
+        list.push(ch);
+      } else {
+        collectXmlElementsByLocal(ch, localName, list);
+      }
+    }
+    return list;
+  }
+
+  function parseTtmlTimeMs(raw) {
+    if (raw === null || raw === undefined) return NaN;
+    var s = String(raw).trim().replace(',', '.');
+    if (!s) return NaN;
+    if (/ms$/i.test(s)) {
+      var msVal = parseFloat(s.slice(0, -2));
+      return Number.isFinite(msVal) ? Math.round(msVal) : NaN;
+    }
+    if (/s$/i.test(s)) {
+      var secVal = parseFloat(s.slice(0, -1));
+      return Number.isFinite(secVal) ? Math.round(secVal * 1000) : NaN;
+    }
+    var parts = s.split(':');
+    if (parts.length === 1) {
+      var plain = parseFloat(parts[0]);
+      return Number.isFinite(plain) ? Math.round(plain * 1000) : NaN;
+    }
+    if (parts.length === 2) {
+      var m = parseFloat(parts[0]);
+      var sec = parseFloat(parts[1]);
+      if (Number.isFinite(m) && Number.isFinite(sec)) {
+        return Math.round((m * 60 + sec) * 1000);
+      }
+    }
+    if (parts.length === 3) {
+      if (parts[2].indexOf('.') === -1 && parts[2].length === 3) {
+        var mm = parseFloat(parts[0]);
+        var ss = parseFloat(parts[1]);
+        var ms = parseFloat(parts[2]);
+        if (Number.isFinite(mm) && Number.isFinite(ss) && Number.isFinite(ms)) {
+          return Math.round((mm * 60 + ss) * 1000 + ms);
+        }
+      }
+      var h = parseFloat(parts[0]);
+      var m2 = parseFloat(parts[1]);
+      var sec2 = parseFloat(parts[2]);
+      if (Number.isFinite(h) && Number.isFinite(m2) && Number.isFinite(sec2)) {
+        return Math.round((h * 3600 + m2 * 60 + sec2) * 1000);
+      }
+    }
+    return NaN;
+  }
+
+  function pickPreferredTtmlTranslation(list) {
+    if (!list || !list.length) return '';
+    var pref = ['zh-cn', 'zh-hans', 'zh-tw', 'zh-hant', 'zh'];
+    for (var p = 0; p < pref.length; p++) {
+      for (var i = 0; i < list.length; i++) {
+        if (String(list[i].lang || '').toLowerCase().indexOf(pref[p]) === 0 && list[i].text) {
+          return list[i].text;
+        }
+      }
+    }
+    for (var j = 0; j < list.length; j++) {
+      if (list[j].text) return list[j].text;
+    }
+    return '';
+  }
+
+  function extractTtmlInlineContent(containerNode, fallbackStartMs, fallbackEndMs) {
+    var words = [];
+    var translations = [];
+    var romans = [];
+    var bgVocals = [];
+    var pendingPrefix = '';
+
+    function appendPlainToLastWordOrPrefix(txt) {
+      if (!txt) return;
+      if (words.length > 0) {
+        words[words.length - 1].text += txt;
+      } else {
+        pendingPrefix += txt;
+      }
+    }
+
+    function walkChildSpans(parent) {
+      var children = getXmlChildren(parent);
+      for (var i = 0; i < children.length; i++) {
+        var ch = children[i];
+        if (!ch) continue;
+        if (ch.type === 'text' || ch.nodeType === 3 || ch.nodeType === 4) {
+          var tVal = ch.type === 'text' ? (ch.text || '') : (ch.nodeValue || '');
+          var cleanT = tVal.replace(/[\r\n\t]+/g, '');
+          if (cleanT) {
+            appendPlainToLastWordOrPrefix(cleanT);
+          }
+          continue;
+        }
+        if ((ch.type !== 'el' && ch.nodeType !== 1) || getXmlTagLocal(ch) !== 'span') continue;
+
+        var role = getXmlNodeAttr(ch, 'ttm:role');
+        if (role === 'x-translation') {
+          var trTxt = collectXmlText(ch).replace(/\s+/g, ' ').trim();
+          if (trTxt) {
+            translations.push({
+              lang: getXmlNodeAttr(ch, 'xml:lang') || getXmlNodeAttr(ch, 'lang') || '',
+              text: trTxt
+            });
+          }
+          continue;
+        }
+        if (role === 'x-roman') {
+          var rmTxt = collectXmlText(ch).replace(/\s+/g, ' ').trim();
+          if (rmTxt) romans.push(rmTxt);
+          continue;
+        }
+        if (role === 'x-bg') {
+          var bgStart = parseTtmlTimeMs(getXmlNodeAttr(ch, 'begin'));
+          var bgEnd = parseTtmlTimeMs(getXmlNodeAttr(ch, 'end'));
+          var nested = extractTtmlInlineContent(
+            ch,
+            Number.isFinite(bgStart) ? bgStart : fallbackStartMs,
+            Number.isFinite(bgEnd) ? bgEnd : fallbackEndMs
+          );
+          var bgWords = nested.words;
+          var bgText = bgWords.map(function (w) { return w.text; }).join('').trim();
+          if (!bgText) {
+            bgText = collectXmlText(ch).replace(/\s+/g, ' ').trim();
+          }
+          if (bgText) {
+            if (!bgWords.length && Number.isFinite(bgStart)) {
+              var bgSafeEnd = Number.isFinite(bgEnd) && bgEnd > bgStart ? bgEnd : bgStart + 1200;
+              bgWords = [{
+                startMs: bgStart,
+                durMs: Math.max(1, bgSafeEnd - bgStart),
+                endMs: bgSafeEnd,
+                text: bgText
+              }];
+            }
+            var maxBgWordEnd = -Infinity;
+            for (var bwIdx = 0; bwIdx < bgWords.length; bwIdx++) {
+              if (Number.isFinite(bgWords[bwIdx].endMs) && bgWords[bwIdx].endMs > maxBgWordEnd) {
+                maxBgWordEnd = bgWords[bwIdx].endMs;
+              }
+            }
+            var finalBgStart = Number.isFinite(bgStart)
+              ? bgStart
+              : (bgWords.length ? bgWords[0].startMs : fallbackStartMs);
+            var finalBgEnd = Number.isFinite(bgEnd)
+              ? bgEnd
+              : (bgWords.length ? bgWords[bgWords.length - 1].endMs : fallbackEndMs);
+            if (maxBgWordEnd > finalBgEnd) finalBgEnd = maxBgWordEnd;
+            bgVocals.push({
+              startMs: finalBgStart,
+              endMs: Math.max(finalBgStart + 1, finalBgEnd),
+              text: bgText,
+              words: bgWords,
+              translation: pickPreferredTtmlTranslation(nested.translations),
+              roman: nested.romans.join(' ').trim()
+            });
+          }
+          continue;
+        }
+
+        function hasChildSpan(el) {
+          var sub = getXmlChildren(el);
+          for (var si = 0; si < sub.length; si++) {
+            var sCh = sub[si];
+            if (!sCh || (sCh.type !== 'el' && sCh.nodeType !== 1)) continue;
+            if (getXmlTagLocal(sCh) === 'span' || hasChildSpan(sCh)) return true;
+          }
+          return false;
+        }
+
+        var wStart = parseTtmlTimeMs(getXmlNodeAttr(ch, 'begin'));
+        var wEnd = parseTtmlTimeMs(getXmlNodeAttr(ch, 'end'));
+        if (Number.isFinite(wStart) && !hasChildSpan(ch)) {
+          var wText = collectXmlText(ch);
+          if (wText) {
+            if (pendingPrefix) {
+              wText = pendingPrefix + wText;
+              pendingPrefix = '';
+            }
+            var safeWEnd = (Number.isFinite(wEnd) && wEnd > wStart) ? wEnd : (wStart + 250);
+            words.push({
+              startMs: wStart,
+              durMs: Math.max(1, safeWEnd - wStart),
+              endMs: safeWEnd,
+              text: wText
+            });
+          }
+        } else {
+          walkChildSpans(ch);
+        }
+      }
+    }
+
+    walkChildSpans(containerNode);
+    if (pendingPrefix && words.length > 0) {
+      words[words.length - 1].text += pendingPrefix;
+    }
+    return {
+      words: words,
+      translations: translations,
+      romans: romans,
+      bgVocals: bgVocals
+    };
+  }
+
+  function parseTtml(xmlStr) {
+    if (!xmlStr || typeof xmlStr !== 'string') return null;
+    var rootNode = null;
+    if (typeof DOMParser === 'function') {
+      try {
+        var doc = new DOMParser().parseFromString(xmlStr, 'application/xml');
+        if (doc && doc.documentElement && doc.documentElement.nodeName !== 'parsererror') {
+          rootNode = doc.documentElement;
+        }
+      } catch (e) {}
+    }
+    if (!rootNode) {
+      rootNode = parseXmlSimpleTree(xmlStr);
+    }
+
+    var agents = Object.create(null);
+    var agentOrder = [];
+    var agentEls = collectXmlElementsByLocal(rootNode, 'agent');
+    for (var ai = 0; ai < agentEls.length; ai++) {
+      var id = getXmlNodeAttr(agentEls[ai], 'xml:id') || getXmlNodeAttr(agentEls[ai], 'id');
+      if (id) {
+        agents[id] = { id: id, type: getXmlNodeAttr(agentEls[ai], 'type') || 'person' };
+        if (agentOrder.indexOf(id) === -1) agentOrder.push(id);
+      }
+    }
+
+    var pEls = collectXmlElementsByLocal(rootNode, 'p');
+    var rawLines = [];
+    var seenLineAgents = [];
+    var hasBgVocals = false;
+    var hasRoman = false;
+
+    for (var pi = 0; pi < pEls.length; pi++) {
+      var pEl = pEls[pi];
+      var startMs = parseTtmlTimeMs(getXmlNodeAttr(pEl, 'begin'));
+      var endMs = parseTtmlTimeMs(getXmlNodeAttr(pEl, 'end'));
+      var agent = getXmlNodeAttr(pEl, 'ttm:agent') || getXmlNodeAttr(pEl, 'agent') || '';
+      var pRole = getXmlNodeAttr(pEl, 'ttm:role');
+      if (agent && agent !== 'v1000' && seenLineAgents.indexOf(agent) === -1) {
+        seenLineAgents.push(agent);
+      }
+      var content = extractTtmlInlineContent(pEl, startMs, endMs);
+      var words = content.words;
+      if (!Number.isFinite(startMs)) {
+        if (words.length > 0) startMs = words[0].startMs;
+        else if (content.bgVocals.length > 0) startMs = content.bgVocals[0].startMs;
+        else continue;
+      }
+      if (!Number.isFinite(endMs) || endMs <= startMs) {
+        if (words.length > 0) endMs = words[words.length - 1].endMs;
+        else if (content.bgVocals.length > 0) endMs = content.bgVocals[content.bgVocals.length - 1].endMs;
+        else endMs = startMs + 2000;
+      }
+      var mainText = words.length > 0
+        ? words.map(function (w) { return w.text; }).join('').trim()
+        : collectDirectVocalText(pEl).replace(/\s+/g, ' ').trim();
+      var translation = pickPreferredTtmlTranslation(content.translations);
+      var roman = content.romans.join(' ').trim();
+      var bgVocals = content.bgVocals.slice();
+
+      if (pRole === 'x-bg') {
+        var standaloneBgText = mainText || collectDirectVocalText(pEl).replace(/\s+/g, ' ').trim();
+        var standaloneBgWords = words;
+        if (!standaloneBgWords.length && standaloneBgText) {
+          standaloneBgWords = [{
+            startMs: startMs,
+            durMs: Math.max(1, endMs - startMs),
+            endMs: endMs,
+            text: standaloneBgText
+          }];
+        }
+        if (standaloneBgText || standaloneBgWords.length) {
+          bgVocals.unshift({
+            startMs: startMs,
+            endMs: Math.max(startMs + 1, endMs),
+            text: standaloneBgText,
+            words: standaloneBgWords,
+            translation: translation,
+            roman: roman
+          });
+        }
+        mainText = '';
+        words = [];
+        translation = '';
+        roman = '';
+      }
+
+      var maxBgEndMs = 0;
+      for (var bi = 0; bi < bgVocals.length; bi++) {
+        if (Number.isFinite(bgVocals[bi].endMs) && bgVocals[bi].endMs > maxBgEndMs) {
+          maxBgEndMs = bgVocals[bi].endMs;
+        }
+      }
+      if (maxBgEndMs > endMs) {
+        endMs = maxBgEndMs;
+      }
+
+      if (!mainText && !bgVocals.length) continue;
+      if (bgVocals.length > 0) hasBgVocals = true;
+      if (roman || bgVocals.some(function (b) { return Boolean(b.roman); })) hasRoman = true;
+
+      rawLines.push({
+        startMs: startMs,
+        durMs: Math.max(1, endMs - startMs),
+        endMs: endMs,
+        agent: agent,
+        isDuet: false,
+        text: mainText,
+        words: words,
+        translation: translation,
+        roman: roman,
+        bgVocals: bgVocals
+      });
+    }
+
+    if (!rawLines.length) return null;
+
+    var primaryAgent = '';
+    for (var ao = 0; ao < agentOrder.length; ao++) {
+      var candId = agentOrder[ao];
+      if (candId === 'v1' || (agents[candId] && agents[candId].type === 'person')) {
+        primaryAgent = candId;
+        break;
+      }
+    }
+    if (!primaryAgent) primaryAgent = agentOrder[0] || seenLineAgents[0] || 'v1';
+
+    var hasDuet = false;
+    var multiAgents = seenLineAgents.length >= 2 || agentOrder.length >= 2;
+    for (var li = 0; li < rawLines.length; li++) {
+      var ln = rawLines[li];
+      var isSecondary = Boolean(
+        ln.agent &&
+        ln.agent !== primaryAgent &&
+        ln.agent !== 'v1000' &&
+        (multiAgents || /^v[2-9]$/i.test(ln.agent) || (agents[ln.agent] && agents[ln.agent].type === 'other'))
+      );
+      ln.isDuet = isSecondary;
+      if (isSecondary) hasDuet = true;
+    }
+
+    rawLines.sort(function (a, b) {
+      return a.startMs - b.startMs;
+    });
+
+    var hasOverlap = false;
+    var maxPrevEnd = -Infinity;
+    for (var oi = 0; oi < rawLines.length; oi++) {
+      if (oi > 0 && rawLines[oi].startMs < maxPrevEnd - 20) {
+        hasOverlap = true;
+        break;
+      }
+      if (rawLines[oi].endMs > maxPrevEnd) {
+        maxPrevEnd = rawLines[oi].endMs;
+      }
+    }
+
+    return {
+      lines: rawLines,
+      agents: agents,
+      primaryAgent: primaryAgent,
+      hasDuet: hasDuet,
+      hasOverlap: hasOverlap,
+      hasBgVocals: hasBgVocals,
+      hasRoman: hasRoman
+    };
+  }
+
+  function parseRomaLrc(rawRoma, rawYroma) {
+    var result = [];
+    if (rawYroma && typeof rawYroma === 'string') {
+      var yLines = rawYroma.split(/\r\n|\r|\n/);
+      var headerRe = /^\s*\[(\d+),(\d+)\]\s*/;
+      var stripTokRe = /\(\d+,\d+,\d+\)/g;
+      for (var i = 0; i < yLines.length; i++) {
+        var line = yLines[i].trim();
+        if (!line || line.charAt(0) === '{') continue;
+        var hm = headerRe.exec(line);
+        if (!hm) continue;
+        var st = parseInt(hm[1], 10);
+        var txt = line.slice(hm[0].length).replace(stripTokRe, '').trim();
+        if (Number.isFinite(st) && txt) {
+          result.push({ startMs: st, text: txt });
+        }
+      }
+    }
+    if (!result.length && rawRoma && typeof rawRoma === 'string') {
+      var lLines = rawRoma.split(/\r\n|\r|\n/);
+      var tagRe = /\[(\d{1,3}):(\d{1,2})(?:[.:](\d{1,3}))?\]/g;
+      for (var j = 0; j < lLines.length; j++) {
+        var row = lLines[j].trim();
+        if (!row || row.charAt(0) === '{') continue;
+        tagRe.lastIndex = 0;
+        var times = [];
+        var lastTagEnd = 0;
+        var tm;
+        while ((tm = tagRe.exec(row)) !== null) {
+          var min = parseInt(tm[1], 10);
+          var sec = parseInt(tm[2], 10);
+          var fracStr = tm[3] || '0';
+          var fracMs = fracStr.length === 1 ? parseInt(fracStr, 10) * 100 : (fracStr.length === 2 ? parseInt(fracStr, 10) * 10 : parseInt(fracStr.slice(0, 3), 10));
+          if (Number.isFinite(min) && Number.isFinite(sec)) {
+            times.push((min * 60 + sec) * 1000 + (Number.isFinite(fracMs) ? fracMs : 0));
+          }
+          lastTagEnd = tagRe.lastIndex;
+        }
+        var content = row.slice(lastTagEnd).trim();
+        if (times.length && content) {
+          for (var t = 0; t < times.length; t++) {
+            result.push({ startMs: times[t], text: content });
+          }
+        }
+      }
+    }
+    result.sort(function (a, b) {
+      return a.startMs - b.startMs;
+    });
+    return result;
+  }
+
   function isVinylPlayerOpen() {
-    if (document.body.classList.contains('rnp-lyric-page-open') || document.body.classList.contains('refined-now-playing')) {
+    if (document.body.classList.contains('rnp-lyric-page-open') ||
+        document.body.classList.contains('md3e-stage-keepalive-hidden')) {
       return false;
     }
     return document.body.classList.contains('vinyl-mode') || document.body.classList.contains('md3e-vinyl-open');
@@ -7297,14 +9462,38 @@ MD3E.LyricEngine = (function () {
 
   function getCurrentTimeMs() {
     if (!isPlaybackRunning()) return clockBaseMs;
-    var elapsed = Math.max(0, nowMs() - clockBasePerf);
+    var tNow = nowMs();
+    if (seekConfirmPending && tNow < seekConfirmUntilPerf && (tNow - clockBasePerf) < 400) {
+      return clockBaseMs;
+    }
+    var elapsed = Math.max(0, tNow - clockBasePerf);
     if (hasNativeProgress) {
       elapsed = Math.min(1100, elapsed);
     }
     return clockBaseMs + elapsed;
   }
 
+  function getTrackDurationSec() {
+    if (MD3E.MotionEngine && typeof MD3E.MotionEngine.getReduxStore === 'function') {
+      try {
+        var store = MD3E.MotionEngine.getReduxStore(document.body);
+        var playing = store && typeof store.getState === 'function' ? store.getState().playing : null;
+        var durMs = playing && playing.curTrack ? Number(playing.curTrack.duration) : 0;
+        if (Number.isFinite(durMs) && durMs > 0) return durMs / 1000;
+      } catch (e) {}
+    }
+    return 0;
+  }
+
+  function cancelWordTimerOnly() {
+    if (wordTimerId !== null) {
+      clearTimeout(wordTimerId);
+      wordTimerId = null;
+    }
+  }
+
   function syncFreeStartTime() {
+    var hasReduxState = false;
     if (MD3E.MotionEngine && typeof MD3E.MotionEngine.getReduxStore === 'function') {
       try {
         var store = MD3E.MotionEngine.getReduxStore(document.body);
@@ -7313,16 +9502,28 @@ MD3E.LyricEngine = (function () {
         freeStartTimeMs = Number.isFinite(st) && st > 0 ? st * 1000 : 0;
         if (playing && typeof playing.playingState === 'number') {
           reduxPlaying = isReduxPlayingCode(playing.playingState);
+          hasReduxState = true;
         }
       } catch (e) {}
     }
+    return hasReduxState;
+  }
+
+  function isTtmlStageActive() {
+    return Boolean(ttmlMountEl && ttmlMountEl.isConnected !== false);
   }
 
   function getLineTimeMs() {
+    if (isTtmlStageActive()) {
+      return getCurrentTimeMs() + freeStartTimeMs + ttmlUserOffsetMs + TTML_LINE_LEAD_MS;
+    }
     return getCurrentTimeMs() + freeStartTimeMs + activeUserOffsetMs + LINE_LEAD_MS;
   }
 
   function getWordTimeMs() {
+    if (isTtmlStageActive()) {
+      return getCurrentTimeMs() + freeStartTimeMs + ttmlUserOffsetMs + TTML_WORD_LEAD_MS;
+    }
     return getCurrentTimeMs() + freeStartTimeMs + activeUserOffsetMs + WORD_LEAD_MS;
   }
 
@@ -7333,6 +9534,7 @@ MD3E.LyricEngine = (function () {
   function clearAllWordStates(ul) {
     activeFirstUnsungIdx = 0;
     lastWordUpdateTimeMs = -Infinity;
+    clearOverlapDuetLines();
     if (!ul || !ul.querySelectorAll) return;
     ul.__md3eLastScrolledLineEl = null;
     var items = ul.querySelectorAll('li.line');
@@ -7340,6 +9542,9 @@ MD3E.LyricEngine = (function () {
       if (items[i].classList) items[i].classList.remove('md3e-active');
       if (items[i].__md3eYrcWords) {
         resetWordStates(items[i].__md3eYrcWords);
+      }
+      if (items[i].__md3eBgWords) {
+        resetWordStates(items[i].__md3eBgWords);
       }
     }
   }
@@ -7456,7 +9661,7 @@ MD3E.LyricEngine = (function () {
       var curMs = cur * 1000;
       var pid = snap.playId ? String(snap.playId) : '';
       if (!hasNativeProgress || trackSwitchPending || Math.abs(curMs - lastRawProgressMs) > 2 || (pid && pid !== activePlayId)) {
-        handleProgressEvent(pid, cur, { fromPoll: true });
+        handleProgressEvent(pid, cur, { fromPoll: true, source: 'poll' });
       }
     } catch (e) {}
   }
@@ -7468,6 +9673,15 @@ MD3E.LyricEngine = (function () {
     var prevPid = activePlayId;
     var targetMs = sec * 1000;
     var tNow = nowMs();
+
+    if (opts && (opts.source === 'obs' || opts.source === 'poll')) {
+      if (lastBridgeProgressPerf > 0 && (tNow - lastBridgeProgressPerf) < 1200 &&
+          !trackSwitchPending && (!pid || !prevPid || pid === prevPid)) {
+        return;
+      }
+    } else if (opts && opts.source === 'bridge') {
+      lastBridgeProgressPerf = tNow;
+    }
 
     var isColdInit = Boolean(!hasNativeProgress && !trackSwitchPending && !prevPid);
     var inStaleWindow = Boolean(lastTrackChangePerf > 0 && (tNow - lastTrackChangePerf) < 1800);
@@ -7481,8 +9695,44 @@ MD3E.LyricEngine = (function () {
     if (trackSwitchPending && inStaleWindow && stalePlayId && pid === stalePlayId && targetMs > 2500) {
       return;
     }
-    if (!isNewTrack && hasNativeProgress && pid === prevPid && Math.abs(targetMs - lastRawProgressMs) < 0.5 && (tNow - lastNativeProgressPerf) < 25) {
+    if (!isNewTrack && !seekConfirmPending && pendingSeekTargetMs < 0 && hasNativeProgress && pid === prevPid && Math.abs(targetMs - lastRawProgressMs) < 0.5 && (tNow - lastNativeProgressPerf) < 25) {
       return;
+    }
+
+    var isPostSeekConfirm = false;
+    if (isNewTrack) {
+      pendingSeekTargetMs = -1;
+      preSeekProgressMs = -1;
+      pendingSeekUntilPerf = 0;
+      seekConfirmPending = false;
+      seekConfirmUntilPerf = 0;
+    } else {
+      if (pendingSeekTargetMs >= 0 && tNow < pendingSeekUntilPerf) {
+        if (Math.abs(targetMs - pendingSeekTargetMs) <= 2000) {
+          pendingSeekTargetMs = -1;
+          preSeekProgressMs = -1;
+          pendingSeekUntilPerf = 0;
+          isPostSeekConfirm = true;
+        } else if (preSeekProgressMs < 0 || Math.abs(targetMs - preSeekProgressMs) <= 2200) {
+          return;
+        } else {
+          pendingSeekTargetMs = -1;
+          preSeekProgressMs = -1;
+          pendingSeekUntilPerf = 0;
+          isPostSeekConfirm = true;
+        }
+      } else if (pendingSeekTargetMs >= 0 && tNow >= pendingSeekUntilPerf) {
+        pendingSeekTargetMs = -1;
+        preSeekProgressMs = -1;
+        pendingSeekUntilPerf = 0;
+      }
+      if (seekConfirmPending) {
+        if (tNow < seekConfirmUntilPerf) {
+          isPostSeekConfirm = true;
+        }
+        seekConfirmPending = false;
+        seekConfirmUntilPerf = 0;
+      }
     }
 
     if (isColdInit) {
@@ -7512,8 +9762,7 @@ MD3E.LyricEngine = (function () {
               hydrateSingleLine(activeLineEl, activeYrcSig, activeYrcOffsetMs, buildLiveUsedMap(pausedUl, activeYrcSig), 0, activeYrcLrcOffsetMs);
             }
             if (activeLineEl && activeLineEl.__md3eYrcWords && activeWords !== activeLineEl.__md3eYrcWords) {
-              activeWords = activeLineEl.__md3eYrcWords;
-              prepareLineWaapiSpans(activeWords);
+              bindActiveWords(activeLineEl.__md3eYrcWords);
             }
             if (activeWords && activeWords.length > 0) {
               lastWordTickPerf = tNow;
@@ -7527,16 +9776,51 @@ MD3E.LyricEngine = (function () {
       }
     }
 
-    if (!isNewTrack && reduxPlaying === false && (!pid || pid === prevPid) && (tNow - lastReduxStatePerf) < 600) {
-      clockBaseMs = targetMs;
-      clockBasePerf = tNow;
-      lastRawProgressMs = targetMs;
-      lastNativeProgressPerf = tNow;
-      hasNativeProgress = true;
-      return;
-    }
-
+    var prevEstMs = getCurrentTimeMs();
+    var rawDeltaMs = lastRawProgressMs >= 0 ? (targetMs - lastRawProgressMs) : 0;
+    var estDriftMs = targetMs - prevEstMs;
     var isRestart = Boolean(!isNewTrack && hasNativeProgress && lastRawProgressMs > 3000 && targetMs < 1500);
+    var wallElapsedMs = lastNativeProgressPerf > 0 ? Math.max(0, tNow - lastNativeProgressPerf) : 0;
+    var isSeekJump = Boolean(
+      !isNewTrack && hasNativeProgress && lastRawProgressMs >= 0 &&
+      (rawDeltaMs < -450 ||
+       rawDeltaMs > Math.max(450, wallElapsedMs + 420))
+    );
+    var forceSeekResync = Boolean(isSeekJump || isPostSeekConfirm);
+
+    if (!isNewTrack && reduxPlaying === false && (!pid || pid === prevPid)) {
+      var hasAuthoritativeRedux = false;
+      if ((tNow - lastReduxStatePerf) >= 600) {
+        hasAuthoritativeRedux = syncFreeStartTime();
+      }
+      var withinGracePause = (tNow - lastReduxStatePerf) < 600;
+      var pausedForwardCap = Math.max(1200, wallElapsedMs + 420);
+      if (reduxPlaying === false &&
+          (withinGracePause || hasAuthoritativeRedux || forceSeekResync || rawDeltaMs <= 30 || rawDeltaMs > pausedForwardCap)) {
+        var pausedJump = Boolean(Math.abs(rawDeltaMs) > 180 || isPostSeekConfirm);
+        clockBaseMs = targetMs;
+        clockBasePerf = tNow;
+        lastRawProgressMs = targetMs;
+        lastNativeProgressPerf = tNow;
+        hasNativeProgress = true;
+        if (pausedJump && isVinylPlayerOpen()) {
+          var pausedJumpUl = getLiveLyricUl();
+          if (pausedJumpUl) {
+            pausedJumpUl.__md3eClockIdx = -1;
+            pausedJumpUl.__md3eCheckStrayCurrent = true;
+            clearAllWordStates(pausedJumpUl);
+            syncActiveLineFromClock(pausedJumpUl, { timeMs: getLineTimeMs(), isSeek: true, checkStray: true });
+            var hasPausedBg = Boolean(activeLineEl && activeLineEl.__md3eBgWords && activeLineEl.__md3eBgWords.length > 0);
+            if ((activeWords && activeWords.length > 0) || hasPausedBg || activeOverlapLineEls.length > 0 || isTtmlStageActive()) {
+              lastWordTickPerf = tNow;
+              forceWordTick = false;
+              updateWordsForCurrentLine(getWordTimeMs(), true);
+            }
+          }
+        }
+        return;
+      }
+    }
 
     if (isNewTrack) {
       if ((pid && pid !== stalePlayId) || targetMs <= 2500 || !stalePlayId || !inStaleWindow) {
@@ -7556,20 +9840,25 @@ MD3E.LyricEngine = (function () {
     } else {
       if (pid) activePlayId = pid;
       if (reduxPlaying === false && (tNow - lastReduxStatePerf) >= 600 &&
-          lastRawProgressMs >= 0 && targetMs > lastRawProgressMs + 30) {
+          !forceSeekResync && lastRawProgressMs >= 0 && rawDeltaMs > 30 && rawDeltaMs <= Math.max(1200, wallElapsedMs + 420)) {
         reduxPlaying = true;
         nativePlaying = true;
         lastNativeStatePerf = tNow;
-      } else if (reduxPlaying !== false && (targetMs > lastRawProgressMs + 2 || isRestart)) {
+      } else if (reduxPlaying !== false && (rawDeltaMs > 2 || isRestart)) {
         nativePlaying = true;
         lastNativeStatePerf = tNow;
       }
-      var estMs = getCurrentTimeMs();
-      var drift = targetMs - estMs;
+      var estMs = prevEstMs;
+      var drift = estDriftMs;
+      if (!isNewTrack && isSeekJump && !isPostSeekConfirm && Math.abs(rawDeltaMs) > 1500) {
+        preSeekProgressMs = lastRawProgressMs;
+        pendingSeekTargetMs = targetMs;
+        pendingSeekUntilPerf = tNow + 450;
+      }
       lastRawProgressMs = targetMs;
       lastNativeProgressPerf = tNow;
       hasNativeProgress = true;
-      if (isRestart || drift > 0 || Math.abs(drift) > 35) {
+      if (isRestart || forceSeekResync || drift > 0 || Math.abs(drift) > 35) {
         clockBaseMs = targetMs;
       } else {
         clockBaseMs = estMs + drift * 0.72;
@@ -7579,61 +9868,115 @@ MD3E.LyricEngine = (function () {
 
     if (isVinylPlayerOpen()) {
       var liveUl = getLiveLyricUl();
-      if (isNewTrack || isRestart) {
+      if (isNewTrack || isRestart || forceSeekResync) {
+        if (isSeekJump) {
+          userScrollActive = false;
+          setBackBtnVisible(false);
+        }
+        lastWordUpdateTimeMs = -Infinity;
+        activeFirstUnsungIdx = 0;
+        activeLineAllSung = false;
         if (liveUl) {
           liveUl.__md3eClockIdx = -1;
           liveUl.__md3eCheckStrayCurrent = true;
-          clearAllWordStates(liveUl);
-        } else {
-          activeLineAllSung = false;
+          if (isNewTrack || isRestart || isSeekJump || estDriftMs < -40) {
+            clearAllWordStates(liveUl);
+          }
         }
         activeLineActivatedPerf = tNow;
+        cancelWordTimerOnly();
       }
 
-      if (!isNewTrack && !isRestart && (wordRafId !== null || wordTimerId !== null) && (tNow - lastWordTickPerf) < 60) {
+      if (!isNewTrack && !isRestart && !forceSeekResync && (wordRafId !== null || wordTimerId !== null) && (tNow - lastWordTickPerf) < 60) {
         forceWordTick = true;
       } else if (liveUl) {
-        syncActiveLineFromClock(liveUl, { timeMs: getLineTimeMs(), checkStray: true });
-        if (activeLineEl && parsedYrcCache.length > 0 && activeYrcSig &&
+        syncActiveLineFromClock(liveUl, { timeMs: getLineTimeMs(), checkStray: true, isSeek: forceSeekResync });
+        if (activeLineEl && !(activeLineEl.classList && activeLineEl.classList.contains('md3e-ttml-line')) &&
+            parsedYrcCache.length > 0 && activeYrcSig &&
             activeLineEl.__md3eYrcBlockedSig !== activeYrcSig &&
             (!activeLineEl.__md3eYrcWords || activeLineEl.__md3eYrcSig !== activeYrcSig)) {
           hydrateSingleLine(activeLineEl, activeYrcSig, activeYrcOffsetMs, buildLiveUsedMap(liveUl, activeYrcSig), 0, activeYrcLrcOffsetMs);
         }
         if (activeLineEl && activeLineEl.__md3eYrcWords && activeWords !== activeLineEl.__md3eYrcWords) {
-          activeWords = activeLineEl.__md3eYrcWords;
+          bindActiveWords(activeLineEl.__md3eYrcWords);
         }
-        if (activeWords && activeWords.length > 0) {
+        var hasActiveBg = Boolean(activeLineEl && activeLineEl.__md3eBgWords && activeLineEl.__md3eBgWords.length > 0);
+        if ((activeWords && activeWords.length > 0) || hasActiveBg || activeOverlapLineEls.length > 0 || isTtmlStageActive()) {
           lastWordTickPerf = tNow;
           forceWordTick = false;
-          updateWordsForCurrentLine(getWordTimeMs());
+          updateWordsForCurrentLine(getWordTimeMs(), forceSeekResync);
         }
       }
     }
     ensureWordLoop();
   }
 
+  // NCM's Seek payload is (playId, seekId, code, posSec) where code 0 means
+  // success. Ignore failed seeks, and never mistake `code` for a position: a
+  // missing posSec used to fall through to 0 and snap the lyric clock back to
+  // the start of the track.
+  function handleSeekCallback(playId, seekId, code, posSec) {
+    if (code !== undefined && code !== null && Number(code) !== 0) return;
+    handleSeekEvent(playId, posSec);
+  }
+
   function handleSeekEvent(playId, posSec) {
+    var pid = playId ? String(playId) : '';
+    var tNow = nowMs();
+    if (pid && stalePlayId && pid === stalePlayId && lastTrackChangePerf > 0 && (tNow - lastTrackChangePerf) < 1800) {
+      return;
+    }
+    if (posSec === undefined || posSec === null) {
+      seekConfirmPending = true;
+      seekConfirmUntilPerf = tNow + 1200;
+      lastWordUpdateTimeMs = -Infinity;
+      activeFirstUnsungIdx = 0;
+      activeLineAllSung = false;
+      cancelWordTimerOnly();
+      return;
+    }
     var sec = Number(posSec);
     if (!Number.isFinite(sec) || sec < 0) return;
-    if (playId) activePlayId = String(playId);
+    var trackDurSec = getTrackDurationSec();
+    if (trackDurSec > 0 && sec > trackDurSec + 5 && (sec / 1000) <= trackDurSec + 5) {
+      sec = sec / 1000;
+    }
+    if (pid) activePlayId = pid;
+    preSeekProgressMs = lastRawProgressMs >= 0 ? lastRawProgressMs : -1;
     clockBaseMs = sec * 1000;
     lastRawProgressMs = clockBaseMs;
-    clockBasePerf = nowMs();
+    clockBasePerf = tNow;
     lastNativeProgressPerf = clockBasePerf;
     hasNativeProgress = true;
+    pendingSeekTargetMs = clockBaseMs;
+    pendingSeekUntilPerf = clockBasePerf + 650;
+    seekConfirmPending = true;
+    seekConfirmUntilPerf = clockBasePerf + 1500;
+    userScrollActive = false;
+    setBackBtnVisible(false);
     var ul = getLiveLyricUl();
     clearAllWordStates(ul);
-    if (ul) syncActiveLineFromClock(ul, { timeMs: getLineTimeMs(), isSeek: true });
-    if (activeWords && activeWords.length > 0) {
+    if (ul) {
+      ul.__md3eClockIdx = -1;
+      ul.__md3eCheckStrayCurrent = true;
+      syncActiveLineFromClock(ul, { timeMs: getLineTimeMs(), isSeek: true, checkStray: true });
+    }
+    var hasBgSeek = Boolean(activeLineEl && activeLineEl.__md3eBgWords && activeLineEl.__md3eBgWords.length > 0);
+    if ((activeWords && activeWords.length > 0) || hasBgSeek || activeOverlapLineEls.length > 0 || isTtmlStageActive()) {
       forceWordTick = false;
       lastWordTickPerf = clockBasePerf;
-      updateWordsForCurrentLine(getWordTimeMs());
+      updateWordsForCurrentLine(getWordTimeMs(), true);
     }
+    cancelWordTimerOnly();
     ensureWordLoop();
   }
 
   function handlePlayStateEvent(playId, stateCode) {
+    if (stateCode === undefined || stateCode === null || stateCode === '') return;
     var code = Number(stateCode);
+    // Ignore payloads whose state cannot be parsed as a finite number: the
+    // pause branch below would otherwise latch nativePlaying to false forever.
+    if (!Number.isFinite(code)) return;
     var pid = playId ? String(playId) : '';
     var wasRunning = isPlaybackRunning();
     var tNow = nowMs();
@@ -7656,10 +9999,58 @@ MD3E.LyricEngine = (function () {
     ensureWordLoop();
   }
 
+  // BetterNCM's legacy cmder still delivers audioplayer events on clients whose
+  // internal webpack bridge silently drops them (observed on NCM 3.1.44). It
+  // appends its own listener instead of replacing the global channel callback,
+  // so it can coexist with other plugins.
+  function bindLegacyCmder(cmder) {
+    if (cmderFallbackBound) return true;
+    if (!cmder || typeof cmder.appendRegisterCall !== 'function') return false;
+    cmderFallbackBound = true;
+    try {
+      cmder.appendRegisterCall('PlayProgress', 'audioplayer', function (playId, progressSec) {
+        handleProgressEvent(playId, progressSec, { source: 'bridge' });
+      });
+      cmder.appendRegisterCall('Seek', 'audioplayer', handleSeekCallback);
+      cmder.appendRegisterCall('PlayState', 'audioplayer', function (playId, resumeOrPauseId, stateCode) {
+        handlePlayStateEvent(playId, stateCode);
+      });
+    } catch (e) {}
+    return true;
+  }
+
+  function getLegacyCmder() {
+    try {
+      var cmder = (typeof window !== 'undefined' && window.legacyNativeCmder) ||
+        (typeof legacyNativeCmder !== 'undefined' ? legacyNativeCmder : null);
+      return cmder && typeof cmder.appendRegisterCall === 'function' ? cmder : null;
+    } catch (e) { return null; }
+  }
+
+  // If the internal bridge accepted the registrations but stops delivering
+  // progress while playback is running, fall back to `legacyNativeCmder` so the
+  // lyric clock keeps moving. Judge on *recent* progress instead of "progress
+  // was ever seen": on 3.1.44 a couple of early packets can arrive and then the
+  // bridge goes quiet, which used to leave the clock dead with the fallback
+  // permanently disarmed. The cmder is re-read on every check (never captured),
+  // and idle checks are dropped: callers re-arm us from playback state changes
+  // and from the `start()` heartbeat instead of recursing while paused.
+  function scheduleBridgeFallbackCheck() {
+    if (cmderFallbackBound || bridgeFallbackTimer !== null) return;
+    if (nativeBridgeMode !== 'internal-bridge') return;
+    if (!isPlaybackRunning() || isLiveClockActive()) return;
+    bridgeFallbackTimer = setTimeout(function () {
+      bridgeFallbackTimer = null;
+      if (cmderFallbackBound || nativeBridgeMode !== 'internal-bridge') return;
+      if (!isPlaybackRunning() || isLiveClockActive()) return;
+      bindLegacyCmder(getLegacyCmder());
+    }, 1500);
+    if (bridgeFallbackTimer && typeof bridgeFallbackTimer.unref === 'function') bridgeFallbackTimer.unref();
+  }
+
   function initNativeClock() {
     if (!startedAtPerf) startedAtPerf = nowMs();
-    var cmder = (typeof window !== 'undefined' && window.legacyNativeCmder) ||
-      (typeof legacyNativeCmder !== 'undefined' ? legacyNativeCmder : null);
+    var cmder = getLegacyCmder();
 
     var hooks = null;
     if (!nativeListenersBound || !progressGetter || (nativeBridgeMode === 'legacy-cmder' && !hasNativeProgress)) {
@@ -7671,7 +10062,7 @@ MD3E.LyricEngine = (function () {
         try {
           progressObsSub = hooks.progressObs.subscribe(function (ev) {
             if (ev && typeof ev.current === 'number') {
-              handleProgressEvent(ev.playId, ev.current);
+              handleProgressEvent(ev.playId, ev.current, { source: 'obs' });
             }
           });
         } catch (e) {}
@@ -7689,11 +10080,9 @@ MD3E.LyricEngine = (function () {
         }
         try {
           hooks.bridge.appendRegisterCall('PlayProgress', 'audioplayer', function (playId, progressSec) {
-            handleProgressEvent(playId, progressSec);
+            handleProgressEvent(playId, progressSec, { source: 'bridge' });
           });
-          hooks.bridge.appendRegisterCall('Seek', 'audioplayer', function (playId, seekId, code, posSec) {
-            handleSeekEvent(playId, posSec);
-          });
+          hooks.bridge.appendRegisterCall('Seek', 'audioplayer', handleSeekCallback);
           hooks.bridge.appendRegisterCall('PlayState', 'audioplayer', function (playId, resumeOrPauseId, stateCode) {
             handlePlayStateEvent(playId, stateCode);
           });
@@ -7709,7 +10098,7 @@ MD3E.LyricEngine = (function () {
           hooks.audioPlayer.subscribePlayStatus({
             type: 'playprogress',
             callback: function (ev) {
-              if (ev) handleProgressEvent(ev.playId, ev.current);
+              if (ev) handleProgressEvent(ev.playId, ev.current, { source: 'bridge' });
             }
           });
           hooks.audioPlayer.subscribePlayStatus({
@@ -7743,18 +10132,15 @@ MD3E.LyricEngine = (function () {
       } else if (!nativeListenersBound && cmder && typeof cmder.appendRegisterCall === 'function') {
         nativeListenersBound = true;
         nativeBridgeMode = 'legacy-cmder';
-        try {
-          cmder.appendRegisterCall('PlayProgress', 'audioplayer', function (playId, progressSec) {
-            handleProgressEvent(playId, progressSec);
-          });
-          cmder.appendRegisterCall('Seek', 'audioplayer', function (playId, seekId, code, posSec) {
-            handleSeekEvent(playId, posSec);
-          });
-          cmder.appendRegisterCall('PlayState', 'audioplayer', function (playId, resumeOrPauseId, stateCode) {
-            handlePlayStateEvent(playId, stateCode);
-          });
-        } catch (e) {}
+        bindLegacyCmder(cmder);
       }
+    }
+
+    // The internal bridge can register without error yet stay silent on NCM
+    // 3.1.44. While playback is running and progress is stale, give it a 1.5 s
+    // grace period and then append the legacy cmder as a safety net.
+    if (nativeBridgeMode === 'internal-bridge' && !cmderFallbackBound) {
+      scheduleBridgeFallbackCheck();
     }
 
     if (!seekListenerBound && typeof window !== 'undefined' && typeof window.addEventListener === 'function') {
@@ -7763,21 +10149,32 @@ MD3E.LyricEngine = (function () {
         if (!ev || !ev.detail) return;
         var sec = Number(ev.detail.time);
         if (!Number.isFinite(sec) || sec < 0) return;
-        clockBaseMs = sec * 1000;
+        preSeekProgressMs = lastRawProgressMs >= 0 ? lastRawProgressMs : -1;
+        clockBaseMs = Math.max(0, sec * 1000 - freeStartTimeMs);
         lastRawProgressMs = clockBaseMs;
         clockBasePerf = nowMs();
         lastNativeProgressPerf = clockBasePerf;
         hasNativeProgress = true;
+        pendingSeekTargetMs = clockBaseMs;
+        pendingSeekUntilPerf = clockBasePerf + 650;
+        seekConfirmPending = true;
+        seekConfirmUntilPerf = clockBasePerf + 1500;
         userScrollActive = false;
         setBackBtnVisible(false);
         var ul = getLiveLyricUl();
         clearAllWordStates(ul);
-        if (ul) syncActiveLineFromClock(ul, { timeMs: getLineTimeMs() });
-        if (activeWords && activeWords.length > 0) {
+        if (ul) {
+          ul.__md3eClockIdx = -1;
+          ul.__md3eCheckStrayCurrent = true;
+          syncActiveLineFromClock(ul, { timeMs: getLineTimeMs(), isSeek: true, checkStray: true });
+        }
+        var hasBgSeek = Boolean(activeLineEl && activeLineEl.__md3eBgWords && activeLineEl.__md3eBgWords.length > 0);
+        if ((activeWords && activeWords.length > 0) || hasBgSeek || activeOverlapLineEls.length > 0 || isTtmlStageActive()) {
           forceWordTick = false;
           lastWordTickPerf = clockBasePerf;
-          updateWordsForCurrentLine(getWordTimeMs());
+          updateWordsForCurrentLine(getWordTimeMs(), true);
         }
+        cancelWordTimerOnly();
         ensureWordLoop();
       });
     }
@@ -7845,6 +10242,7 @@ MD3E.LyricEngine = (function () {
             baseFirstDataTimeMs = anchor.ms;
           }
           userDeltaMs = (curUsed === 'lrc') ? (rawOff - baseLyricOffsetMs) : rawOff;
+          ttmlUserOffsetMs = Number.isFinite(userDeltaMs) ? userDeltaMs : 0;
           var domDeltaMs = (Number.isFinite(anchor.ms) && Number.isFinite(baseFirstDataTimeMs))
             ? (anchor.ms - baseFirstDataTimeMs)
             : NaN;
@@ -7885,7 +10283,14 @@ MD3E.LyricEngine = (function () {
         node.classList.contains('md3e-yrc-word') ||
         node.classList.contains('md3e-yrc-clip') ||
         node.classList.contains('md3e-yrc-fill') ||
-        node.classList.contains('md3e-lyric-back-btn')
+        node.classList.contains('md3e-lyric-back-btn') ||
+        node.classList.contains('md3e-ttml-stage') ||
+        node.classList.contains('md3e-ttml-line') ||
+        node.classList.contains('md3e-ttml-trans') ||
+        node.classList.contains('md3e-roma-line') ||
+        node.classList.contains('md3e-bg-vocal-line') ||
+        node.classList.contains('md3e-bg-vocal-trans') ||
+        node.classList.contains('md3e-bg-vocal-roma')
       )
     );
   }
@@ -7901,6 +10306,9 @@ MD3E.LyricEngine = (function () {
   function setLineHasYrcMark(li, on) {
     if (!li) return;
     var flag = Boolean(on);
+    if (flag && typeof li.querySelector === 'function' && !li.querySelector('.md3e-yrc-line')) {
+      flag = false;
+    }
     if (li.classList) {
       if (li.classList.contains('md3e-has-yrc') !== flag) {
         li.classList.toggle('md3e-has-yrc', flag);
@@ -7924,6 +10332,7 @@ MD3E.LyricEngine = (function () {
     var items = ul.querySelectorAll('li.line.md3e-has-yrc, li.line[data-md3e-has-yrc="1"]');
     for (var i = 0; i < items.length; i++) {
       var li = items[i];
+      if (li.classList && li.classList.contains('md3e-ttml-line')) continue;
       if (li.__md3eYrcWords) {
         resetWordStates(li.__md3eYrcWords);
       }
@@ -8061,6 +10470,9 @@ MD3E.LyricEngine = (function () {
 
   function hydrateSingleLine(li, sig, offsetMs, usedMap, minPreferredIdx, lrcOffsetMs) {
     if (!li) return { hydrated: false, nextMinIdx: minPreferredIdx };
+    if (li.classList && li.classList.contains('md3e-ttml-line')) {
+      return { hydrated: false, nextMinIdx: minPreferredIdx };
+    }
     var sec = parseFloat(li.getAttribute('data-time'));
     if (!Number.isFinite(sec)) return { hydrated: false, nextMinIdx: minPreferredIdx };
     var liMs = sec * 1000;
@@ -8143,12 +10555,19 @@ MD3E.LyricEngine = (function () {
     li.__md3eYrcIdx = found.index;
     li.__md3eYrcSig = sig;
     li.__md3eYrcLineKey = lineKey;
+    if (li === activeLineEl) {
+      bindActiveWords(wordObjs);
+      forceWordTick = true;
+    }
     if (li.parentElement) li.parentElement.__md3eEntriesDirty = true;
     return { hydrated: true, nextMinIdx: nextMinIdx };
   }
 
   function hydrateYrcLines(ul) {
     if (!ul) return 0;
+    if (ul.classList && ul.classList.contains('md3e-ttml-stage')) {
+      return ul.querySelectorAll('li.line').length;
+    }
     var src = getLyricSourceData(ul);
     var rawYrc = src.rawYrc;
     var offsetMs = src.offsetMs;
@@ -8372,8 +10791,24 @@ MD3E.LyricEngine = (function () {
 
   function prepareLineWaapiSpans(words) {
     if (!words || !words.length) return;
+    for (var k = 0; k < words.length; k++) {
+      var wk = words[k];
+      if (wk && !wk.cachedW && wk.el && typeof wk.el.offsetWidth === 'number' && wk.el.offsetWidth > 0) {
+        wk.cachedW = wk.el.offsetWidth;
+      }
+    }
     for (var i = 0; i < words.length; i++) {
       ensureWordWaapiSpans(words[i]);
+    }
+  }
+
+  function bindActiveWords(words) {
+    activeWords = (words && words.length > 0) ? words : null;
+    activeFirstUnsungIdx = 0;
+    activeLineAllSung = false;
+    lastWordUpdateTimeMs = -Infinity;
+    if (activeWords) {
+      prepareLineWaapiSpans(activeWords);
     }
   }
 
@@ -8390,7 +10825,7 @@ MD3E.LyricEngine = (function () {
     }
   }
 
-  function syncWaapiSweep(w, elapsedMs, running) {
+  function syncWaapiSweep(w, elapsedMs, running, forceSync) {
     if (!ensureWordWaapiSpans(w)) {
       return false;
     }
@@ -8400,12 +10835,15 @@ MD3E.LyricEngine = (function () {
     if (!w.waapiActive || !w.clipAnim || !w.fillAnim) {
       stopWaapiAnim(w);
       var opts = { duration: dur, easing: 'linear', fill: 'forwards' };
+      var wordW = (w.cachedW > 0) ? w.cachedW : ((w.el && typeof w.el.offsetWidth === 'number' && w.el.offsetWidth > 0) ? (w.cachedW = w.el.offsetWidth) : 0);
+      var clipStart = wordW > 0 ? ('translate3d(-' + Math.round(wordW + 20) + 'px, 0, 0)') : 'translate3d(-100%, 0, 0)';
+      var fillStart = wordW > 0 ? ('translate3d(' + Math.round(wordW + 20) + 'px, 0, 0)') : 'translate3d(100%, 0, 0)';
       var clipAnim = w.clipEl.animate(
-        [{ transform: 'translate3d(-100%, 0, 0)' }, { transform: 'translate3d(0%, 0, 0)' }],
+        [{ transform: clipStart }, { transform: 'translate3d(0%, 0, 0)' }],
         opts
       );
       var fillAnim = w.fillEl.animate(
-        [{ transform: 'translate3d(100%, 0, 0)' }, { transform: 'translate3d(0%, 0, 0)' }],
+        [{ transform: fillStart }, { transform: 'translate3d(0%, 0, 0)' }],
         opts
       );
       if (!clipAnim || !fillAnim) {
@@ -8431,7 +10869,7 @@ MD3E.LyricEngine = (function () {
       if (!running) {
         if (typeof w.clipAnim.pause === 'function') w.clipAnim.pause();
         if (typeof w.fillAnim.pause === 'function') w.fillAnim.pause();
-        if (typeof w.clipAnim.currentTime === 'number' && Math.abs(w.clipAnim.currentTime - clampedElapsed) > 2) {
+        if (forceSync || (typeof w.clipAnim.currentTime === 'number' && Math.abs(w.clipAnim.currentTime - clampedElapsed) > 2)) {
           w.clipAnim.currentTime = clampedElapsed;
           w.fillAnim.currentTime = clampedElapsed;
         }
@@ -8442,7 +10880,7 @@ MD3E.LyricEngine = (function () {
         }
         if (typeof w.clipAnim.currentTime === 'number') {
           var waapiDrift = clampedElapsed - w.clipAnim.currentTime;
-          if (waapiDrift > 75 || waapiDrift < -180) {
+          if (forceSync || waapiDrift > 75 || waapiDrift < -90) {
             w.clipAnim.currentTime = clampedElapsed;
             w.fillAnim.currentTime = clampedElapsed;
           }
@@ -8461,6 +10899,7 @@ MD3E.LyricEngine = (function () {
     if (!words) return;
     for (var i = 0; i < words.length; i++) {
       var w = words[i];
+      w.cachedW = 0;
       if (w.waapiActive || w.clipEl || w.clipAnim || w.fillAnim) {
         detachWaapiSweep(w);
       }
@@ -8476,33 +10915,22 @@ MD3E.LyricEngine = (function () {
     }
   }
 
-  function updateWordsForCurrentLine(tMs) {
-    if (!activeWords || !activeWords.length) {
-      return { allSung: false, anySinging: false, nextStartMs: Infinity, allWaapi: false, nextEventMs: Infinity };
+  function sweepWordArray(words, tMs, running, isPerf, cfg, opts) {
+    var startIdx = (opts && opts.startIdx > 0 && opts.startIdx <= words.length) ? opts.startIdx : 0;
+    if (startIdx > 0 && (words[0].state !== 2 || words[startIdx - 1].state !== 2)) {
+      startIdx = 0;
     }
-    var running = isPlaybackRunning();
-    if (tMs < lastWordUpdateTimeMs) {
-      if (running && (lastWordUpdateTimeMs - tMs) < 450) {
-        tMs = lastWordUpdateTimeMs;
-      } else {
-        activeFirstUnsungIdx = 0;
-        activeLineAllSung = false;
-      }
-    }
-    lastWordUpdateTimeMs = tMs;
-    if (activeLineAllSung && tMs >= activeWords[activeWords.length - 1].endMs) {
-      return { allSung: true, anySinging: false, nextStartMs: Infinity, allWaapi: false, nextEventMs: Infinity };
-    }
-    var cfg = peekConfig();
-    var isPerf = (!cfg || cfg.perfBoost !== false);
+    var allowPulse = Boolean(opts && opts.pulseAudio && cfg && cfg.bgAudioReactive && MD3E.BgManager && typeof MD3E.BgManager.pulseAudioImpulse === 'function');
+    var forceWordSync = Boolean(opts && opts.forceSync);
     var allSung = true;
     var anySinging = false;
     var allWaapi = true;
     var nextStartMs = Infinity;
     var nextEventMs = Infinity;
-    var startIdx = activeFirstUnsungIdx > 0 && activeFirstUnsungIdx <= activeWords.length ? activeFirstUnsungIdx : 0;
-    for (var i = startIdx; i < activeWords.length; i++) {
-      var w = activeWords[i];
+    var nextFirstUnsungIdx = startIdx;
+
+    for (var i = startIdx; i < words.length; i++) {
+      var w = words[i];
       if (tMs < w.startMs) {
         allSung = false;
         if (w.startMs < nextStartMs) nextStartMs = w.startMs;
@@ -8533,53 +10961,43 @@ MD3E.LyricEngine = (function () {
           w.el.style.removeProperty('--md3e-mp');
           w.el.style.transform = '';
         }
-        if (i === activeFirstUnsungIdx) {
-          activeFirstUnsungIdx++;
+        if (i === nextFirstUnsungIdx) {
+          nextFirstUnsungIdx++;
         }
       } else {
         allSung = false;
         anySinging = true;
         var p = Math.min(1, Math.max(0, (tMs - w.startMs) / w.durMs));
-        var isLong = w.durMs >= 650 && p > 0.12;
-        var usedWaapi = syncWaapiSweep(w, tMs - w.startMs, running);
+        var wasNotSinging = w.state === 0;
+        var usedWaapi = syncWaapiSweep(w, tMs - w.startMs, running, forceWordSync);
         if (usedWaapi) {
-          var prevLongWaapi = Boolean(w.lastLong);
           w.lastP = p;
-          w.lastLong = isLong;
           if (w.state !== 1) {
             w.state = 1;
-            w.el.classList.remove('is-sung');
+            w.el.classList.remove('is-sung', 'is-long-hold');
             w.el.classList.add('is-singing');
-            prevLongWaapi = false;
-          }
-          if (isLong !== prevLongWaapi) {
-            w.el.classList.toggle('is-long-hold', isLong);
+            if (wasNotSinging && allowPulse) {
+              MD3E.BgManager.pulseAudioImpulse(w.durMs >= 650 ? 0.65 : 0.42);
+            }
           }
           if (w.lastMpStr) {
             w.lastMpStr = '';
             w.el.style.removeProperty('--md3e-mp');
           }
           if (w.endMs < nextEventMs) nextEventMs = w.endMs;
-          if (w.durMs >= 650 && !isLong && p <= 0.12) {
-            var longHoldAt = w.startMs + w.durMs * 0.12;
-            if (longHoldAt < nextEventMs) nextEventMs = longHoldAt;
-          }
           continue;
         }
         allWaapi = false;
         var wordMinDelta = isPerf ? (w.durMs < 420 ? 0.045 : 0.028) : 0.022;
-        if (w.state === 1 && Math.abs(p - w.lastP) < wordMinDelta && isLong === Boolean(w.lastLong)) continue;
-        var prevLong = Boolean(w.lastLong);
+        if (w.state === 1 && Math.abs(p - w.lastP) < wordMinDelta) continue;
         w.lastP = p;
-        w.lastLong = isLong;
         if (w.state !== 1) {
           w.state = 1;
-          w.el.classList.remove('is-sung');
+          w.el.classList.remove('is-sung', 'is-long-hold');
           w.el.classList.add('is-singing');
-          prevLong = false;
-        }
-        if (isLong !== prevLong) {
-          w.el.classList.toggle('is-long-hold', isLong);
+          if (wasNotSinging && allowPulse) {
+            MD3E.BgManager.pulseAudioImpulse(w.durMs >= 650 ? 0.65 : 0.42);
+          }
         }
         var mpStr = isPerf ? ((Math.round((86 - p * 86) * 2) / 2) + '%') : ((86 - p * 86).toFixed(1) + '%');
         if (mpStr !== w.lastMpStr) {
@@ -8588,13 +11006,208 @@ MD3E.LyricEngine = (function () {
         }
       }
     }
-    activeLineAllSung = allSung;
+
     return {
       allSung: allSung,
       anySinging: anySinging,
       nextStartMs: nextStartMs,
       allWaapi: anySinging && allWaapi,
-      nextEventMs: nextEventMs
+      nextEventMs: nextEventMs,
+      nextFirstUnsungIdx: nextFirstUnsungIdx
+    };
+  }
+
+  function clearOverlapDuetLines() {
+    for (var i = 0; i < activeOverlapLineEls.length; i++) {
+      var el = activeOverlapLineEls[i];
+      if (!el) continue;
+      if (el.classList) el.classList.remove('md3e-duet-overlap');
+      if (typeof el.removeAttribute === 'function') el.removeAttribute('data-md3e-overlap');
+      if (el.__md3eYrcWords && el !== activeLineEl) resetWordStates(el.__md3eYrcWords);
+      if (el.__md3eBgWords && el !== activeLineEl) resetWordStates(el.__md3eBgWords);
+    }
+    activeOverlapLineEls = [];
+  }
+
+  function sweepOverlapDuetLines(tMs, running, isPerf, cfg, forceSync) {
+    var emptyOv = { anyActive: false, allSung: true, anySinging: false, allWaapi: true, nextStartMs: Infinity, nextEventMs: Infinity };
+    var ul = (activeLineEl && activeLineEl.parentElement) || ttmlMountEl;
+    if (!ul || !ul.classList || !ul.classList.contains('md3e-ttml-stage') ||
+        !activeTtmlData || (!activeTtmlData.hasDuet && !activeTtmlData.hasOverlap && !activeTtmlData.hasBgVocals) ||
+        (activeTtmlData.hasDuet && !activeTtmlData.hasOverlap && !activeTtmlData.hasBgVocals && cfg && cfg.lyricDuetAlign === false)) {
+      if (activeOverlapLineEls.length) clearOverlapDuetLines();
+      return emptyOv;
+    }
+    var entries = getLineEntries(ul);
+    var idx = typeof ul.__md3eClockIdx === 'number' ? ul.__md3eClockIdx : -1;
+    if (!entries.length || idx < 0) {
+      if (activeOverlapLineEls.length) clearOverlapDuetLines();
+      return emptyOv;
+    }
+    var nextOverlaps = [];
+    var scanFrom = Math.max(0, idx - 8);
+    var scanTo = Math.min(entries.length - 1, idx + 4);
+    for (var s = scanFrom; s <= scanTo; s++) {
+      var adj = entries[s];
+      if (!adj || !adj.el || adj.el === activeLineEl) continue;
+      var adjEnd = Number(adj.el.__md3eLineEndMs) || 0;
+      if (adj.el.__md3eBgWords && adj.el.__md3eBgWords.length > 0) {
+        var lastBgEnd = adj.el.__md3eBgWords[adj.el.__md3eBgWords.length - 1].endMs;
+        if (lastBgEnd > adjEnd) adjEnd = lastBgEnd;
+      }
+      if (adj.el.__md3eYrcWords && adj.el.__md3eYrcWords.length > 0) {
+        var lastMainEnd = adj.el.__md3eYrcWords[adj.el.__md3eYrcWords.length - 1].endMs;
+        if (lastMainEnd > adjEnd) adjEnd = lastMainEnd;
+      }
+      if (adj.startMs <= tMs + 40 && adjEnd > tMs - 60 && (adj.el.__md3eYrcWords || adj.el.__md3eBgWords)) {
+        nextOverlaps.push(adj.el);
+      }
+    }
+    for (var p = 0; p < activeOverlapLineEls.length; p++) {
+      var oldEl = activeOverlapLineEls[p];
+      if (nextOverlaps.indexOf(oldEl) === -1) {
+        if (oldEl.classList) oldEl.classList.remove('md3e-duet-overlap');
+        if (typeof oldEl.removeAttribute === 'function') oldEl.removeAttribute('data-md3e-overlap');
+        if (oldEl !== activeLineEl) {
+          if (oldEl.__md3eYrcWords) resetWordStates(oldEl.__md3eYrcWords);
+          if (oldEl.__md3eBgWords) resetWordStates(oldEl.__md3eBgWords);
+        }
+      }
+    }
+    var ovAllSung = true;
+    var ovAnySinging = false;
+    var ovAllWaapi = true;
+    var ovNextStartMs = Infinity;
+    var ovNextEventMs = Infinity;
+    for (var n = 0; n < nextOverlaps.length; n++) {
+      var ovEl = nextOverlaps[n];
+      var isNewlyAdded = activeOverlapLineEls.indexOf(ovEl) === -1;
+      if (ovEl.classList && !ovEl.classList.contains('md3e-duet-overlap')) {
+        ovEl.classList.add('md3e-duet-overlap');
+      }
+      if (typeof ovEl.setAttribute === 'function' && ovEl.getAttribute('data-md3e-overlap') !== '1') {
+        ovEl.setAttribute('data-md3e-overlap', '1');
+      }
+      if (isNewlyAdded) {
+        if (ovEl.__md3eYrcWords) prepareLineWaapiSpans(ovEl.__md3eYrcWords);
+        if (ovEl.__md3eBgWords) prepareLineWaapiSpans(ovEl.__md3eBgWords);
+      }
+      if (ovEl.__md3eYrcWords) {
+        var ovMainRes = sweepWordArray(ovEl.__md3eYrcWords, tMs, running, isPerf, cfg, { startIdx: 0, pulseAudio: false, forceSync: Boolean(forceSync) });
+        if (!ovMainRes.allSung) ovAllSung = false;
+        if (ovMainRes.anySinging) ovAnySinging = true;
+        if (!ovMainRes.allWaapi) ovAllWaapi = false;
+        if (ovMainRes.nextStartMs < ovNextStartMs) ovNextStartMs = ovMainRes.nextStartMs;
+        if (ovMainRes.nextEventMs < ovNextEventMs) ovNextEventMs = ovMainRes.nextEventMs;
+      }
+      if (ovEl.__md3eBgWords && (!cfg || cfg.lyricBgVocals !== false)) {
+        var ovBgRes = sweepWordArray(ovEl.__md3eBgWords, tMs, running, isPerf, cfg, { startIdx: 0, pulseAudio: false, forceSync: Boolean(forceSync) });
+        if (!ovBgRes.allSung) ovAllSung = false;
+        if (ovBgRes.anySinging) ovAnySinging = true;
+        if (!ovBgRes.allWaapi) ovAllWaapi = false;
+        if (ovBgRes.nextStartMs < ovNextStartMs) ovNextStartMs = ovBgRes.nextStartMs;
+        if (ovBgRes.nextEventMs < ovNextEventMs) ovNextEventMs = ovBgRes.nextEventMs;
+      }
+    }
+    activeOverlapLineEls = nextOverlaps;
+    if (ul.__md3eOverlapClamped && nextOverlaps.length === 0 && !userScrollActive && activeLineEl && ul.clientHeight > 40) {
+      ul.__md3eOverlapClamped = false;
+      var recenterTop = getLineCenterScrollTop(ul, activeLineEl);
+      if (Math.abs((ul.scrollTop || 0) - recenterTop) > 6) {
+        if (typeof ul.__md3eGlideTo === 'function') ul.__md3eGlideTo(recenterTop, 520);
+        else setUlScrollTop(ul, recenterTop);
+      }
+    }
+    return {
+      anyActive: nextOverlaps.length > 0,
+      allSung: ovAllSung,
+      anySinging: ovAnySinging,
+      allWaapi: ovAllWaapi,
+      nextStartMs: ovNextStartMs,
+      nextEventMs: ovNextEventMs
+    };
+  }
+
+  function updateWordsForCurrentLine(tMs, forceSync) {
+    var cfg = peekConfig();
+    var hasMain = Boolean(activeWords && activeWords.length);
+    var hasBg = Boolean(activeLineEl && activeLineEl.__md3eBgWords && activeLineEl.__md3eBgWords.length > 0 && (!cfg || cfg.lyricBgVocals !== false));
+    var ttmlOn = isTtmlStageActive();
+    if (!hasMain && !hasBg && !ttmlOn) {
+      return { allSung: false, anySinging: false, nextStartMs: Infinity, allWaapi: false, nextEventMs: Infinity };
+    }
+    var running = isPlaybackRunning();
+    if (forceSync) {
+      activeFirstUnsungIdx = 0;
+      activeLineAllSung = false;
+    } else if (tMs < lastWordUpdateTimeMs) {
+      if (running && (lastWordUpdateTimeMs - tMs) < 450) {
+        tMs = lastWordUpdateTimeMs;
+      } else {
+        activeFirstUnsungIdx = 0;
+        activeLineAllSung = false;
+      }
+    }
+    lastWordUpdateTimeMs = tMs;
+    var isPerf = (!cfg || cfg.perfBoost !== false);
+
+    if (activeLineAllSung && hasMain && !hasBg && tMs >= activeWords[activeWords.length - 1].endMs) {
+      var fastOv = sweepOverlapDuetLines(tMs, running, isPerf, cfg, forceSync);
+      if (!fastOv.anyActive || fastOv.allSung) {
+        return { allSung: true, anySinging: false, nextStartMs: Infinity, allWaapi: false, nextEventMs: Infinity };
+      }
+      activeLineAllSung = false;
+      return {
+        allSung: false,
+        anySinging: fastOv.anySinging,
+        nextStartMs: fastOv.nextStartMs,
+        allWaapi: fastOv.allWaapi,
+        nextEventMs: fastOv.nextEventMs
+      };
+    }
+
+    var res = hasMain
+      ? sweepWordArray(activeWords, tMs, running, isPerf, cfg, {
+          startIdx: activeFirstUnsungIdx,
+          pulseAudio: Boolean(cfg && cfg.bgAudioReactive && cfg.motionIntensity !== 'reduced'),
+          forceSync: Boolean(forceSync)
+        })
+      : { allSung: true, anySinging: false, nextStartMs: Infinity, nextFirstUnsungIdx: 0, allWaapi: true, nextEventMs: Infinity };
+    activeFirstUnsungIdx = res.nextFirstUnsungIdx;
+    activeLineAllSung = res.allSung;
+
+    if (hasBg) {
+      var bgRes = sweepWordArray(activeLineEl.__md3eBgWords, tMs, running, isPerf, cfg, {
+        startIdx: 0,
+        pulseAudio: false,
+        forceSync: Boolean(forceSync)
+      });
+      if (!bgRes.allSung) {
+        res.allSung = false;
+        activeLineAllSung = false;
+        if (bgRes.anySinging) res.anySinging = true;
+        if (!bgRes.allWaapi) res.allWaapi = false;
+        if (bgRes.nextStartMs < res.nextStartMs) res.nextStartMs = bgRes.nextStartMs;
+        if (bgRes.nextEventMs < res.nextEventMs) res.nextEventMs = bgRes.nextEventMs;
+      }
+    }
+
+    var ovRes = sweepOverlapDuetLines(tMs, running, isPerf, cfg, forceSync);
+    if (ovRes.anyActive && !ovRes.allSung) {
+      res.allSung = false;
+      activeLineAllSung = false;
+      if (ovRes.anySinging) res.anySinging = true;
+      if (!ovRes.allWaapi) res.allWaapi = false;
+      if (ovRes.nextStartMs < res.nextStartMs) res.nextStartMs = ovRes.nextStartMs;
+      if (ovRes.nextEventMs < res.nextEventMs) res.nextEventMs = ovRes.nextEventMs;
+    }
+
+    return {
+      allSung: res.allSung,
+      anySinging: res.anySinging,
+      nextStartMs: res.nextStartMs,
+      allWaapi: res.allWaapi,
+      nextEventMs: res.nextEventMs
     };
   }
 
@@ -8629,6 +11242,12 @@ MD3E.LyricEngine = (function () {
     ul.__md3eCachedChildCount = ul.children ? ul.children.length : -1;
     ul.__md3eEntriesDirty = false;
     return entries;
+  }
+
+  function drainOwnLyricMutations() {
+    if (lyricObserver && typeof lyricObserver.takeRecords === 'function') {
+      try { lyricObserver.takeRecords(); } catch (e) {}
+    }
   }
 
   function setLineActiveMark(el, on) {
@@ -8676,7 +11295,10 @@ MD3E.LyricEngine = (function () {
       : ul.querySelectorAll('li.line, .lyric-line');
     var activeIdx = -1;
     var nextActiveEl = null;
-    var isClockDriven = Boolean(isLiveClockActive() && ul.classList && ul.classList.contains('md3e-clock-driven'));
+    var isClockDriven = Boolean(
+      (isLiveClockActive() || (hasNativeProgress && !isPlaybackRunning())) &&
+      ul.classList && ul.classList.contains('md3e-clock-driven')
+    );
 
     // Prioritize clock-authoritative .md3e-active / data-md3e-active when clock-driven, then .current, then .selected
     if (isClockDriven) {
@@ -8725,9 +11347,17 @@ MD3E.LyricEngine = (function () {
         }
         if (nextActiveEl.__md3eYrcWords && activeYrcSig && nextActiveEl.__md3eYrcSig === activeYrcSig &&
             nextActiveEl.__md3eYrcBlockedSig !== activeYrcSig) {
-          setLineHasYrcMark(nextActiveEl, true);
+          if (typeof nextActiveEl.querySelector === 'function' && !nextActiveEl.querySelector('.md3e-yrc-line')) {
+            nextActiveEl.__md3eYrcWords = null;
+            nextActiveEl.__md3eYrcSig = '';
+            nextActiveEl.__md3eYrcLineKey = '';
+            setLineHasYrcMark(nextActiveEl, false);
+          } else {
+            setLineHasYrcMark(nextActiveEl, true);
+          }
         }
       } finally {
+        drainOwnLyricMutations();
         isApplyingClockClass = prevApplying;
       }
     }
@@ -8750,27 +11380,50 @@ MD3E.LyricEngine = (function () {
 
     if (nextActiveEl !== activeLineEl) {
       var prevLineEl = activeLineEl;
-      if (prevLineEl && prevLineEl.__md3eYrcWords) {
+      var isTtmlMultiLayerStage = Boolean(
+        ul && ul.classList && ul.classList.contains('md3e-ttml-stage') &&
+        activeTtmlData && (activeTtmlData.hasDuet || activeTtmlData.hasOverlap || activeTtmlData.hasBgVocals)
+      );
+      var nextStartMs = (nextActiveEl && typeof nextActiveEl.getAttribute === 'function')
+        ? (parseFloat(nextActiveEl.getAttribute('data-time')) * 1000)
+        : NaN;
+      var overlapCutoffMs = isFinite(nextStartMs) ? (nextStartMs + 120) : (getWordTimeMs() + 120);
+      var keepPrevAsOverlap = Boolean(
+        isTtmlMultiLayerStage &&
+        prevLineEl && Number(prevLineEl.__md3eLineEndMs) > overlapCutoffMs &&
+        (prevLineEl.__md3eYrcWords || prevLineEl.__md3eBgWords)
+      );
+      if (keepPrevAsOverlap) {
+        if (prevLineEl.classList) prevLineEl.classList.add('md3e-duet-overlap');
+        if (typeof prevLineEl.setAttribute === 'function') prevLineEl.setAttribute('data-md3e-overlap', '1');
+        if (activeOverlapLineEls.indexOf(prevLineEl) === -1) activeOverlapLineEls.push(prevLineEl);
+      } else if (prevLineEl && (prevLineEl.__md3eYrcWords || prevLineEl.__md3eBgWords)) {
         var leavingWords = prevLineEl.__md3eYrcWords;
-        for (var lw = 0; lw < leavingWords.length; lw++) {
-          var lWord = leavingWords[lw];
-          if (lWord.waapiActive || lWord.clipAnim || lWord.fillAnim) {
-            stopWaapiAnim(lWord);
+        if (leavingWords) {
+          for (var lw = 0; lw < leavingWords.length; lw++) {
+            var lWord = leavingWords[lw];
+            if (lWord.waapiActive || lWord.clipAnim || lWord.fillAnim) {
+              stopWaapiAnim(lWord);
+            }
+            if (lWord.state !== 0 || lWord.lastP !== -1 || lWord.lastLong || lWord.lastMpStr) {
+              lWord.state = 0;
+              lWord.lastP = -1;
+              lWord.lastMpStr = '';
+              lWord.lastLong = false;
+              lWord.el.classList.remove('is-singing', 'is-sung', 'is-long-hold', 'md3e-waapi-sweep');
+              lWord.el.style.removeProperty('--md3e-mp');
+              lWord.el.style.transform = '';
+            }
           }
-          if (lWord.state !== 0 || lWord.lastP !== -1 || lWord.lastLong || lWord.lastMpStr) {
-            lWord.state = 0;
-            lWord.lastP = -1;
-            lWord.lastMpStr = '';
-            lWord.lastLong = false;
-            lWord.el.classList.remove('is-singing', 'is-sung', 'is-long-hold', 'md3e-waapi-sweep');
-            lWord.el.style.removeProperty('--md3e-mp');
-            lWord.el.style.transform = '';
-          }
+        }
+        if (prevLineEl.__md3eBgWords) {
+          resetWordStates(prevLineEl.__md3eBgWords);
         }
         (function (leavingEl) {
           var resetTimer = setTimeout(function () {
-            if (leavingEl && leavingEl !== activeLineEl && leavingEl.__md3eYrcWords) {
-              resetWordStates(leavingEl.__md3eYrcWords);
+            if (leavingEl && leavingEl !== activeLineEl && activeOverlapLineEls.indexOf(leavingEl) === -1) {
+              if (leavingEl.__md3eYrcWords) resetWordStates(leavingEl.__md3eYrcWords);
+              if (leavingEl.__md3eBgWords) resetWordStates(leavingEl.__md3eBgWords);
             }
           }, 700);
           if (resetTimer && typeof resetTimer.unref === 'function') resetTimer.unref();
@@ -8789,21 +11442,19 @@ MD3E.LyricEngine = (function () {
           hydrateSingleLine(activeLineEl, activeYrcSig, activeYrcOffsetMs, buildLiveUsedMap(ul, activeYrcSig), 0, activeYrcLrcOffsetMs);
         }
       }
-      activeWords = (activeLineEl && activeLineEl.__md3eYrcWords) || null;
-      if (activeWords && activeWords.length > 0) {
-        prepareLineWaapiSpans(activeWords);
-      }
+      bindActiveWords(activeLineEl && activeLineEl.__md3eYrcWords);
 
       if (activeLineEl) {
         var tNow = nowMs();
-        if (!hasNativeProgress || (tNow - lastNativeProgressPerf) > 1200) {
+        if (!hasNativeProgress || (isPlaybackRunning() && (tNow - lastNativeProgressPerf) > 3000)) {
           var fallbackMs = (activeWords && activeWords.length > 0 && Number.isFinite(activeWords[0].startMs))
             ? activeWords[0].startMs
             : (Number.isFinite(activeLineEl.__md3eYrcStartMs)
               ? activeLineEl.__md3eYrcStartMs
               : parseFloat(activeLineEl.getAttribute('data-time')) * 1000);
           if (Number.isFinite(fallbackMs)) {
-            clockBaseMs = fallbackMs;
+            var userOffMs = isTtmlStageActive() ? ttmlUserOffsetMs : activeUserOffsetMs;
+            clockBaseMs = Math.max(0, fallbackMs - freeStartTimeMs - userOffMs);
             clockBasePerf = tNow;
           }
         }
@@ -8812,7 +11463,7 @@ MD3E.LyricEngine = (function () {
         }
       }
     } else if (activeLineEl && activeLineEl.__md3eYrcWords && activeWords !== activeLineEl.__md3eYrcWords) {
-      activeWords = activeLineEl.__md3eYrcWords;
+      bindActiveWords(activeLineEl.__md3eYrcWords);
       updateWordsForCurrentLine(getWordTimeMs());
     }
   }
@@ -8845,14 +11496,43 @@ MD3E.LyricEngine = (function () {
     }
 
     if (targetIdx < 0) {
+      if (opts && opts.isSeek) {
+        isApplyingClockClass = true;
+        try {
+          for (var z = 0; z < entries.length; z++) {
+            var zEl = entries[z].el;
+            if (zEl && zEl.classList) {
+              zEl.classList.remove('current', 'selected', 'md3e-past', 'md3e-duet-overlap');
+              for (var zn = 1; zn <= 6; zn++) zEl.classList.remove('md3e-near-' + zn);
+            }
+            setLineActiveMark(zEl, false);
+            if (zEl && typeof zEl.removeAttribute === 'function') {
+              zEl.removeAttribute('data-md3e-near');
+              zEl.removeAttribute('data-md3e-overlap');
+            }
+          }
+          clearOverlapDuetLines();
+          activeLineEl = null;
+          activeWords = null;
+          ul.__md3eClockIdx = -1;
+          ul.__md3eLastScrolledLineEl = null;
+          ul.__md3eLastActiveIdx = -1;
+        } finally {
+          isApplyingClockClass = false;
+        }
+        if (!userScrollActive && (ul.clientHeight > 40)) {
+          if (typeof ul.__md3eGlideTo === 'function') ul.__md3eGlideTo(0, 420);
+          else setUlScrollTop(ul, 0);
+        }
+      }
       if (ul.classList && ul.classList.contains('md3e-clock-driven')) {
         ul.classList.remove('md3e-clock-driven');
       }
       return false;
     }
-    // Monotonic forward hysteresis: prevent clock extrapolation/packet jitter vs next progress packet from snapping back 1 line
+    // Monotonic forward hysteresis: prevent clock extrapolation/packet jitter vs next progress packet from snapping back 1-2 lines
     if ((!opts || !opts.isSeek) && isPlaybackRunning() && curIdx > 0 && curIdx < entries.length &&
-        targetIdx === curIdx - 1 && (entries[curIdx].startMs - tMs) < 500) {
+        targetIdx < curIdx && (curIdx - targetIdx) <= 2 && (entries[curIdx].startMs - tMs) < 500) {
       targetIdx = curIdx;
     }
 
@@ -8896,13 +11576,40 @@ MD3E.LyricEngine = (function () {
     );
     var needScroll = Boolean(
       !userScrollActive &&
-      (isNewActiveLine || ul.__md3eLastScrolledLineEl !== targetEl) &&
+      (isNewActiveLine || (opts && opts.isSeek) || ul.__md3eLastScrolledLineEl !== targetEl) &&
       (ul.clientHeight > 40)
     );
 
     if (needLineChange || needScroll) {
       // Pre-compute scroll target BEFORE mutating .current / .md3e-active / .md3e-near-* classes (avoids forced sync layout flush)
-      var scrollTargetTop = needScroll ? getLineCenterScrollTop(ul, targetEl) : null;
+      var scrollOverlaps = null;
+      var isTtmlMultiLayer = Boolean(
+        ul.classList && ul.classList.contains('md3e-ttml-stage') &&
+        activeTtmlData && (activeTtmlData.hasDuet || activeTtmlData.hasOverlap || activeTtmlData.hasBgVocals)
+      );
+      if (needScroll && isTtmlMultiLayer) {
+        var tWord = getWordTimeMs();
+        var targetStartMs = (entries[targetIdx] && isFinite(entries[targetIdx].startMs)) ? entries[targetIdx].startMs : tWord;
+        var sFrom = Math.max(0, targetIdx - 8);
+        for (var so = sFrom; so < targetIdx; so++) {
+          var adjOv = entries[so];
+          if (!adjOv || !adjOv.el) continue;
+          var adjOvEnd = Number(adjOv.el.__md3eLineEndMs) || 0;
+          if (adjOv.el.__md3eBgWords && adjOv.el.__md3eBgWords.length > 0) {
+            var ovBgEnd = adjOv.el.__md3eBgWords[adjOv.el.__md3eBgWords.length - 1].endMs;
+            if (ovBgEnd > adjOvEnd) adjOvEnd = ovBgEnd;
+          }
+          if (adjOv.el.__md3eYrcWords && adjOv.el.__md3eYrcWords.length > 0) {
+            var ovMainEnd = adjOv.el.__md3eYrcWords[adjOv.el.__md3eYrcWords.length - 1].endMs;
+            if (ovMainEnd > adjOvEnd) adjOvEnd = ovMainEnd;
+          }
+          if (adjOv.startMs <= tWord + 40 && adjOvEnd > Math.max(tWord - 60, targetStartMs + 120) && (adjOv.el.__md3eYrcWords || adjOv.el.__md3eBgWords)) {
+            if (!scrollOverlaps) scrollOverlaps = [];
+            scrollOverlaps.push(adjOv.el);
+          }
+        }
+      }
+      var scrollTargetTop = needScroll ? getLineCenterScrollTop(ul, targetEl, scrollOverlaps) : null;
       if (needLineChange) {
         var prevActiveEl = activeLineEl;
         isApplyingClockClass = true;
@@ -8927,6 +11634,7 @@ MD3E.LyricEngine = (function () {
             forceWordTick = true;
           }
         } finally {
+          drainOwnLyricMutations();
           isApplyingClockClass = false;
         }
       }
@@ -9033,20 +11741,59 @@ MD3E.LyricEngine = (function () {
     backBtnEl.textContent = MD3E.I18n ? MD3E.I18n.t('lyric.backBtn') : '↺ 回到正在播放';
   }
 
-  function getLineCenterScrollTop(ul, line) {
-    if (!ul || !line) return 0;
-    if (typeof ul.getBoundingClientRect === 'function' && typeof line.getBoundingClientRect === 'function') {
+  function getElementUlBounds(ul, el) {
+    if (!ul || !el) return { top: 0, bottom: 0, height: 0, ulHeight: 0 };
+    if (typeof ul.getBoundingClientRect === 'function' && typeof el.getBoundingClientRect === 'function') {
       var ulRect = ul.getBoundingClientRect();
-      var lineRect = line.getBoundingClientRect();
-      if (ulRect && lineRect && ulRect.height > 40 && lineRect.height > 0) {
-        var centerDelta = (lineRect.top + lineRect.height / 2) - (ulRect.top + ulRect.height * ACTIVE_LINE_ANCHOR_RATIO);
-        return Math.max(0, Math.round((ul.scrollTop || 0) + centerDelta));
+      var elRect = el.getBoundingClientRect();
+      if (ulRect && elRect && ulRect.height > 40 && elRect.height > 0) {
+        var topPos = (ul.scrollTop || 0) + (elRect.top - ulRect.top);
+        return {
+          top: topPos,
+          bottom: (ul.scrollTop || 0) + (elRect.bottom - ulRect.top),
+          height: elRect.height,
+          ulHeight: ulRect.height
+        };
       }
     }
-    var relTop = (line.offsetParent && line.offsetParent === ul.offsetParent && typeof ul.offsetTop === 'number')
-      ? (line.offsetTop - ul.offsetTop)
-      : line.offsetTop;
-    return Math.max(0, Math.round(relTop + line.offsetHeight / 2 - ul.clientHeight * ACTIVE_LINE_ANCHOR_RATIO));
+    var relTop = (el.offsetParent && el.offsetParent === ul.offsetParent && typeof ul.offsetTop === 'number')
+      ? (el.offsetTop - ul.offsetTop)
+      : (el.offsetTop || 0);
+    var h = el.offsetHeight || 0;
+    return {
+      top: relTop,
+      bottom: relTop + h,
+      height: h,
+      ulHeight: ul.clientHeight || 0
+    };
+  }
+
+  function getLineCenterScrollTop(ul, line, overlapEls) {
+    if (!ul || !line) return 0;
+    var lineB = getElementUlBounds(ul, line);
+    var baseTop = Math.max(0, Math.round(lineB.top + lineB.height / 2 - lineB.ulHeight * ACTIVE_LINE_ANCHOR_RATIO));
+    if (overlapEls && overlapEls.length > 0 && lineB.ulHeight > 40) {
+      var minOvTop = Infinity;
+      for (var i = 0; i < overlapEls.length; i++) {
+        var ov = overlapEls[i];
+        if (!ov || ov === line || ov.isConnected === false) continue;
+        var ovB = getElementUlBounds(ul, ov);
+        if (ovB.top < lineB.top && ovB.top < minOvTop) {
+          minOvTop = ovB.top;
+        }
+      }
+      if (minOvTop < lineB.top) {
+        var topSafeMargin = Math.max(28, Math.round(lineB.ulHeight * 0.14));
+        var maxScrollForOv = Math.max(0, Math.round(minOvTop - topSafeMargin));
+        var minScrollForTarget = Math.max(0, Math.round(lineB.bottom - lineB.ulHeight * 0.82));
+        if (baseTop > maxScrollForOv) {
+          ul.__md3eOverlapClamped = true;
+          return Math.max(minScrollForTarget, maxScrollForOv);
+        }
+      }
+    }
+    ul.__md3eOverlapClamped = false;
+    return baseTop;
   }
 
   function recenterActiveLineInstant(ul, thresholdPx, allowInterruptGlide) {
@@ -9056,7 +11803,7 @@ MD3E.LyricEngine = (function () {
       ? activeLineEl
       : findTargetActiveLine(ul);
     if (!line) return false;
-    var targetTop = getLineCenterScrollTop(ul, line);
+    var targetTop = getLineCenterScrollTop(ul, line, activeOverlapLineEls);
     var minDelta = typeof thresholdPx === 'number' ? thresholdPx : 4;
     if (Math.abs((ul.scrollTop || 0) - targetTop) > minDelta) {
       if (typeof ul.__md3eCancelScroll === 'function') ul.__md3eCancelScroll();
@@ -9107,6 +11854,11 @@ MD3E.LyricEngine = (function () {
     if (!targetUl) return;
     userScrollActive = false;
     setBackBtnVisible(false);
+
+    if (!targetUl.classList || !targetUl.classList.contains('md3e-ttml-stage')) {
+      var mountedTtml = syncExternalLyricSources(targetUl);
+      if (mountedTtml) targetUl = mountedTtml;
+    }
 
     var selected = targetUl.querySelectorAll('.line.selected, .lyric-line.selected');
     for (var i = 0; i < selected.length; i++) {
@@ -9211,8 +11963,9 @@ MD3E.LyricEngine = (function () {
       var cfg = peekConfig();
       var fromTop = ul.scrollTop;
       var delta = toTop - fromTop;
+      var absDelta = Math.abs(delta);
       var isOpeningWindow = (nowMs() - vinylOpenedAt) < 550 || isVinylOpeningState();
-      var isLargeJump = Math.abs(delta) > Math.max(850, (ul.clientHeight || 500) * 1.8);
+      var isLargeJump = !ul.__md3eIsGliding && Math.abs(delta) > Math.max(1100, (ul.clientHeight || 500) * 2.2);
       if ((!forceSmooth && (isOpeningWindow || isLargeJump)) || (cfg && cfg.motionIntensity === 'reduced') || typeof requestAnimationFrame !== 'function') {
         cancelScrollGlide();
         setUlScrollTop(ul, toTop);
@@ -9220,7 +11973,7 @@ MD3E.LyricEngine = (function () {
         scrollTargetTop = toTop;
         return;
       }
-      if (Math.abs(delta) < 4) {
+      if (absDelta < 4 && scrollRaf === null) {
         cancelScrollGlide();
         setUlScrollTop(ul, toTop);
         scrollCurrentTop = toTop;
@@ -9228,7 +11981,9 @@ MD3E.LyricEngine = (function () {
         return;
       }
 
-      scrollOmega = forceSmooth ? 11.0 : ((durationMs && durationMs < 400) ? 10.2 : 9.2);
+      var baseOmega = forceSmooth ? 11.2 : ((durationMs && durationMs < 400) ? 10.6 : 9.6);
+      var distBoost = absDelta > 160 ? Math.min(2.6, (absDelta - 160) * 0.008) : 0;
+      scrollOmega = Math.min(13.2, baseOmega + distBoost);
       scrollTargetTop = toTop;
       if (scrollRaf === null) {
         scrollCurrentTop = fromTop;
@@ -9302,8 +12057,12 @@ MD3E.LyricEngine = (function () {
         if (isLiveClockActive() || (typeof arg1 === 'number' && (nowMs() - vinylOpenedAt) < 1200)) {
           if ((nowMs() - vinylOpenedAt) < 1100) {
             recenterActiveLineInstant(ul, 4);
-          } else if (!ul.__md3eIsGliding && ul.__md3eLastScrolledLineEl !== activeLineEl) {
-            recenterActiveLineInstant(ul, 24);
+          } else if (ul.__md3eLastScrolledLineEl !== activeLineEl) {
+            if (ul.__md3eIsGliding && typeof ul.__md3eGlideTo === 'function' && activeLineEl) {
+              ul.__md3eGlideTo(getLineCenterScrollTop(ul, activeLineEl), 360, false);
+            } else if (!ul.__md3eIsGliding) {
+              recenterActiveLineInstant(ul, 24);
+            }
           }
           return;
         }
@@ -9378,18 +12137,23 @@ MD3E.LyricEngine = (function () {
               Math.abs(ul.scrollHeight - ul.__md3eLastScrollHeight) > 24 &&
               !userScrollActive && !ul.__md3eIsGliding) {
             ul.__md3eEntriesDirty = true;
-            recenterActiveLineInstant(ul, 18, false);
+            if (isPlaybackRunning() && typeof ul.__md3eGlideTo === 'function' && activeLineEl) {
+              ul.__md3eGlideTo(getLineCenterScrollTop(ul, activeLineEl), 340, false);
+            } else {
+              recenterActiveLineInstant(ul, 18, false);
+            }
           }
           ul.__md3eLastScrollHeight = ul.scrollHeight;
         }
-        if (activeLineEl && parsedYrcCache.length > 0 && activeYrcSig && activeLineEl.__md3eYrcBlockedSig !== activeYrcSig &&
+        var isTtmlActiveLine = Boolean(activeLineEl && activeLineEl.classList && activeLineEl.classList.contains('md3e-ttml-line'));
+        if (activeLineEl && !isTtmlActiveLine && parsedYrcCache.length > 0 && activeYrcSig && activeLineEl.__md3eYrcBlockedSig !== activeYrcSig &&
             activeLineEl.__md3eYrcLineKey && activeLineEl.__md3eYrcLineKey !== getLineContentKey(activeLineEl, activeYrcSig)) {
           hydrateSingleLine(activeLineEl, activeYrcSig, activeYrcOffsetMs, buildLiveUsedMap(ul, activeYrcSig), 0, activeYrcLrcOffsetMs);
         }
       }
       if (isLiveClockActive()) {
         syncActiveLineFromClock(ul);
-      } else if (ul.classList && ul.classList.contains('md3e-clock-driven')) {
+      } else if (ul.classList && ul.classList.contains('md3e-clock-driven') && !(hasNativeProgress && !isPlaybackRunning())) {
         ul.classList.remove('md3e-clock-driven');
       }
       if (!activeLineEl || activeLineEl.isConnected === false ||
@@ -9398,7 +12162,16 @@ MD3E.LyricEngine = (function () {
           (typeof activeLineEl.setAttribute === 'function' && activeLineEl.getAttribute('data-md3e-active') !== '1')) {
         updateLineFocusClasses(ul);
       }
-      if (activeLineEl && parsedYrcCache.length > 0 && activeYrcSig && activeLineEl.__md3eYrcBlockedSig !== activeYrcSig) {
+      var isTtmlLineNow = Boolean(activeLineEl && activeLineEl.classList && activeLineEl.classList.contains('md3e-ttml-line'));
+      if (activeLineEl && !isTtmlLineNow && parsedYrcCache.length > 0 && activeYrcSig && activeLineEl.__md3eYrcBlockedSig !== activeYrcSig) {
+        if (activeLineEl.__md3eYrcWords &&
+            typeof activeLineEl.querySelector === 'function' && !activeLineEl.querySelector('.md3e-yrc-line')) {
+          activeLineEl.__md3eYrcWords = null;
+          activeLineEl.__md3eYrcSig = '';
+          activeLineEl.__md3eYrcLineKey = '';
+          setLineHasYrcMark(activeLineEl, false);
+          activeWords = null;
+        }
         if (!activeLineEl.__md3eYrcWords || activeLineEl.__md3eYrcSig !== activeYrcSig) {
           hydrateSingleLine(activeLineEl, activeYrcSig, activeYrcOffsetMs, buildLiveUsedMap(ul, activeYrcSig), 0, activeYrcLrcOffsetMs);
         } else if (activeLineEl.__md3eYrcWords && activeLineEl.classList &&
@@ -9408,20 +12181,22 @@ MD3E.LyricEngine = (function () {
           try {
             setLineHasYrcMark(activeLineEl, true);
           } finally {
+            drainOwnLyricMutations();
             isApplyingClockClass = prevAppYrc;
           }
         }
       }
+      if (activeLineEl && !activeLineEl.__md3eYrcWords && activeWords) {
+        activeWords = null;
+      }
       if (activeLineEl && activeLineEl.__md3eYrcWords && activeLineEl.classList.contains('md3e-has-yrc') && activeWords !== activeLineEl.__md3eYrcWords) {
-        activeWords = activeLineEl.__md3eYrcWords;
-        activeLineAllSung = false;
-        activeFirstUnsungIdx = 0;
-        lastWordUpdateTimeMs = -Infinity;
-        prepareLineWaapiSpans(activeWords);
+        bindActiveWords(activeLineEl.__md3eYrcWords);
         forceWordTick = true;
       }
       lastWordTickResult = null;
-      if ((!cfg || cfg.motionIntensity !== 'reduced') && activeLineEl && activeWords && activeWords.length > 0) {
+      var hasBgActive = Boolean(activeLineEl && activeLineEl.__md3eBgWords && activeLineEl.__md3eBgWords.length > 0 && (!cfg || cfg.lyricBgVocals !== false));
+      var hasOverlapActive = activeOverlapLineEls.length > 0;
+      if ((!cfg || cfg.motionIntensity !== 'reduced') && ((activeLineEl && activeWords && activeWords.length > 0) || hasBgActive || hasOverlapActive || isTtmlStageActive())) {
         var wordTimeMs = getWordTimeMs();
         var wordIntervalMs = isPerf ? (isUnfocused ? 72 : 38) : 15;
         if (forceWordTick || (tNow - lastWordTickPerf) >= wordIntervalMs) {
@@ -9429,22 +12204,25 @@ MD3E.LyricEngine = (function () {
           forceWordTick = false;
           lastWordTickResult = updateWordsForCurrentLine(wordTimeMs);
         }
-        // Zero-grey safeguard: if YRC timestamps lag >1.5s ahead after >1.2s active (or live clock stalls >1.8s on unstarted first word), fall back cleanly to glowing white
-        var isStuckGreyLive = isLiveClockActive() && activeLineActivatedPerf > 0 && (tNow - activeLineActivatedPerf) > 1200 &&
-          activeWords[0].state === 0 && wordTimeMs < activeWords[0].startMs - 1500;
-        var isStuckGreyUnclocked = !isLiveClockActive() && activeLineActivatedPerf > 0 && (tNow - activeLineActivatedPerf) > 1800 &&
-          activeWords[0].state === 0;
-        if (activeLineEl.classList && activeLineEl.classList.contains('md3e-has-yrc') &&
-            (isStuckGreyLive || isStuckGreyUnclocked)) {
-          resetWordStates(activeWords);
-          setLineHasYrcMark(activeLineEl, false);
-          activeLineEl.__md3eYrcBlockedSig = activeYrcSig;
-          activeWords = null;
+        // Zero-grey safeguard: if NCM YRC timestamps lag >1.5s ahead after >1.2s active (skip TTML authoritative lines)
+        if (!isTtmlLineNow && activeWords && activeWords.length > 0) {
+          var isStuckGreyLive = isLiveClockActive() && activeLineActivatedPerf > 0 && (tNow - activeLineActivatedPerf) > 1200 &&
+            activeWords[0].state === 0 && wordTimeMs < activeWords[0].startMs - 1500;
+          var isStuckGreyUnclocked = !isLiveClockActive() && activeLineActivatedPerf > 0 && (tNow - activeLineActivatedPerf) > 1800 &&
+            activeWords[0].state === 0;
+          if (activeLineEl.classList && activeLineEl.classList.contains('md3e-has-yrc') &&
+              (isStuckGreyLive || isStuckGreyUnclocked)) {
+            resetWordStates(activeWords);
+            setLineHasYrcMark(activeLineEl, false);
+            activeLineEl.__md3eYrcBlockedSig = activeYrcSig;
+            activeWords = null;
+          }
         }
       }
     } catch (e) {}
     if (isPlaybackRunning() && isVinylPlayerOpen()) {
-      var activelySweepingYrc = Boolean((!cfg || cfg.motionIntensity !== 'reduced') && activeLineEl && activeWords && activeWords.length > 0 && !activeLineAllSung);
+      var hasSweepingWords = Boolean((activeLineEl && activeWords && activeWords.length > 0) || (activeLineEl && activeLineEl.__md3eBgWords && activeLineEl.__md3eBgWords.length > 0 && (!cfg || cfg.lyricBgVocals !== false)) || activeOverlapLineEls.length > 0);
+      var activelySweepingYrc = Boolean((!cfg || cfg.motionIntensity !== 'reduced') && hasSweepingWords && !activeLineAllSung);
       if (!activelySweepingYrc) {
         var idleWaitMs = 140;
         if (ul && ul.__md3eLineEntries && typeof ul.__md3eClockIdx === 'number' &&
@@ -9497,7 +12275,7 @@ MD3E.LyricEngine = (function () {
     var cfg = peekConfig();
     var ul = getLiveLyricUl();
     var isHidden = typeof document !== 'undefined' && document.hidden === true;
-    var hasWork = Boolean(hasNativeProgress || trackSwitchPending || progressGetter || parsedYrcCache.length > 0 || (activeLineEl && activeWords && activeWords.length > 0));
+    var hasWork = Boolean(hasNativeProgress || trackSwitchPending || progressGetter || parsedYrcCache.length > 0 || ttmlMountEl || (activeLineEl && activeWords && activeWords.length > 0));
     var shouldRun = Boolean(
       !isHidden &&
       ul &&
@@ -9517,9 +12295,475 @@ MD3E.LyricEngine = (function () {
     }
   }
 
+  function putLimitedCache(map, key, val) {
+    if (!map) return;
+    if (map.has(key)) map.delete(key);
+    if (map.size >= MAX_LYRIC_NET_CACHE) {
+      var oldest = map.keys().next().value;
+      map.delete(oldest);
+    }
+    map.set(key, val);
+  }
+
+  function getCurrentSongId(ul) {
+    if (MD3E.MotionEngine && typeof MD3E.MotionEngine.getReduxStore === 'function') {
+      try {
+        var store = MD3E.MotionEngine.getReduxStore(ul || document.body);
+        var st = store && typeof store.getState === 'function' ? store.getState() : null;
+        var pl = st && st.playing;
+        var tid = (pl && pl.curTrack && pl.curTrack.id) || (pl && pl.resourceTrackId) || '';
+        if (tid) return String(tid);
+      } catch (e) {}
+    }
+    return lastTrackId ? String(lastTrackId) : '';
+  }
+
+  function getReduxRomajiLines(ul) {
+    if (!MD3E.MotionEngine || typeof MD3E.MotionEngine.getReduxStore !== 'function') return null;
+    try {
+      var store = MD3E.MotionEngine.getReduxStore(ul || document.body);
+      var st = store && typeof store.getState === 'function' ? store.getState() : null;
+      var al = st && st['async:lyric'];
+      if (!al) return null;
+      var rawRoma = (al.romaInfo && typeof al.romaInfo.roma === 'string' && al.romaInfo.roma) ||
+        (al.romalrc && typeof al.romalrc.lyric === 'string' && al.romalrc.lyric) ||
+        (al.roma && typeof al.roma.lyric === 'string' && al.roma.lyric) ||
+        (typeof al.roma === 'string' ? al.roma : '') ||
+        (al.yrcInfo && typeof al.yrcInfo.roma === 'string' && al.yrcInfo.roma) ||
+        (al.lrcInfo && typeof al.lrcInfo.roma === 'string' && al.lrcInfo.roma) ||
+        (al.lyricInfo && typeof al.lyricInfo.roma === 'string' && al.lyricInfo.roma);
+      var rawYroma = (al.yromalrc && typeof al.yromalrc.lyric === 'string' && al.yromalrc.lyric) ||
+        (al.romaInfo && typeof al.romaInfo.yroma === 'string' && al.romaInfo.yroma) ||
+        (al.yrcInfo && typeof al.yrcInfo.yroma === 'string' && al.yrcInfo.yroma) || '';
+      if (!rawRoma && !rawYroma) return null;
+      var parsed = parseRomaLrc(rawRoma, rawYroma);
+      return parsed.length ? parsed : null;
+    } catch (e) {}
+    return null;
+  }
+
+  function findMatchingRomajiText(romaLines, targetMs, usedRomaMap) {
+    if (!romaLines || !romaLines.length || !Number.isFinite(targetMs)) return '';
+    var bestIdx = -1;
+    var bestDiff = Infinity;
+    for (var i = 0; i < romaLines.length; i++) {
+      if (usedRomaMap && usedRomaMap[i]) continue;
+      var diff = Math.abs(romaLines[i].startMs - targetMs);
+      if (diff <= 2200 && diff < bestDiff) {
+        bestDiff = diff;
+        bestIdx = i;
+      }
+    }
+    if (bestIdx !== -1) {
+      if (usedRomaMap) usedRomaMap[bestIdx] = true;
+      return romaLines[bestIdx].text || '';
+    }
+    return '';
+  }
+
+  function stripRomajiFromUl(ul) {
+    if (!ul || typeof ul.querySelectorAll !== 'function') return;
+    var nodes = ul.querySelectorAll('.md3e-roma-line');
+    for (var i = 0; i < nodes.length; i++) {
+      if (nodes[i] && nodes[i].parentNode) {
+        nodes[i].parentNode.removeChild(nodes[i]);
+      }
+    }
+    ul.__md3eRomaSig = '';
+  }
+
+  function hydrateRomajiLines(ul, romaLines) {
+    if (!ul || typeof ul.querySelectorAll !== 'function' || (ul.classList && ul.classList.contains('md3e-ttml-stage'))) return;
+    var cfg = peekConfig();
+    if (!cfg || !cfg.lyricRomaji || !romaLines || !romaLines.length) {
+      stripRomajiFromUl(ul);
+      return;
+    }
+    var lines = ul.querySelectorAll('li.line[data-time]');
+    var sig = (activeRomaSongId || '') + '|' + romaLines.length + '|' + lines.length;
+    if (ul.__md3eRomaSig === sig) return;
+    ul.__md3eRomaSig = sig;
+    var usedMap = Object.create(null);
+    for (var i = 0; i < lines.length; i++) {
+      var li = lines[i];
+      var oldRoma = li.querySelector('.md3e-roma-line');
+      if (oldRoma && oldRoma.parentNode === li) li.removeChild(oldRoma);
+      var sec = parseFloat(li.getAttribute('data-time'));
+      if (!Number.isFinite(sec)) continue;
+      var txt = findMatchingRomajiText(romaLines, sec * 1000, usedMap);
+      if (!txt) continue;
+      var p = document.createElement('p');
+      p.className = 'md3e-roma-line';
+      p.textContent = txt;
+      li.appendChild(p);
+    }
+    ul.__md3eEntriesDirty = true;
+  }
+
+  function unmountTtmlStage() {
+    clearOverlapDuetLines();
+    if (ttmlMountEl) {
+      var lines = typeof ttmlMountEl.querySelectorAll === 'function' ? ttmlMountEl.querySelectorAll('li.line') : [];
+      for (var i = 0; i < lines.length; i++) {
+        if (lines[i].__md3eYrcWords) resetWordStates(lines[i].__md3eYrcWords);
+        if (lines[i].__md3eBgWords) resetWordStates(lines[i].__md3eBgWords);
+      }
+      if (ttmlMountEl.parentNode) {
+        ttmlMountEl.parentNode.removeChild(ttmlMountEl);
+      }
+    }
+    if (ttmlNativeHostEl && ttmlNativeHostEl.classList) {
+      ttmlNativeHostEl.classList.remove('md3e-ttml-active');
+    }
+    if (observedLyricUl && observedLyricUl === ttmlMountEl) {
+      observedLyricUl = null;
+      activeLineEl = null;
+      activeWords = null;
+    }
+    ttmlMountEl = null;
+    ttmlNativeHostEl = null;
+    activeTtmlSignature = '';
+  }
+
+  function buildWordSpansInto(container, rawWords) {
+    var wordObjs = [];
+    for (var w = 0; w < rawWords.length; w++) {
+      var wd = rawWords[w];
+      var span = document.createElement('span');
+      span.className = 'md3e-yrc-word';
+      span.setAttribute('data-text', wd.text);
+      span.textContent = wd.text;
+      container.appendChild(span);
+      wordObjs.push({
+        el: span,
+        text: wd.text,
+        startMs: wd.startMs,
+        durMs: wd.durMs,
+        endMs: wd.endMs,
+        state: 0,
+        lastP: -1,
+        lastMpStr: '',
+        lastLong: false,
+        clipEl: null,
+        fillEl: null,
+        clipAnim: null,
+        fillAnim: null,
+        waapiActive: false
+      });
+    }
+    return wordObjs;
+  }
+
+  function ensureTtmlStage(nativeUl, ttmlData, romaLines, songId) {
+    if (!nativeUl || !nativeUl.parentElement || !ttmlData || !ttmlData.lines || !ttmlData.lines.length || typeof document.createElement !== 'function') {
+      unmountTtmlStage();
+      return null;
+    }
+    var host = nativeUl.parentElement;
+    var romaCount = romaLines ? romaLines.length : 0;
+    var sig = (songId || '') + '|' + ttmlData.lines.length + '|' + romaCount;
+    if (ttmlMountEl && ttmlMountEl.parentElement === host && activeTtmlSignature === sig) {
+      if (host.classList && !host.classList.contains('md3e-ttml-active')) {
+        host.classList.add('md3e-ttml-active');
+      }
+      return ttmlMountEl;
+    }
+
+    unmountTtmlStage();
+    var ul = document.createElement('ul');
+    ul.className = 'lyric md3e-ttml-stage md3e-clock-driven md3e-lyric-positioned';
+    ul.setAttribute('data-md3e-positioned', '1');
+    if (nativeUl.style && nativeUl.style.paddingTop) ul.style.paddingTop = nativeUl.style.paddingTop;
+    if (nativeUl.style && nativeUl.style.paddingBottom) ul.style.paddingBottom = nativeUl.style.paddingBottom;
+
+    var usedRomaMap = Object.create(null);
+    var frag = typeof document.createDocumentFragment === 'function' ? document.createDocumentFragment() : null;
+    var rootTarget = frag || ul;
+
+    for (var i = 0; i < ttmlData.lines.length; i++) {
+      var lineData = ttmlData.lines[i];
+      var li = document.createElement('li');
+      li.className = 'line md3e-ttml-line' + (lineData.isDuet ? ' is-duet' : '');
+      li.setAttribute('data-time', (lineData.startMs / 1000).toFixed(3));
+      li.__md3eYrcStartMs = lineData.startMs;
+      li.__md3eLineEndMs = lineData.endMs;
+
+      if (lineData.words && lineData.words.length > 0) {
+        var wordHost = document.createElement('div');
+        wordHost.className = 'md3e-yrc-line';
+        li.__md3eYrcWords = buildWordSpansInto(wordHost, lineData.words);
+        li.appendChild(wordHost);
+        setLineHasYrcMark(li, true);
+      } else if (lineData.text) {
+        var mainP = document.createElement('p');
+        mainP.textContent = lineData.text;
+        li.appendChild(mainP);
+      }
+
+      var romaTxt = lineData.roman || (romaLines && romaLines.length ? findMatchingRomajiText(romaLines, lineData.startMs, usedRomaMap) : '');
+      if (romaTxt) {
+        var romaP = document.createElement('p');
+        romaP.className = 'md3e-roma-line';
+        romaP.textContent = romaTxt;
+        li.appendChild(romaP);
+      }
+
+      if (lineData.translation) {
+        var transP = document.createElement('p');
+        transP.className = 'md3e-ttml-trans';
+        transP.textContent = lineData.translation;
+        li.appendChild(transP);
+      }
+
+      if (lineData.bgVocals && lineData.bgVocals.length > 0) {
+        var allBgWords = [];
+        for (var b = 0; b < lineData.bgVocals.length; b++) {
+          var bg = lineData.bgVocals[b];
+          var bgWrap = document.createElement('div');
+          bgWrap.className = 'md3e-bg-vocal-line';
+          if (bg.words && bg.words.length > 0) {
+            var builtBgWords = buildWordSpansInto(bgWrap, bg.words);
+            for (var bw = 0; bw < builtBgWords.length; bw++) {
+              allBgWords.push(builtBgWords[bw]);
+            }
+          } else {
+            bgWrap.textContent = bg.text || '';
+          }
+          if (bg.roman) {
+            var bgRoma = document.createElement('p');
+            bgRoma.className = 'md3e-roma-line md3e-bg-vocal-roma';
+            bgRoma.textContent = bg.roman;
+            bgWrap.appendChild(bgRoma);
+          }
+          if (bg.translation) {
+            var bgTrans = document.createElement('p');
+            bgTrans.className = 'md3e-bg-vocal-trans';
+            bgTrans.textContent = bg.translation;
+            bgWrap.appendChild(bgTrans);
+          }
+          li.appendChild(bgWrap);
+        }
+        if (allBgWords.length > 0) {
+          li.__md3eBgWords = allBgWords;
+        }
+      }
+
+      rootTarget.appendChild(li);
+    }
+
+    if (frag) ul.appendChild(frag);
+    if (host.classList) host.classList.add('md3e-ttml-active');
+    if (nativeUl.nextSibling) {
+      host.insertBefore(ul, nativeUl.nextSibling);
+    } else {
+      host.appendChild(ul);
+    }
+    ensureUlVerticalPadding(ul);
+
+    ttmlMountEl = ul;
+    ttmlNativeHostEl = host;
+    activeTtmlData = ttmlData;
+    activeTtmlSongId = songId || '';
+    activeTtmlSignature = sig;
+    return ul;
+  }
+
+  function fetchAmllTtmlForTrack(songId) {
+    if (!songId || !/^\d+$/.test(songId) || typeof fetch !== 'function') return;
+    if (ttmlCache && ttmlCache.has(songId)) return;
+    if (pendingTtmlFetchId === songId) return;
+    pendingTtmlFetchId = songId;
+
+    var timer = null;
+    var controller = typeof AbortController === 'function' ? new AbortController() : null;
+    if (controller) {
+      timer = setTimeout(function () {
+        try { controller.abort(); } catch (e) {}
+      }, 6500);
+      if (timer && typeof timer.unref === 'function') timer.unref();
+    }
+
+    var opts = controller ? { signal: controller.signal } : {};
+    fetch(AMLL_TTML_BASE + songId + '.ttml', opts)
+      .then(function (resp) {
+        if (!resp || !resp.ok) return null;
+        return resp.text();
+      })
+      .then(function (xmlStr) {
+        var parsed = xmlStr ? parseTtml(xmlStr) : null;
+        putLimitedCache(ttmlCache, songId, parsed);
+        if (pendingTtmlFetchId === songId) pendingTtmlFetchId = '';
+        if (parsed && getCurrentSongId() === songId) {
+          var cfg = peekConfig();
+          if (cfg && cfg.lyricAmllTtml && cfg.vinylGlass !== false && isVinylPlayerOpen()) {
+            var natUl = findNativeLyricUl();
+            if (natUl) {
+              var trackRoma = activeRomaSongId === songId ? activeRomaLines : null;
+              var mounted = ensureTtmlStage(natUl, parsed, trackRoma, songId);
+              if (mounted) restoreLyricInstant(mounted);
+            }
+          }
+        }
+      })
+      .catch(function () {
+        putLimitedCache(ttmlCache, songId, null);
+        if (pendingTtmlFetchId === songId) pendingTtmlFetchId = '';
+      })
+      .then(function () {
+        if (timer !== null) clearTimeout(timer);
+      });
+  }
+
+  function fetchRomajiForTrack(songId) {
+    if (!songId || !/^\d+$/.test(songId) || typeof fetch !== 'function') return;
+    if (romaCache && romaCache.has(songId)) return;
+    if (pendingRomaFetchId === songId) return;
+    pendingRomaFetchId = songId;
+
+    var primaryUrl = 'https://music.163.com/api/song/lyric?id=' + encodeURIComponent(songId) + '&lv=1&tv=1&rv=1&yv=1';
+    var fallbackUrl = '/api/song/lyric/v1?id=' + encodeURIComponent(songId) + '&lv=1&tv=1&rv=1&yv=1';
+
+    function fetchJsonSafe(url, opts) {
+      return fetch(url, opts || {}).then(function (resp) {
+        if (!resp || !resp.ok) return null;
+        return resp.json();
+      }).catch(function () {
+        return null;
+      });
+    }
+
+    fetchJsonSafe(primaryUrl)
+      .then(function (data) {
+        if (data && (data.romalrc || data.yromalrc)) return data;
+        return fetchJsonSafe(fallbackUrl, { credentials: 'same-origin' });
+      })
+      .then(function (data) {
+        var rawRoma = data && data.romalrc ? data.romalrc.lyric : '';
+        var rawYroma = data && data.yromalrc ? data.yromalrc.lyric : '';
+        var parsed = parseRomaLrc(rawRoma, rawYroma);
+        var val = parsed.length ? parsed : null;
+        putLimitedCache(romaCache, songId, val);
+        if (pendingRomaFetchId === songId) pendingRomaFetchId = '';
+        if (val && getCurrentSongId() === songId) {
+          activeRomaLines = val;
+          activeRomaSongId = songId;
+          var cfg = peekConfig();
+          if (cfg && cfg.lyricRomaji && cfg.vinylGlass !== false && isVinylPlayerOpen()) {
+            var natUl = findNativeLyricUl();
+            if (natUl) {
+              syncExternalLyricSources(natUl);
+              var curUl = findLyricUl();
+              if (curUl) recenterActiveLineInstant(curUl, 6, true);
+            }
+          }
+        }
+      })
+      .catch(function () {
+        putLimitedCache(romaCache, songId, null);
+        if (pendingRomaFetchId === songId) pendingRomaFetchId = '';
+      });
+  }
+
+  function syncExternalLyricSources(nativeUl) {
+    var cfg = peekConfig();
+    var targetNative = nativeUl || findNativeLyricUl();
+    var songId = getCurrentSongId(targetNative);
+    var romaLines = null;
+
+    if (cfg && cfg.lyricRomaji) {
+      romaLines = getReduxRomajiLines(targetNative);
+      if (romaLines && romaLines.length) {
+        activeRomaLines = romaLines;
+        activeRomaSongId = songId;
+      } else if (songId && romaCache && romaCache.has(songId)) {
+        romaLines = romaCache.get(songId);
+        activeRomaLines = romaLines;
+        activeRomaSongId = songId;
+      } else if (songId && /^\d+$/.test(songId)) {
+        fetchRomajiForTrack(songId);
+      }
+    } else {
+      romaLines = null;
+    }
+
+    if (cfg && cfg.lyricAmllTtml && cfg.vinylGlass !== false && isVinylPlayerOpen() && targetNative) {
+      if (songId && ttmlCache && ttmlCache.has(songId)) {
+        var cachedTtml = ttmlCache.get(songId);
+        if (cachedTtml && cachedTtml.lines && cachedTtml.lines.length) {
+          ensureTtmlStage(targetNative, cachedTtml, romaLines, songId);
+          return ttmlMountEl;
+        }
+      } else if (songId && /^\d+$/.test(songId)) {
+        fetchAmllTtmlForTrack(songId);
+      }
+    }
+
+    unmountTtmlStage();
+    if (targetNative) {
+      if (cfg && cfg.lyricRomaji && romaLines && romaLines.length) {
+        hydrateRomajiLines(targetNative, romaLines);
+      } else {
+        stripRomajiFromUl(targetNative);
+      }
+    }
+    return null;
+  }
+
+  function onStageOptionsChange() {
+    var natUl = findNativeLyricUl();
+    if (natUl) {
+      syncExternalLyricSources(natUl);
+      var activeUl = findLyricUl();
+      if (activeUl && isVinylPlayerOpen()) {
+        restoreLyricInstant(activeUl);
+      }
+    } else {
+      unmountTtmlStage();
+    }
+  }
+
+  function getActiveSourceInfo() {
+    if (ttmlMountEl && ttmlMountEl.isConnected !== false && activeTtmlData) {
+      return {
+        source: 'ttml',
+        hasDuet: Boolean(activeTtmlData.hasDuet),
+        hasBgVocals: Boolean(activeTtmlData.hasBgVocals),
+        hasRoman: Boolean(activeTtmlData.hasRoman || (activeRomaLines && activeRomaLines.length))
+      };
+    }
+    if (parsedYrcCache && parsedYrcCache.length > 0) {
+      return {
+        source: 'yrc',
+        hasDuet: false,
+        hasBgVocals: false,
+        hasRoman: Boolean(activeRomaLines && activeRomaLines.length)
+      };
+    }
+    return {
+      source: 'lrc',
+      hasDuet: false,
+      hasBgVocals: false,
+      hasRoman: Boolean(activeRomaLines && activeRomaLines.length)
+    };
+  }
+
+  function findNativeLyricUl() {
+    var rec = document.getElementById('mod_pc_lyric_record');
+    if (rec && (!rec.classList || !rec.classList.contains('md3e-ttml-stage'))) {
+      return rec;
+    }
+    return document.querySelector(
+      '[class*="LyricDisplayInnerContainer_"] ul.lyric:not(.md3e-ttml-stage), ' +
+      '[class*="LyricDisplayInnerContainer_"] .lyric:not(.md3e-ttml-stage), ' +
+      '[class*="LyricDefaultPageContainer_"] .lyric:not(.md3e-ttml-stage)'
+    );
+  }
+
   function findLyricUl() {
-    return document.getElementById('mod_pc_lyric_record') ||
-      document.querySelector('[class*="LyricDisplayInnerContainer_"] ul.lyric, [class*="LyricDisplayInnerContainer_"] .lyric, [class*="LyricDefaultPageContainer_"] .lyric');
+    if (ttmlMountEl && ttmlMountEl.isConnected !== false) {
+      return ttmlMountEl;
+    }
+    return findNativeLyricUl();
   }
 
   function getLiveLyricUl() {
@@ -9645,6 +12889,11 @@ MD3E.LyricEngine = (function () {
     userScrollActive = false;
     setBackBtnVisible(false);
 
+    if (!ul.classList || !ul.classList.contains('md3e-ttml-stage')) {
+      var mountedTtml = syncExternalLyricSources(ul);
+      if (mountedTtml) ul = mountedTtml;
+    }
+
     var isSameHydratedUl = Boolean(
       ul === observedLyricUl &&
       ul.isConnected !== false &&
@@ -9737,6 +12986,11 @@ MD3E.LyricEngine = (function () {
   function scheduleOperatorRecenter() {
     userScrollActive = false;
     setBackBtnVisible(false);
+
+    var curStage = getLiveLyricUl();
+    if (!curStage || !curStage.classList || !curStage.classList.contains('md3e-ttml-stage')) {
+      syncExternalLyricSources(curStage || findNativeLyricUl());
+    }
     for (var i = 0; i < operatorRecenterTimers.length; i++) {
       clearTimeout(operatorRecenterTimers[i]);
     }
@@ -9827,7 +13081,8 @@ MD3E.LyricEngine = (function () {
     if (!lyricObserver) {
       lyricObserver = new MutationObserver(function (mutations) {
         if (isApplyingClockClass) return;
-        var hasChildList = false;
+        var hasUlChildList = false;
+        var hasInnerLineChildList = false;
         var hasLineClass = false;
         var hasDataTime = false;
         for (var i = 0; i < mutations.length; i++) {
@@ -9837,7 +13092,11 @@ MD3E.LyricEngine = (function () {
           if (t && t.closest && t.closest('.md3e-yrc-line')) continue;
           if (m.type === 'childList') {
             if (hasNonMd3eNode(m.addedNodes) || hasNonMd3eNode(m.removedNodes)) {
-              hasChildList = true;
+              if (t === ul) {
+                hasUlChildList = true;
+              } else {
+                hasInnerLineChildList = true;
+              }
             }
           } else if (m.type === 'attributes' && t && t.classList &&
               (t.classList.contains('line') || t.classList.contains('lyric-line'))) {
@@ -9848,7 +13107,7 @@ MD3E.LyricEngine = (function () {
             }
           }
         }
-        if (hasChildList || hasDataTime) {
+        if (hasUlChildList || hasDataTime) {
           ul.__md3eLineEntriesSig = '';
           ul.__md3eEntriesDirty = true;
           ul.__md3eCheckStrayCurrent = true;
@@ -9860,11 +13119,15 @@ MD3E.LyricEngine = (function () {
             activeLineEl = null;
             activeWords = null;
           }
-          if (hasChildList && !userScrollActive && isVinylPlayerOpen() && typeof requestAnimationFrame === 'function') {
+          if (hasUlChildList && !userScrollActive && isVinylPlayerOpen() && typeof requestAnimationFrame === 'function') {
             requestAnimationFrame(function () {
               var curUl = getLiveLyricUl();
               if (curUl && !userScrollActive && isVinylPlayerOpen()) {
-                recenterActiveLineInstant(curUl, 16, true);
+                if (curUl.__md3eIsGliding && typeof curUl.__md3eGlideTo === 'function' && activeLineEl) {
+                  curUl.__md3eGlideTo(getLineCenterScrollTop(curUl, activeLineEl), 340, false);
+                } else {
+                  recenterActiveLineInstant(curUl, 16, true);
+                }
                 if (curUl.scrollHeight > 0) curUl.__md3eLastScrollHeight = curUl.scrollHeight;
               }
             });
@@ -9872,16 +13135,39 @@ MD3E.LyricEngine = (function () {
           scheduleScan();
           return;
         }
+        if (hasInnerLineChildList && activeLineEl && !(activeLineEl.classList && activeLineEl.classList.contains('md3e-ttml-line')) &&
+            parsedYrcCache.length > 0 && activeYrcSig && activeLineEl.__md3eYrcBlockedSig !== activeYrcSig &&
+            activeLineEl.__md3eYrcWords && typeof activeLineEl.querySelector === 'function' && !activeLineEl.querySelector('.md3e-yrc-line')) {
+          var prevInnerApp = isApplyingClockClass;
+          isApplyingClockClass = true;
+          try {
+            activeLineEl.__md3eYrcWords = null;
+            activeLineEl.__md3eYrcSig = '';
+            activeLineEl.__md3eYrcLineKey = '';
+            hydrateSingleLine(activeLineEl, activeYrcSig, activeYrcOffsetMs, buildLiveUsedMap(ul, activeYrcSig), 0, activeYrcLrcOffsetMs);
+            if (activeLineEl.__md3eYrcWords) {
+              bindActiveWords(activeLineEl.__md3eYrcWords);
+              forceWordTick = true;
+              updateWordsForCurrentLine(getWordTimeMs(), true);
+            }
+          } finally {
+            drainOwnLyricMutations();
+            isApplyingClockClass = prevInnerApp;
+          }
+        }
         if (hasLineClass) {
           ul.__md3eCheckStrayCurrent = true;
-          if (isLiveClockActive()) {
-            syncActiveLineFromClock(ul, { instant: false, checkStray: true });
+          var pausedFrozen = Boolean(!isLiveClockActive() && hasNativeProgress && !isPlaybackRunning());
+          if (isLiveClockActive() || pausedFrozen) {
+            var repairOpts = { instant: false, checkStray: true };
+            if (pausedFrozen) repairOpts.timeMs = getLineTimeMs();
+            syncActiveLineFromClock(ul, repairOpts);
             if (activeLineEl && activeLineEl.__md3eYrcWords && activeWords !== activeLineEl.__md3eYrcWords) {
-              activeWords = activeLineEl.__md3eYrcWords;
+              bindActiveWords(activeLineEl.__md3eYrcWords);
               forceWordTick = true;
             }
             if (activeWords && activeWords.length > 0) {
-              updateWordsForCurrentLine(getWordTimeMs());
+              updateWordsForCurrentLine(getWordTimeMs(), pausedFrozen);
             }
             return;
           }
@@ -9944,6 +13230,8 @@ MD3E.LyricEngine = (function () {
     attachRootLyricMountObserver();
     attachTrackAreaObserver();
     syncFreeStartTime();
+    var nativeUl = findNativeLyricUl();
+    if (nativeUl) syncExternalLyricSources(nativeUl);
     var ul = findLyricUl();
     if (!ul) {
       observedLyricUl = null;
@@ -9961,8 +13249,20 @@ MD3E.LyricEngine = (function () {
     attachLyricObserver(ul);
     patchSmoothScroll(ul);
     hydrateYrcLines(ul);
-    if (!syncActiveLineFromClock(ul, { instant: false })) {
+    var syncOpts = { instant: false };
+    if (!isLiveClockActive() && hasNativeProgress && !isPlaybackRunning()) {
+      // Paused: the live clock is cold, so re-apply the frozen position. This
+      // runs from the lyric MutationObserver (pause re-renders clear our
+      // classes), not from a polling loop.
+      syncOpts.timeMs = getLineTimeMs();
+    }
+    if (!syncActiveLineFromClock(ul, syncOpts)) {
       updateLineFocusClasses(ul);
+    }
+    if (syncOpts.timeMs !== undefined) {
+      // A paused re-render can also rebuild the per-word nodes; re-apply their
+      // frozen state so the highlighted word does not reset to the line start.
+      updateWordsForCurrentLine(getWordTimeMs(), true);
     }
     if (!ul.querySelectorAll('li.line').length) {
       markUlPositioned(ul);
@@ -9983,6 +13283,8 @@ MD3E.LyricEngine = (function () {
     attachRootLyricMountObserver();
     initNativeClock();
     syncFreeStartTime();
+    var nativeUl = findNativeLyricUl();
+    if (nativeUl) syncExternalLyricSources(nativeUl);
     var ul = findLyricUl();
     if (ul && ul.querySelectorAll('li.line').length > 0) {
       attachTrackAreaObserver();
@@ -10031,6 +13333,11 @@ MD3E.LyricEngine = (function () {
     clockBaseMs = 0;
     clockBasePerf = nowMs();
     lastRawProgressMs = -1;
+    preSeekProgressMs = -1;
+    pendingSeekTargetMs = -1;
+    pendingSeekUntilPerf = 0;
+    seekConfirmPending = false;
+    seekConfirmUntilPerf = 0;
     hasNativeProgress = false;
     lastNativeProgressPerf = 0;
     baseLyricKey = '';
@@ -10038,6 +13345,9 @@ MD3E.LyricEngine = (function () {
     baseFirstDataTimeMs = NaN;
     baseAnchorIdx = -1;
     activeUserOffsetMs = 0;
+    ttmlUserOffsetMs = 0;
+    freeStartTimeMs = 0;
+    syncFreeStartTime();
     lastAppliedRawOffsetMs = 0;
     activeLineEl = null;
     activeWords = null;
@@ -10046,6 +13356,12 @@ MD3E.LyricEngine = (function () {
     lastWordUpdateTimeMs = -Infinity;
     forceWordTick = true;
     activeLineActivatedPerf = 0;
+    activeTtmlData = null;
+    activeTtmlSongId = '';
+    activeTtmlSignature = '';
+    activeRomaLines = null;
+    activeRomaSongId = '';
+    unmountTtmlStage();
 
     if (hydrateBatchTimer !== null) {
       clearTimeout(hydrateBatchTimer);
@@ -10122,6 +13438,8 @@ MD3E.LyricEngine = (function () {
   }
 
   function onLyricDataChange() {
+    var nativeUl = findNativeLyricUl();
+    if (nativeUl) syncExternalLyricSources(nativeUl);
     var ul = findLyricUl();
     if (!ul) return;
     attachLyricObserver(ul);
@@ -10227,6 +13545,7 @@ MD3E.LyricEngine = (function () {
       nativePlaying = true;
       lastNativeStatePerf = tNow;
       forceWordTick = true;
+      scheduleBridgeFallbackCheck();
     }
     ensureWordLoop();
   }
@@ -10259,6 +13578,10 @@ MD3E.LyricEngine = (function () {
     attachRootLyricMountObserver();
     scanNow();
     setInterval(function () {
+      // Re-arm the bridge fallback from the heartbeat so it also works when the
+      // vinyl page is closed; scheduleBridgeFallbackCheck() no-ops unless
+      // playback is running without recent progress.
+      if (!cmderFallbackBound) scheduleBridgeFallbackCheck();
       if ((typeof document !== 'undefined' && document.hidden === true) || !isVinylPlayerOpen()) return;
       var ulAlive = Boolean(observedLyricUl && observedLyricUl.isConnected !== false);
       var ulPositioned = Boolean(ulAlive && observedLyricUl.classList && observedLyricUl.classList.contains('md3e-lyric-positioned'));
@@ -10292,7 +13615,13 @@ MD3E.LyricEngine = (function () {
     getNativeBridgeMode: function () { return nativeBridgeMode; },
     refreshLocale: refreshLocale,
     parseYrc: parseYrc,
-    getCurrentTimeMs: getCurrentTimeMs
+    parseTtml: parseTtml,
+    parseRomaLrc: parseRomaLrc,
+    onStageOptionsChange: onStageOptionsChange,
+    getActiveSourceInfo: getActiveSourceInfo,
+    getCurrentTimeMs: getCurrentTimeMs,
+    _ensureTtmlStage: ensureTtmlStage,
+    _hydrateSingleLine: hydrateSingleLine
   };
 })();
 
@@ -10884,6 +14213,8 @@ MD3E.StudioUI = (function () {
   var toastEl = null;
   var toastTimer = null;
   var conflictDetected = false;
+  var isSelfConfigWrite = false;
+  var navObsAttached = false;
   var fileInputEl = null;
   var importInputEl = null;
   var REPO_URL = 'https://github.com/nicochanyo/betterncm-md3e-glass-theme';
@@ -10906,6 +14237,15 @@ MD3E.StudioUI = (function () {
 
   function t(key, params) {
     return (MD3E.I18n && typeof MD3E.I18n.t === 'function') ? MD3E.I18n.t(key, params) : String(key);
+  }
+
+  function setConfigFromUi(patch) {
+    isSelfConfigWrite = true;
+    try {
+      MD3E.Config.set(patch);
+    } finally {
+      isSelfConfigWrite = false;
+    }
   }
 
   var PALETTE_ICON_SVG =
@@ -10932,7 +14272,7 @@ MD3E.StudioUI = (function () {
   var SECTION_RESET_MAP = {
     'bg-source': { labelKey: 'section.bg-source', keys: ['bgMode', 'bgCustomId', 'bgUrl'] },
     'bg-aurora': { labelKey: 'section.bg-aurora', keys: ['auroraDynamic', 'auroraBrightness', 'auroraContrast', 'auroraSpeed', 'auroraFps'] },
-    'bg-player': { labelKey: 'section.bg-player', keys: ['playerBgMode', 'playerBgBrightness', 'playerBgContrast', 'playerBgScrim'] },
+    'bg-player': { labelKey: 'section.bg-player', keys: ['playerCustomBg', 'playerBgMode', 'playerBgBrightness', 'playerBgContrast', 'playerBgScrim'] },
     'bg-blur-scrim': { labelKey: 'section.bg-blur-scrim', keys: ['bgBlur', 'bgScrimOpacity', 'bgScrimStyle', 'bgBrightness', 'bgSaturate'] },
     'bg-display': { labelKey: 'section.bg-display', keys: ['bgFit', 'bgPosition', 'bgParallax', 'bgKenBurns'] },
     'color-appearance': { labelKey: 'section.color-appearance', keys: ['themeAppearance'] },
@@ -10943,7 +14283,7 @@ MD3E.StudioUI = (function () {
     'glass-material': { labelKey: 'section.glass-material', keys: ['glassBlur', 'glassOpacity', 'glassRim', 'glassTint'] },
     'glass-sidebar': { labelKey: 'section.glass-sidebar', keys: ['sidebarCustomOpacity', 'sidebarOpacity', 'sidebarBrightness'] },
     'glass-corner': { labelKey: 'section.glass-corner', keys: ['cornerStyle'] },
-    'glass-layout': { labelKey: 'section.glass-layout', keys: ['perfBoost', 'floatingPlaybar', 'vinylGlass', 'appleMusicPlayer', 'lyricBlur', 'filmGrain', 'hideLogo'] },
+    'glass-layout': { labelKey: 'section.glass-layout', keys: ['perfBoost', 'floatingPlaybar', 'vinylGlass', 'lyricBlur', 'lyricShadow', 'lyricAmllTtml', 'lyricDuetAlign', 'lyricBgVocals', 'lyricRomaji', 'filmGrain', 'hideLogo'] },
     'motion-intensity': { labelKey: 'section.motion-intensity', keys: ['motionIntensity'] },
     'motion-effects': { labelKey: 'section.motion-effects', keys: ['enableFlowProgress', 'enableShapeMorph', 'enableSlidingPill', 'enableGlare', 'enableRipple'] }
   };
@@ -11253,6 +14593,9 @@ MD3E.StudioUI = (function () {
 
           '<div class="md3e-card">' +
             makeCardTitle(t('section.bg-player'), 'bg-player') +
+            '<div class="md3e-switch-list" style="margin-bottom:10px;">' +
+              makeSwitch('playerCustomBg', t('bg.playerCustomBg'), t('bg.playerCustomBgDesc'), cfg.playerCustomBg !== false) +
+            '</div>' +
             '<div class="md3e-field-block" style="margin-top:0;">' +
               '<div class="md3e-field-label" style="margin-top:0;">' + escapeHtml(t('bg.playerBgMode')) + '</div>' +
               makeSegGroup('playerBgMode', [
@@ -11399,8 +14742,12 @@ MD3E.StudioUI = (function () {
               makeSwitch('perfBoost', t('glass.perfBoost'), t('glass.perfBoostDesc'), cfg.perfBoost) +
               makeSwitch('floatingPlaybar', t('glass.floatingPlaybar'), t('glass.floatingPlaybarDesc'), cfg.floatingPlaybar) +
               makeSwitch('vinylGlass', t('glass.vinylGlass'), t('glass.vinylGlassDesc'), cfg.vinylGlass) +
-              makeSwitch('appleMusicPlayer', t('glass.appleMusicPlayer'), t('glass.appleMusicPlayerDesc'), cfg.appleMusicPlayer) +
               makeSwitch('lyricBlur', t('glass.lyricBlur'), t('glass.lyricBlurDesc'), cfg.lyricBlur) +
+              makeSwitch('lyricShadow', t('glass.lyricShadow'), t('glass.lyricShadowDesc'), cfg.lyricShadow !== false) +
+              makeSwitch('lyricAmllTtml', t('stagePanel.amllTtml'), t('stagePanel.amllTtmlDesc'), cfg.lyricAmllTtml) +
+              makeSwitch('lyricDuetAlign', t('stagePanel.duetAlign'), t('stagePanel.duetAlignDesc'), cfg.lyricDuetAlign !== false) +
+              makeSwitch('lyricBgVocals', t('stagePanel.bgVocals'), t('stagePanel.bgVocalsDesc'), cfg.lyricBgVocals !== false) +
+              makeSwitch('lyricRomaji', t('stagePanel.romaji'), t('stagePanel.romajiDesc'), cfg.lyricRomaji) +
               makeSwitch('filmGrain', t('glass.filmGrain'), t('glass.filmGrainDesc'), cfg.filmGrain) +
               makeSwitch('hideLogo', t('glass.hideLogo'), t('glass.hideLogoDesc'), cfg.hideLogo) +
             '</div>' +
@@ -11529,7 +14876,12 @@ MD3E.StudioUI = (function () {
         var value = segBtn.getAttribute('data-value');
         var patch = {};
         patch[key] = value;
-        MD3E.Config.set(patch);
+        if (key === 'playerBgMode') {
+          patch.playerCustomBg = true;
+          var playerCustomSw = panelEl.querySelector('.md3e-switch[data-cfg="playerCustomBg"]');
+          if (playerCustomSw) playerCustomSw.checked = true;
+        }
+        setConfigFromUi(patch);
         panelEl.querySelectorAll('[data-seg="' + key + '"]').forEach(function (b) {
           b.classList.toggle('is-active', b.getAttribute('data-value') === value);
         });
@@ -11555,7 +14907,7 @@ MD3E.StudioUI = (function () {
         if (valEl) valEl.textContent = num + unit;
         var patch = {};
         patch[key] = num;
-        MD3E.Config.set(patch);
+        setConfigFromUi(patch);
         updatePreviewBox();
       });
     });
@@ -11566,7 +14918,7 @@ MD3E.StudioUI = (function () {
         var key = sw.getAttribute('data-cfg');
         var patch = {};
         patch[key] = Boolean(sw.checked);
-        MD3E.Config.set(patch);
+        setConfigFromUi(patch);
         syncConditionalSections();
         updatePreviewBox();
       });
@@ -11576,7 +14928,7 @@ MD3E.StudioUI = (function () {
     panelEl.querySelectorAll('[data-preset]').forEach(function (card) {
       card.addEventListener('click', function () {
         var id = card.getAttribute('data-preset');
-        MD3E.Config.set({ colorSource: 'preset', presetId: id });
+        setConfigFromUi({ colorSource: 'preset', presetId: id });
         panelEl.querySelectorAll('[data-preset]').forEach(function (c) {
           c.classList.toggle('is-active', c.getAttribute('data-preset') === id);
         });
@@ -11592,7 +14944,7 @@ MD3E.StudioUI = (function () {
     var colorHexEl = panelEl.querySelector('#md3e-custom-color-hex');
     if (colorPicker) {
       colorPicker.addEventListener('input', function () {
-        MD3E.Config.set({ colorSource: 'custom', customSeedHex: colorPicker.value });
+        setConfigFromUi({ colorSource: 'custom', customSeedHex: colorPicker.value });
         if (colorHexEl) colorHexEl.textContent = colorPicker.value;
         panelEl.querySelectorAll('[data-seg="colorSource"]').forEach(function (b) {
           b.classList.toggle('is-active', b.getAttribute('data-value') === 'custom');
@@ -11614,7 +14966,7 @@ MD3E.StudioUI = (function () {
           showToast(t('toast.invalidUrl'));
           return;
         }
-        MD3E.Config.set({ bgMode: 'url', bgUrl: u });
+        setConfigFromUi({ bgMode: 'url', bgUrl: u });
         panelEl.querySelectorAll('[data-seg="bgMode"]').forEach(function (b) {
           b.classList.toggle('is-active', b.getAttribute('data-value') === 'url');
         });
@@ -11717,13 +15069,38 @@ MD3E.StudioUI = (function () {
     return panelEl;
   }
 
+  function syncControlsFromConfig() {
+    if (!panelEl || !MD3E.Config) return;
+    var cfg = MD3E.Config.peek ? MD3E.Config.peek() : MD3E.Config.get();
+    panelEl.querySelectorAll('.md3e-switch[data-cfg]').forEach(function (sw) {
+      var key = sw.getAttribute('data-cfg');
+      sw.checked = Boolean(cfg[key]);
+    });
+    panelEl.querySelectorAll('[data-seg]').forEach(function (btn) {
+      var key = btn.getAttribute('data-seg');
+      var val = btn.getAttribute('data-value');
+      btn.classList.toggle('is-active', String(cfg[key]) === String(val));
+    });
+    panelEl.querySelectorAll('.md3e-range[data-cfg]').forEach(function (range) {
+      var key = range.getAttribute('data-cfg');
+      if (document.activeElement === range || cfg[key] == null) return;
+      var num = Number(cfg[key]);
+      var unit = range.getAttribute('data-unit') || '';
+      range.value = String(num);
+      range.style.setProperty('--md3e-pct', calcSliderPct(num, Number(range.min), Number(range.max)) + '%');
+      var valEl = panelEl.querySelector('[data-val-for="' + key + '"]');
+      if (valEl) valEl.textContent = num + unit;
+    });
+    syncConditionalSections();
+  }
+
   function togglePanel(forceOpen) {
     var panel = ensurePanel();
     var willOpen = typeof forceOpen === 'boolean' ? forceOpen : !panel.classList.contains('is-open');
     panel.classList.toggle('is-open', willOpen);
     if (btnEl) btnEl.classList.toggle('is-active', willOpen);
     if (willOpen) {
-      syncConditionalSections();
+      syncControlsFromConfig();
       updatePreviewBox();
       renderGallery();
     }
@@ -11760,6 +15137,26 @@ MD3E.StudioUI = (function () {
 
     if (wrap.parentElement !== iconBar || (anchor && wrap.nextElementSibling !== anchor)) {
       iconBar.insertBefore(wrap, anchor);
+    }
+    if (!navObsAttached && typeof MutationObserver !== 'undefined') {
+      navObsAttached = true;
+      var navDebounce = null;
+      var navObs = new MutationObserver(function (mutations) {
+        if (document.getElementById('md3e-studio-btn-wrap')) return;
+        for (var i = 0; i < mutations.length; i++) {
+          var tNode = mutations[i].target;
+          if (!tNode || !tNode.closest || !tNode.closest('#md3e-studio-btn-wrap')) {
+            if (navDebounce === null) {
+              navDebounce = setTimeout(function () {
+                navDebounce = null;
+                injectHeaderButton();
+              }, 120);
+            }
+            return;
+          }
+        }
+      });
+      navObs.observe(nav, { childList: true, subtree: true });
     }
     return true;
   }
@@ -11864,25 +15261,14 @@ MD3E.StudioUI = (function () {
         if (injectHeaderButton()) clearInterval(retry);
       }, 250);
     }
-    var navHost = document.querySelector('#page_pc_main_nav');
-    if (navHost) {
-      var navDebounce = null;
-      var navObs = new MutationObserver(function (mutations) {
-        if (document.getElementById('md3e-studio-btn-wrap')) return;
-        for (var i = 0; i < mutations.length; i++) {
-          var t = mutations[i].target;
-          if (!t || !t.closest || !t.closest('#md3e-studio-btn-wrap')) {
-            if (navDebounce === null) {
-              navDebounce = setTimeout(function () {
-                navDebounce = null;
-                injectHeaderButton();
-              }, 120);
-            }
-            return;
-          }
+
+    if (MD3E.Config && typeof MD3E.Config.subscribe === 'function') {
+      MD3E.Config.subscribe(function () {
+        if (isSelfConfigWrite) return;
+        if (panelEl && panelEl.classList.contains('is-open')) {
+          syncControlsFromConfig();
         }
       });
-      navObs.observe(navHost, { childList: true, subtree: true });
     }
 
     // Keyboard shortcuts & outside click
@@ -11939,7 +15325,7 @@ MD3E.StudioUI = (function () {
    ========================================================================== */
 
 (function bootstrapMd3eGlass() {
-  var cssBundle = "/* --- 00-tokens.css --- */\n/* ==========================================================================\n   MD3E Expressive Glass — Design Tokens & Physics Curves (Chromium 91 Safe)\n   ========================================================================== */\n\n@property --colorSecondary1_1 {\n  syntax: '<color>';\n  inherits: true;\n  initial-value: rgb(168, 140, 255);\n}\n\n@property --colorSecondary1_2 {\n  syntax: '<color>';\n  inherits: true;\n  initial-value: rgb(168, 140, 255);\n}\n\n:root,\nhtml.md3e-glass-active {\n  /* MD3E Expressive Spring & Effects Easing */\n  --md3e-ease-spring-fast: cubic-bezier(0.38, 1.28, 0.28, 1);\n  --md3e-ease-spring: cubic-bezier(0.34, 1.32, 0.26, 1);\n  --md3e-ease-spring-slow: cubic-bezier(0.28, 1.22, 0.22, 1);\n  --md3e-ease-effects: cubic-bezier(0.2, 0, 0, 1);\n  --md3e-ease-standard: cubic-bezier(0.2, 0, 0, 1);\n\n  /* Corner Radii (scaled dynamically by cornerStyle class) */\n  --md3e-radius-scale: 1;\n  --md3e-radius-xs: calc(8px * var(--md3e-radius-scale));\n  --md3e-radius-sm: calc(12px * var(--md3e-radius-scale));\n  --md3e-radius-md: calc(16px * var(--md3e-radius-scale));\n  --md3e-radius-lg: calc(22px * var(--md3e-radius-scale));\n  --md3e-radius-xl: calc(28px * var(--md3e-radius-scale));\n  --md3e-radius-pill: 9999px;\n\n  /* Dynamic MD3E Palette Defaults (overridden by color-engine.js) */\n  --md3e-primary-rgb: 168, 140, 255;\n  --md3e-primary: rgb(var(--md3e-primary-rgb));\n  --md3e-on-primary-rgb: 26, 16, 56;\n  --md3e-on-primary: rgb(var(--md3e-on-primary-rgb));\n  --md3e-primary-container-rgb: 74, 52, 138;\n  --md3e-primary-container: rgb(var(--md3e-primary-container-rgb));\n  --md3e-on-primary-container-rgb: 238, 228, 255;\n  --md3e-on-primary-container: rgb(var(--md3e-on-primary-container-rgb));\n\n  --md3e-secondary-rgb: 204, 188, 240;\n  --md3e-secondary: rgb(var(--md3e-secondary-rgb));\n  --md3e-tertiary-rgb: 247, 138, 198;\n  --md3e-tertiary: rgb(var(--md3e-tertiary-rgb));\n\n  --md3e-surface-rgb: 22, 20, 34;\n  --md3e-surface-lowest-rgb: 14, 12, 22;\n  --md3e-surface-high-rgb: 36, 33, 54;\n  --md3e-on-surface-rgb: 242, 239, 250;\n  --md3e-on-surface: rgb(var(--md3e-on-surface-rgb));\n  --md3e-on-surface-muted-rgb: 196, 190, 214;\n\n  /* Glassmorphism Parameters (live updated by config) */\n  --md3e-glass-blur: 10px;\n  --md3e-glass-blur-sm: 14px;\n  --md3e-glass-blur-md: 18px;\n  --md3e-glass-blur-lg: 24px;\n  --md3e-glass-blur-xl: 26px;\n  --md3e-glass-alpha: 0.52;\n  --md3e-glass-alpha-high: 0.68;\n  --md3e-glass-alpha-low: 0.30;\n  --md3e-glass-saturate: 1.15;\n  --md3e-glass-border-alpha: 0.032;\n  --md3e-glass-specular-alpha: 0.045;\n  --md3e-glass-tint-alpha: 0.16;\n  --md3e-specular-rgb: 255, 255, 255;\n\n  /* Background & Scrim Parameters */\n  --md3e-bg-blur: 14px;\n  --md3e-bg-brightness: 0.88;\n  --md3e-bg-saturate: 1.15;\n  --md3e-bg-overscale: 1.09;\n  --md3e-bg-fit: cover;\n  --md3e-bg-pos: center center;\n  --md3e-scrim-opacity: 0.46;\n  --md3e-scrim-rgb: 6, 8, 14;\n\n  /* Derived Glass Composite Surfaces */\n  --md3e-glass-bg: rgba(var(--md3e-surface-rgb), var(--md3e-glass-alpha));\n  --md3e-glass-bg-high: rgba(var(--md3e-surface-high-rgb), var(--md3e-glass-alpha-high));\n  --md3e-glass-bg-low: rgba(var(--md3e-surface-rgb), var(--md3e-glass-alpha-low));\n  --md3e-glass-border: 1px solid rgba(var(--md3e-specular-rgb), var(--md3e-glass-border-alpha));\n  --md3e-glass-highlight: inset 0 1px 0 rgba(var(--md3e-specular-rgb), var(--md3e-glass-specular-alpha));\n  --md3e-glass-shadow: 0 8px 22px -8px rgba(0, 0, 0, 0.30), 0 2px 8px -2px rgba(0, 0, 0, 0.16);\n  --md3e-glass-shadow-float: 0 14px 34px -10px rgba(0, 0, 0, 0.40), 0 0 24px -6px rgba(var(--md3e-primary-rgb), 0.26);\n\n  --md3e-bottombar-clearance: 108px;\n}\n\nhtml.md3e-glass-active body.md3e-corner-compact {\n  --md3e-radius-scale: 0.72;\n}\n\nhtml.md3e-glass-active body.md3e-corner-expressive {\n  --md3e-radius-scale: 1;\n}\n\nhtml.md3e-glass-active body.md3e-corner-ultra {\n  --md3e-radius-scale: 1.28;\n}\n\nhtml.md3e-glass-active body.md3e-light {\n  --md3e-specular-rgb: 255, 255, 255;\n  --md3e-glass-shadow: 0 10px 30px -8px rgba(18, 22, 36, 0.16), 0 2px 10px -2px rgba(18, 22, 36, 0.08);\n  --md3e-glass-shadow-float: 0 16px 38px -10px rgba(18, 22, 36, 0.22), 0 0 26px -6px rgba(var(--md3e-primary-rgb), 0.28);\n}\n\n\n/* --- 01-background.css --- */\n/* ==========================================================================\n   01 — Custom Wallpaper Stage, Blur, Dark Overlay Scrim & MD3E Aurora Mesh\n   ========================================================================== */\n\n#md3e-bg-stage {\n  position: fixed;\n  inset: 0;\n  z-index: 0;\n  pointer-events: none;\n  overflow: hidden;\n  contain: strict;\n  transform: translate3d(0, 0, 0);\n  background: rgb(var(--md3e-surface-lowest-rgb));\n  transition: background-color 420ms var(--md3e-ease-effects);\n}\n\n#md3e-bg-aurora {\n  position: absolute;\n  inset: -6%;\n  pointer-events: none;\n  opacity: 0.96;\n  filter: var(--md3e-aurora-filter, brightness(var(--md3e-aurora-brightness, 1)));\n  transition: filter 220ms var(--md3e-ease-effects);\n}\n\n.md3e-fluid-canvas {\n  position: absolute;\n  inset: 0;\n  width: 100%;\n  height: 100%;\n  display: block;\n  pointer-events: none;\n  z-index: 1;\n}\n\n#md3e-bg-aurora.is-webgl-fluid {\n  filter: none !important;\n}\n\n#md3e-bg-aurora.is-webgl-fluid .md3e-aurora-layer,\n#md3e-bg-aurora.is-webgl-fluid .md3e-aurora-orb {\n  display: none !important;\n}\n\n.md3e-aurora-layer {\n  position: absolute;\n  inset: 0;\n  pointer-events: none;\n  opacity: 0;\n  transition: opacity 560ms var(--md3e-ease-effects);\n}\n\n.md3e-aurora-layer.is-a {\n  background:\n    radial-gradient(ellipse 68% 58% at 18% 20%, rgba(var(--md3e-primary-rgb), 0.56) 0%, rgba(var(--md3e-primary-rgb), 0) 70%),\n    radial-gradient(ellipse 60% 54% at 86% 24%, rgba(var(--md3e-tertiary-rgb), 0.44) 0%, rgba(var(--md3e-tertiary-rgb), 0) 72%),\n    radial-gradient(ellipse 70% 56% at 52% 90%, rgba(var(--md3e-secondary-rgb), 0.36) 0%, rgba(var(--md3e-secondary-rgb), 0) 72%);\n}\n\n.md3e-aurora-layer.is-active {\n  opacity: 1;\n}\n\nbody.md3e-aurora-dynamic .md3e-aurora-layer.is-active {\n  opacity: 0;\n}\n\n.md3e-aurora-orb {\n  position: absolute;\n  pointer-events: none;\n  opacity: 0.92;\n  background-size: 100% 100% !important;\n  background-repeat: no-repeat !important;\n  transform: translate3d(0, 0, 0) scale(1);\n  transition: opacity 460ms var(--md3e-ease-effects);\n}\n\n#md3e-bg-aurora.is-orb-swapping .md3e-aurora-orb {\n  opacity: 0 !important;\n  transition: opacity 220ms ease !important;\n}\n\nbody:not(.md3e-aurora-dynamic) #md3e-bg-aurora .md3e-aurora-orb {\n  display: none !important;\n}\n\nbody.md3e-aurora-dynamic .md3e-aurora-orb {\n  will-change: transform;\n}\n\n.md3e-aurora-orb.is-1 {\n  width: 104%;\n  height: 84%;\n  top: -18%;\n  left: -20%;\n  background: radial-gradient(\n    ellipse closest-side at 50% 50%,\n    rgba(var(--md3e-primary-rgb), 0.64) 0%,\n    rgba(var(--md3e-primary-rgb), 0.32) 36%,\n    rgba(var(--md3e-primary-rgb), 0.09) 70%,\n    rgba(var(--md3e-primary-rgb), 0) 100%\n  );\n}\n\n.md3e-aurora-orb.is-2 {\n  width: 96%;\n  height: 82%;\n  top: -16%;\n  right: -20%;\n  background: radial-gradient(\n    ellipse closest-side at 50% 50%,\n    rgba(var(--md3e-tertiary-rgb), 0.56) 0%,\n    rgba(var(--md3e-tertiary-rgb), 0.26) 36%,\n    rgba(var(--md3e-tertiary-rgb), 0.07) 70%,\n    rgba(var(--md3e-tertiary-rgb), 0) 100%\n  );\n}\n\n.md3e-aurora-orb.is-3 {\n  width: 108%;\n  height: 82%;\n  bottom: -22%;\n  left: -2%;\n  background: radial-gradient(\n    ellipse closest-side at 50% 50%,\n    rgba(var(--md3e-secondary-rgb), 0.50) 0%,\n    rgba(var(--md3e-secondary-rgb), 0.22) 36%,\n    rgba(var(--md3e-secondary-rgb), 0.06) 70%,\n    rgba(var(--md3e-secondary-rgb), 0) 100%\n  );\n}\n\n.md3e-aurora-orb.is-gpu-scaled {\n  width: 160px;\n  height: 128px;\n  margin-left: -80px;\n  margin-top: -64px;\n  right: auto;\n  bottom: auto;\n  transform-origin: center center;\n  background-size: 100% 100%;\n  background-repeat: no-repeat;\n}\n\n.md3e-aurora-orb.is-1.is-gpu-scaled {\n  left: 32%;\n  top: 24%;\n}\n\n.md3e-aurora-orb.is-2.is-gpu-scaled {\n  left: 72%;\n  top: 25%;\n}\n\n.md3e-aurora-orb.is-3.is-gpu-scaled {\n  left: 52%;\n  top: 81%;\n}\n\nbody.md3e-light #md3e-bg-aurora .md3e-aurora-orb {\n  opacity: 0.58;\n}\n\n/* Stop rendering aurora mesh completely when a wallpaper image is active */\nbody.md3e-has-wallpaper #md3e-bg-aurora {\n  display: none !important;\n  animation: none !important;\n}\n\n.md3e-bg-layer {\n  position: absolute;\n  inset: 0;\n  z-index: 0;\n  background-position: var(--md3e-bg-pos);\n  background-size: var(--md3e-bg-fit);\n  background-repeat: no-repeat;\n  opacity: 0;\n  transition: opacity 540ms var(--md3e-ease-effects), filter 220ms var(--md3e-ease-effects);\n  filter: blur(var(--md3e-bg-blur)) brightness(var(--md3e-bg-brightness)) saturate(var(--md3e-bg-saturate));\n  transform: scale(var(--md3e-bg-overscale));\n}\n\n.md3e-bg-layer.is-active {\n  opacity: 1;\n}\n\n.md3e-bg-layer.is-baked {\n  filter: none !important;\n  transform: translate3d(0, 0, 0);\n  backface-visibility: hidden;\n  transition: opacity 540ms var(--md3e-ease-effects);\n  will-change: auto;\n}\n\nbody.md3e-bg-kenburns .md3e-bg-layer.is-active {\n  animation: md3e-kenburns 32s ease-in-out infinite alternate;\n}\n\nbody.md3e-glass-theme.md3e-perf-boost.md3e-bg-kenburns .md3e-bg-layer.is-active {\n  animation-timing-function: steps(384, end);\n}\n\n/* Cull underlying stage & KenBurns GPU work once full-screen Vinyl player settles */\nbody.md3e-glass-theme.md3e-vinyl-settled.md3e-vinyl-glass:not(.rnp-lyric-page-open):not(.refined-now-playing) #md3e-bg-stage {\n  visibility: hidden !important;\n}\n\nbody.md3e-glass-theme.md3e-vinyl-settled.md3e-vinyl-glass:not(.rnp-lyric-page-open):not(.refined-now-playing) #md3e-bg-stage .md3e-bg-layer {\n  animation-play-state: paused !important;\n}\n\n/* Dark / Tonal / Vignette Overlay Mask (Scrim) */\n#md3e-bg-scrim {\n  position: absolute;\n  inset: 0;\n  z-index: 2;\n  pointer-events: none;\n  transition: background 280ms var(--md3e-ease-effects), opacity 280ms var(--md3e-ease-effects);\n}\n\n#md3e-bg-scrim.scrim-solid {\n  background: rgba(var(--md3e-scrim-rgb), var(--md3e-scrim-opacity));\n}\n\n#md3e-bg-scrim.scrim-tonal {\n  background: linear-gradient(\n    145deg,\n    rgba(var(--md3e-surface-lowest-rgb), calc(var(--md3e-scrim-opacity) * 0.88)) 0%,\n    rgba(var(--md3e-surface-rgb), var(--md3e-scrim-opacity)) 55%,\n    rgba(var(--md3e-primary-container-rgb), calc(var(--md3e-scrim-opacity) * 0.72)) 100%\n  );\n}\n\n#md3e-bg-scrim.scrim-vignette {\n  background: radial-gradient(\n    ellipse at 54% 46%,\n    rgba(var(--md3e-scrim-rgb), calc(var(--md3e-scrim-opacity) * 0.58)) 0%,\n    rgba(var(--md3e-scrim-rgb), var(--md3e-scrim-opacity)) 64%,\n    rgba(var(--md3e-scrim-rgb), calc(var(--md3e-scrim-opacity) * 1.32)) 100%\n  );\n}\n\nbody.md3e-light #md3e-bg-scrim.scrim-vignette {\n  background: radial-gradient(\n    ellipse at 52% 46%,\n    rgba(var(--md3e-scrim-rgb), calc(var(--md3e-scrim-opacity) * 0.92)) 0%,\n    rgba(var(--md3e-scrim-rgb), var(--md3e-scrim-opacity)) 64%,\n    rgba(var(--md3e-scrim-rgb), calc(var(--md3e-scrim-opacity) * 1.14)) 100%\n  );\n}\n\n/* 1:1 Screen-Pixel Interleaved Gradient Noise (IGN) Anti-Banding Dither Overlay */\n#md3e-bg-dither {\n  position: absolute;\n  inset: 0;\n  z-index: 3;\n  pointer-events: none;\n  background-repeat: repeat;\n  background-size: 128px 128px;\n}\n\nbody:not(.md3e-has-wallpaper) #md3e-bg-aurora.is-webgl-fluid ~ #md3e-bg-dither {\n  display: none !important;\n}\n\n/* Lightweight CSS Micro-Dot Grain (no SVG filter or blend-mode compositing overhead) */\n#md3e-bg-grain {\n  position: absolute;\n  inset: 0;\n  z-index: 4;\n  pointer-events: none;\n  opacity: 0;\n  transition: opacity 280ms ease;\n  background-image: radial-gradient(rgba(255, 255, 255, 0.35) 0.5px, transparent 0.5px);\n  background-size: 4px 4px;\n}\n\nbody.md3e-grain-enabled #md3e-bg-grain {\n  opacity: 0.04;\n}\n\nbody.md3e-glass-theme:not(.md3e-grain-enabled) #md3e-bg-grain {\n  display: none;\n}\n\n\n/* --- 02-glass-shell.css --- */\n/* ==========================================================================\n   02 — Glassmorphic NCM v3 App Shell, Sidebar, Header Bar & BetterNCM Mgr\n   ========================================================================== */\n\nhtml.md3e-glass-active,\nhtml.md3e-glass-active body.md3e-glass-theme {\n  background: transparent !important;\n  color: var(--md3e-on-surface) !important;\n  isolation: isolate;\n}\n\nhtml.md3e-glass-active #root {\n  position: relative;\n  z-index: 1;\n  background: transparent !important;\n}\n\n/* Strip opaque backgrounds strictly from NCM v3 root layout wrappers */\nbody.md3e-glass-theme div[class*=\"AppEle_\"],\nbody.md3e-glass-theme div[class*=\"AppEle_\"] > div:first-child,\nbody.md3e-glass-theme .RightContainer_r8p6pvv,\nbody.md3e-glass-theme .right-container-mask,\nbody.md3e-glass-theme div[class*=\"StyledComp_\"],\nbody.md3e-glass-theme div[class*=\"StyledComp_\"] > .before,\nbody.md3e-glass-theme div[class*=\"StyledBackground_\"],\nbody.md3e-glass-theme div[class*=\"StyledBackground_\"] > .before,\nbody.md3e-glass-theme .RightContainer_r8p6pvv > .scrollCss_s18cj33p,\nbody.md3e-glass-theme .RightContainer_r8p6pvv div[class*=\"ScrollContainer_\"],\nbody.md3e-glass-theme main.right-container,\nbody.md3e-glass-theme .KeepAliveWrapper_kut5be8,\nbody.md3e-glass-theme .ka-wrapper,\nbody.md3e-glass-theme .ka-content,\nbody.md3e-glass-theme .ka-content > .scrollCss_s18cj33p,\nbody.md3e-glass-theme div[class*=\"Container_c1t4g\"] {\n  background: transparent !important;\n  background-color: transparent !important;\n  background-image: none !important;\n}\n\n/* Isolate MD3E Glass from NCM built-in skin background & transparent-glass masks */\nbody.md3e-glass-theme div[class*=\"StyledBackground_\"],\nbody.md3e-glass-theme div[class*=\"StyledBackground_\"] > .before {\n  display: none !important;\n}\n\nhtml.md3e-glass-active.transparent-glass-window [class*=\"Container_c1udi5wp\"],\nhtml.md3e-glass-active.transparent-glass-window [class*=\"AppEle_\"] > div[class*=\"should-hide-under-vinyl-mode\"] {\n  background: transparent !important;\n}\n\nhtml.md3e-glass-active.transparent-glass-window.minibar-glass-blur #page_pc_main_tab,\nhtml.md3e-glass-active.transparent-glass-window.minibar-glass-blur .main-content-glass-mask {\n  -webkit-mask-image: none !important;\n  mask-image: none !important;\n}\n\n/* Clear extra bottom padding for floating playbar while keeping full-bleed scroll behind it */\nbody.md3e-glass-theme.md3e-has-minibar.md3e-floating-playbar:not(.apb-active):not(.mq-playing) .KeepAliveWrapper_kut5be8 .scrollCss_s18cj33p,\nbody.md3e-glass-theme.md3e-has-minibar.md3e-floating-playbar:not(.apb-active):not(.mq-playing) .ka-content > .scrollCss_s18cj33p {\n  padding-bottom: var(--md3e-bottombar-clearance) !important;\n  box-sizing: border-box !important;\n}\n\n/* Hint compositor scrolling layer without layout containment (avoids trapping fixed StyledStickyOper_) */\nbody.md3e-glass-theme .KeepAliveWrapper_kut5be8 .scrollCss_s18cj33p,\nbody.md3e-glass-theme .ka-content > .scrollCss_s18cj33p,\nbody.md3e-glass-theme .RightContainer_r8p6pvv > .scrollCss_s18cj33p {\n  will-change: scroll-position;\n  contain: style;\n}\n\n/* --------------------------------------------------------------------------\n   Frosted Glass Left Navigation Sidebar (Strictly scoped to left sidebar)\n   -------------------------------------------------------------------------- */\nbody.md3e-glass-theme [class*=\"AppEle_\"] > div[class*=\"should-hide-under-vinyl-mode\"][class*=\"Container_\"] {\n  min-width: 224px !important;\n}\n\nbody.md3e-glass-theme [class*=\"AppEle_\"] > div[class*=\"should-hide-under-vinyl-mode\"] > [class*=\"ContentContainer_\"],\nbody.md3e-glass-theme #page_pc_main_tab.md3e-demo-sidebar {\n  background-color: rgba(var(--md3e-surface-high-rgb), var(--md3e-sidebar-alpha, 0)) !important;\n  background-image: linear-gradient(\n    180deg,\n    var(--md3e-sidebar-lift, rgba(255, 255, 255, 0)) 0%,\n    var(--md3e-sidebar-lift, rgba(255, 255, 255, 0)) 100%\n  ) !important;\n  border-right: 1px solid rgba(var(--md3e-specular-rgb), 0.06) !important;\n  box-shadow: none !important;\n  transition: background-color 420ms var(--md3e-ease-effects) !important;\n}\n\n/* Deep-frost mode only: enable live backdrop-filter on sidebar when tinted */\nbody.md3e-glass-theme.md3e-glass-deep-frost.md3e-sidebar-tinted [class*=\"AppEle_\"] > div[class*=\"should-hide-under-vinyl-mode\"] > [class*=\"ContentContainer_\"],\nbody.md3e-glass-theme.md3e-glass-deep-frost.md3e-sidebar-tinted #page_pc_main_tab.md3e-demo-sidebar {\n  -webkit-backdrop-filter: blur(var(--md3e-glass-blur)) saturate(var(--md3e-glass-saturate)) !important;\n  backdrop-filter: blur(var(--md3e-glass-blur)) saturate(var(--md3e-glass-saturate)) !important;\n}\n\n/* Custom/image background frosted glass sidebar (enabled in Balanced & Deep-Frost when custom opacity > 0) */\nbody.md3e-glass-theme.md3e-bg-image.md3e-sidebar-glass:not(.md3e-glass-ultra-fast) [class*=\"AppEle_\"] > div[class*=\"should-hide-under-vinyl-mode\"] > [class*=\"ContentContainer_\"],\nbody.md3e-glass-theme.md3e-bg-image.md3e-sidebar-glass:not(.md3e-glass-ultra-fast) #page_pc_main_tab.md3e-demo-sidebar {\n  -webkit-backdrop-filter: blur(var(--md3e-glass-blur-md)) saturate(1.35) !important;\n  backdrop-filter: blur(var(--md3e-glass-blur-md)) saturate(1.35) !important;\n  border-right: 1px solid rgba(var(--md3e-specular-rgb), 0.10) !important;\n  box-shadow: inset -1px 0 0 rgba(var(--md3e-specular-rgb), 0.05) !important;\n}\n\nbody.md3e-glass-theme.md3e-light [class*=\"AppEle_\"] > div[class*=\"should-hide-under-vinyl-mode\"] > [class*=\"ContentContainer_\"],\nbody.md3e-glass-theme.md3e-light #page_pc_main_tab.md3e-demo-sidebar {\n  background-color: rgba(255, 255, 255, var(--md3e-sidebar-alpha, 0)) !important;\n  background-image: linear-gradient(\n    180deg,\n    var(--md3e-sidebar-lift, rgba(255, 255, 255, 0)) 0%,\n    var(--md3e-sidebar-lift, rgba(255, 255, 255, 0)) 100%\n  ) !important;\n  border-right: 1px solid rgba(15, 23, 42, 0.06) !important;\n}\n\nbody.md3e-glass-theme.md3e-light.md3e-bg-image.md3e-sidebar-glass:not(.md3e-glass-ultra-fast) [class*=\"AppEle_\"] > div[class*=\"should-hide-under-vinyl-mode\"] > [class*=\"ContentContainer_\"],\nbody.md3e-glass-theme.md3e-light.md3e-bg-image.md3e-sidebar-glass:not(.md3e-glass-ultra-fast) #page_pc_main_tab.md3e-demo-sidebar {\n  -webkit-backdrop-filter: blur(var(--md3e-glass-blur-md)) saturate(1.45) !important;\n  backdrop-filter: blur(var(--md3e-glass-blur-md)) saturate(1.45) !important;\n  border-right: 1px solid rgba(15, 23, 42, 0.08) !important;\n  box-shadow: inset -1px 0 0 rgba(255, 255, 255, 0.45) !important;\n}\n\n/* Pre-baked frosted glass sidebar for static wallpapers under Balanced + Perf-Boost (zero live backdrop-filter cost) */\nbody.md3e-glass-theme.md3e-perf-boost.md3e-bg-image.md3e-sidebar-glass.md3e-sidebar-baked:not(.md3e-glass-deep-frost):not(.md3e-glass-ultra-fast) [class*=\"AppEle_\"] > div[class*=\"should-hide-under-vinyl-mode\"] > [class*=\"ContentContainer_\"],\nbody.md3e-glass-theme.md3e-perf-boost.md3e-bg-image.md3e-sidebar-glass.md3e-sidebar-baked:not(.md3e-glass-deep-frost):not(.md3e-glass-ultra-fast) #page_pc_main_tab.md3e-demo-sidebar {\n  -webkit-backdrop-filter: none !important;\n  backdrop-filter: none !important;\n  background-color: transparent !important;\n  background-image:\n    linear-gradient(180deg, rgba(var(--md3e-surface-high-rgb), var(--md3e-sidebar-alpha, 0.24)) 0%, rgba(var(--md3e-surface-high-rgb), var(--md3e-sidebar-alpha, 0.24)) 100%),\n    linear-gradient(180deg, var(--md3e-sidebar-lift, rgba(255, 255, 255, 0)) 0%, var(--md3e-sidebar-lift, rgba(255, 255, 255, 0)) 100%),\n    var(--md3e-sidebar-frost-img) !important;\n  background-size: 100% 100%, 100% 100%, 100% 100% !important;\n  background-position: 0 0, 0 0, 0 0 !important;\n  background-repeat: no-repeat !important;\n}\n\nbody.md3e-glass-theme.md3e-light.md3e-perf-boost.md3e-bg-image.md3e-sidebar-glass.md3e-sidebar-baked:not(.md3e-glass-deep-frost):not(.md3e-glass-ultra-fast) [class*=\"AppEle_\"] > div[class*=\"should-hide-under-vinyl-mode\"] > [class*=\"ContentContainer_\"],\nbody.md3e-glass-theme.md3e-light.md3e-perf-boost.md3e-bg-image.md3e-sidebar-glass.md3e-sidebar-baked:not(.md3e-glass-deep-frost):not(.md3e-glass-ultra-fast) #page_pc_main_tab.md3e-demo-sidebar {\n  -webkit-backdrop-filter: none !important;\n  backdrop-filter: none !important;\n  background-color: transparent !important;\n  background-image:\n    linear-gradient(180deg, rgba(255, 255, 255, var(--md3e-sidebar-alpha, 0.24)) 0%, rgba(255, 255, 255, var(--md3e-sidebar-alpha, 0.24)) 100%),\n    linear-gradient(180deg, var(--md3e-sidebar-lift, rgba(255, 255, 255, 0)) 0%, var(--md3e-sidebar-lift, rgba(255, 255, 255, 0)) 100%),\n    var(--md3e-sidebar-frost-img) !important;\n  background-size: 100% 100%, 100% 100%, 100% 100% !important;\n  background-position: 0 0, 0 0, 0 0 !important;\n  background-repeat: no-repeat !important;\n}\n\nbody.md3e-glass-theme .LeftScrollContainer_lriil8u {\n  background: transparent !important;\n  position: relative;\n  overflow-x: hidden !important;\n}\n\nbody.md3e-glass-theme .LeftScrollContainer_lriil8u > .draggable {\n  padding-left: 16px !important;\n  padding-right: 16px !important;\n  box-sizing: border-box !important;\n}\n\nbody.md3e-glass-theme .LeftScrollContainer_lriil8u > .draggable > .content {\n  padding-right: 0 !important;\n  box-sizing: border-box !important;\n}\n\nbody.md3e-glass-theme [class*=\"BackContainer_\"] {\n  background: transparent !important;\n}\n\n/* Optional hide NCM Logo / Title */\nbody.md3e-glass-theme.md3e-hide-logo [class*=\"BackContainer_\"] .cmd-icon-logo,\nbody.md3e-glass-theme.md3e-hide-logo [class*=\"BackContainer_\"] .cmd-icon-title {\n  opacity: 0 !important;\n  pointer-events: none !important;\n}\n\n/* Sidebar sliding pill indicator (positioned relative to LeftScrollContainer) */\n.md3e-nav-indicator {\n  position: absolute;\n  left: 0;\n  top: 0;\n  border-radius: var(--md3e-radius-pill);\n  background-color: rgba(var(--md3e-primary-rgb), 0.24);\n  background-image: linear-gradient(\n    135deg,\n    rgba(255, 255, 255, 0.14) 0%,\n    rgba(255, 255, 255, 0) 100%\n  );\n  border: none;\n  box-shadow: 0 4px 16px -3px rgba(var(--md3e-primary-rgb), 0.48), inset 0 1px 0 rgba(255, 255, 255, 0.22);\n  pointer-events: none;\n  z-index: 0;\n  opacity: 0;\n  transition:\n    transform 380ms var(--md3e-ease-spring),\n    width 320ms var(--md3e-ease-spring),\n    height 280ms var(--md3e-ease-spring),\n    background-color 480ms var(--md3e-ease-effects),\n    box-shadow 480ms var(--md3e-ease-effects),\n    opacity 180ms var(--md3e-ease-effects);\n}\n\n/* Expressive Pill Sidebar Items (Strictly scoped to LeftScrollContainer) */\nbody.md3e-glass-theme .LeftScrollContainer_lriil8u [class*=\"ItemContainer_\"]:not([class*=\"NavItemContainer_\"]) {\n  position: relative;\n  z-index: 1;\n  contain: layout style;\n  border-radius: var(--md3e-radius-pill) !important;\n  transition:\n    transform 240ms var(--md3e-ease-spring-fast),\n    background-color 480ms var(--md3e-ease-effects),\n    box-shadow 480ms var(--md3e-ease-effects),\n    color 420ms var(--md3e-ease-effects) !important;\n}\n\nbody.md3e-glass-theme .LeftScrollContainer_lriil8u [class*=\"ItemContainer_\"]:not([class*=\"NavItemContainer_\"]):hover:not(.selected) {\n  background: rgba(var(--md3e-specular-rgb), 0.10) !important;\n  transform: none !important;\n}\n\nbody.md3e-glass-theme.md3e-light .LeftScrollContainer_lriil8u [class*=\"ItemContainer_\"]:not([class*=\"NavItemContainer_\"]):hover:not(.selected) {\n  background: rgba(18, 22, 36, 0.06) !important;\n}\n\nbody.md3e-glass-theme .LeftScrollContainer_lriil8u [class*=\"ItemContainer_\"]:not([class*=\"NavItemContainer_\"]):active {\n  transform: scale(0.97) !important;\n}\n\nbody.md3e-glass-theme .LeftScrollContainer_lriil8u [class*=\"ItemContainer_\"].selected:not([class*=\"NavItemContainer_\"]) {\n  background-color: rgba(var(--md3e-primary-rgb), 0.84) !important;\n  background-image: linear-gradient(\n    135deg,\n    rgba(255, 255, 255, 0.16) 0%,\n    rgba(255, 255, 255, 0) 100%\n  ) !important;\n  border: none !important;\n  box-shadow: 0 6px 18px -5px rgba(var(--md3e-primary-rgb), 0.54), inset 0 1px 0 rgba(255, 255, 255, 0.24) !important;\n}\n\nbody.md3e-glass-theme.md3e-sliding-pill-ready .LeftScrollContainer_lriil8u [class*=\"ItemContainer_\"].selected:not([class*=\"NavItemContainer_\"]) {\n  background-color: rgba(var(--md3e-primary-rgb), 0.72) !important;\n  background-image: linear-gradient(\n    135deg,\n    rgba(255, 255, 255, 0.14) 0%,\n    rgba(255, 255, 255, 0) 100%\n  ) !important;\n}\n\nbody.md3e-glass-theme .LeftScrollContainer_lriil8u [class*=\"ItemContainer_\"].selected:not([class*=\"NavItemContainer_\"]),\nbody.md3e-glass-theme .LeftScrollContainer_lriil8u [class*=\"ItemContainer_\"].selected:not([class*=\"NavItemContainer_\"]) [class*=\"Title_\"],\nbody.md3e-glass-theme .LeftScrollContainer_lriil8u [class*=\"ItemContainer_\"].selected:not([class*=\"NavItemContainer_\"]) [class*=\"IconWrapper_\"],\nbody.md3e-glass-theme .LeftScrollContainer_lriil8u [class*=\"ItemContainer_\"].selected:not([class*=\"NavItemContainer_\"]) svg {\n  color: var(--md3e-on-primary) !important;\n  fill: currentColor !important;\n  font-weight: 600 !important;\n}\n\nbody.md3e-glass-theme .LeftScrollContainer_lriil8u .mine-area .text,\nbody.md3e-glass-theme .LeftScrollContainer_lriil8u p[class*=\"TitleContent_\"],\nbody.md3e-glass-theme .LeftScrollContainer_lriil8u [class*=\"TitleContainer_\"] {\n  color: rgba(var(--md3e-on-surface-muted-rgb), 0.85) !important;\n  letter-spacing: 0.03em;\n}\n\nbody.md3e-glass-theme .LeftScrollContainer_lriil8u [class*=\"PlayListItemContent_\"] {\n  min-width: 0 !important;\n  contain: layout style;\n}\n\nbody.md3e-glass-theme .LeftScrollContainer_lriil8u [class*=\"PlayListItemContent_\"] .background {\n  border-radius: var(--md3e-radius-pill) !important;\n  transition:\n    background-color 480ms var(--md3e-ease-effects),\n    box-shadow 480ms var(--md3e-ease-effects),\n    color 420ms var(--md3e-ease-effects),\n    transform 220ms var(--md3e-ease-spring-fast) !important;\n}\n\nbody.md3e-glass-theme .LeftScrollContainer_lriil8u [class*=\"PlayListItemContent_\"]:hover .background {\n  background: rgba(var(--md3e-specular-rgb), 0.09) !important;\n  transform: none !important;\n}\n\nbody.md3e-glass-theme.md3e-light .LeftScrollContainer_lriil8u [class*=\"PlayListItemContent_\"]:hover .background {\n  background: rgba(18, 22, 36, 0.06) !important;\n}\n\nbody.md3e-glass-theme .LeftScrollContainer_lriil8u [class*=\"PlayListItemContent_\"].selected .background {\n  background-color: rgba(var(--md3e-primary-rgb), 0.84) !important;\n  background-image: linear-gradient(\n    135deg,\n    rgba(255, 255, 255, 0.16) 0%,\n    rgba(255, 255, 255, 0) 100%\n  ) !important;\n  border: none !important;\n  box-shadow: 0 6px 18px -5px rgba(var(--md3e-primary-rgb), 0.48), inset 0 1px 0 rgba(255, 255, 255, 0.24) !important;\n  color: var(--md3e-on-primary) !important;\n  font-weight: 600 !important;\n}\n\nbody.md3e-glass-theme .LeftScrollContainer_lriil8u [class*=\"PlayListItemContent_\"].selected .background,\nbody.md3e-glass-theme .LeftScrollContainer_lriil8u [class*=\"PlayListItemContent_\"].selected .main,\nbody.md3e-glass-theme .LeftScrollContainer_lriil8u [class*=\"PlayListItemContent_\"].selected .stick-svg,\nbody.md3e-glass-theme .LeftScrollContainer_lriil8u [class*=\"PlayListItemContent_\"].selected .stick-svg svg {\n  color: var(--md3e-on-primary) !important;\n}\n\n/* --------------------------------------------------------------------------\n   Seamless Transparent Top Navigation Bar (#page_pc_main_nav) & BetterNCM Fix\n   -------------------------------------------------------------------------- */\nbody.md3e-glass-theme #page_pc_main_nav,\nbody.md3e-glass-theme.md3e-glass-ultra-fast #page_pc_main_nav,\nbody.md3e-glass-theme.md3e-glass-deep-frost #page_pc_main_nav {\n  background: transparent !important;\n  background-color: transparent !important;\n  background-image: none !important;\n  -webkit-backdrop-filter: none !important;\n  backdrop-filter: none !important;\n  border-bottom: none !important;\n  box-shadow: none !important;\n  padding-right: 26px !important;\n  overflow: visible !important;\n  z-index: 60 !important;\n}\n\n/* Override BetterNCM framework.css fixed IconBar/MiniModeIconBar widths so icons never wrap or clip */\nbody.md3e-glass-theme #page_pc_main_nav [class*=\"HeaderRow_\"] {\n  grid-template-columns: 32px 8px minmax(110px, 258px) 8px 36px minmax(8px, 1fr) auto 24px min-content !important;\n}\n\nbody.md3e-glass-theme #page_pc_main_nav [class*=\"IconBar_\"] {\n  width: auto !important;\n  min-width: 0 !important;\n  display: inline-flex !important;\n  align-items: center !important;\n  justify-content: flex-end !important;\n  gap: 12px !important;\n  flex-wrap: nowrap !important;\n  flex-shrink: 0 !important;\n  overflow: visible !important;\n  -webkit-app-region: no-drag;\n}\n\nbody.md3e-glass-theme #page_pc_main_nav [class*=\"MiniModeIconBar_\"] {\n  width: auto !important;\n  min-width: 0 !important;\n  display: inline-flex !important;\n  align-items: center !important;\n  gap: 12px !important;\n  flex-wrap: nowrap !important;\n  flex-shrink: 0 !important;\n  margin: 0 !important;\n  padding: 0 !important;\n}\n\nbody.md3e-glass-theme #page_pc_main_nav div[class*=\"BadgeWrapper_\"] {\n  display: inline-flex !important;\n  align-items: center !important;\n  flex-wrap: nowrap !important;\n  gap: 12px !important;\n  width: auto !important;\n  height: 20px !important;\n  margin: 0 !important;\n  padding: 0 !important;\n  position: relative !important;\n  flex-shrink: 0 !important;\n  overflow: visible !important;\n}\n\nbody.md3e-glass-theme #page_pc_main_nav [title=\"BetterNCM\"] {\n  position: static !important;\n  display: inline-flex !important;\n  align-items: center !important;\n  justify-content: center !important;\n  width: 20px !important;\n  height: 20px !important;\n  margin: 0 !important;\n  flex-shrink: 0 !important;\n}\n\nbody.md3e-glass-theme #page_pc_main_nav [title=\"BetterNCM\"] svg {\n  width: 20px !important;\n  height: 20px !important;\n}\n\nbody.md3e-glass-theme #page_pc_main_nav [class*=\"Divider_\"] {\n  display: block !important;\n  height: 14px !important;\n  margin: 0 2px !important;\n  flex-shrink: 0 !important;\n}\n\nbody.md3e-glass-theme #page_pc_main_nav [class*=\"WindowOpBarContainer_\"] {\n  width: auto !important;\n  display: inline-flex !important;\n  align-items: center !important;\n  gap: 12px !important;\n  flex-wrap: nowrap !important;\n  flex-shrink: 0 !important;\n  margin: 0 !important;\n  -webkit-app-region: no-drag;\n}\n\nbody.md3e-glass-theme #page_pc_main_nav [class*=\"HistoryIconBackground_\"],\nbody.md3e-glass-theme #page_pc_main_nav [class*=\"listening\"] {\n  background-color: rgba(var(--md3e-specular-rgb), 0.08) !important;\n  border: none !important;\n  border-radius: var(--md3e-radius-pill) !important;\n  color: var(--md3e-on-surface) !important;\n  transition: transform 240ms var(--md3e-ease-spring-fast), background-color 180ms ease !important;\n  -webkit-app-region: no-drag;\n}\n\nbody.md3e-glass-theme.md3e-light #page_pc_main_nav [class*=\"HistoryIconBackground_\"],\nbody.md3e-glass-theme.md3e-light #page_pc_main_nav [class*=\"listening\"] {\n  background-color: rgba(255, 255, 255, 0.56) !important;\n  box-shadow: 0 2px 10px -4px rgba(18, 22, 36, 0.12) !important;\n}\n\nbody.md3e-glass-theme #page_pc_main_nav [class*=\"HistoryIconBackground_\"]:hover:not(.disable),\nbody.md3e-glass-theme #page_pc_main_nav [class*=\"listening\"]:hover {\n  background-color: rgba(var(--md3e-specular-rgb), 0.14) !important;\n  border: none !important;\n  transform: scale(1.08) !important;\n}\n\nbody.md3e-glass-theme.md3e-light #page_pc_main_nav [class*=\"HistoryIconBackground_\"]:hover:not(.disable),\nbody.md3e-glass-theme.md3e-light #page_pc_main_nav [class*=\"listening\"]:hover {\n  background-color: rgba(255, 255, 255, 0.78) !important;\n}\n\nbody.md3e-glass-theme #page_pc_main_nav [class*=\"HistoryIconBackground_\"]:active,\nbody.md3e-glass-theme #page_pc_main_nav [class*=\"listening\"]:active {\n  transform: scale(0.92) !important;\n}\n\n/* Search Pill */\nbody.md3e-glass-theme #page_pc_main_nav [class*=\"SearchWrapper_\"],\nbody.md3e-glass-theme #page_pc_main_nav [class*=\"DomWarpper_\"],\nbody.md3e-glass-theme #page_pc_main_nav .searchbox:not([class*=\"cmd-input-wrapper\"]) {\n  background: transparent !important;\n  background-image: none !important;\n  border: none !important;\n  box-shadow: none !important;\n  -webkit-app-region: no-drag;\n}\n\nbody.md3e-glass-theme #page_pc_main_nav [class*=\"SearchWrapper_\"]::before,\nbody.md3e-glass-theme #page_pc_main_nav [class*=\"SearchWrapper_\"]::after,\nbody.md3e-glass-theme #page_pc_main_nav [class*=\"DomWarpper_\"]::before,\nbody.md3e-glass-theme #page_pc_main_nav [class*=\"DomWarpper_\"]::after,\nbody.md3e-glass-theme #page_pc_main_nav .searchbox::before,\nbody.md3e-glass-theme #page_pc_main_nav .searchbox::after,\nbody.md3e-glass-theme #page_pc_main_nav [class*=\"cmd-input-wrapper\"]::before,\nbody.md3e-glass-theme #page_pc_main_nav [class*=\"cmd-input-wrapper\"]::after,\nbody.md3e-glass-theme #page_pc_main_nav [class*=\"listening\"]::before,\nbody.md3e-glass-theme #page_pc_main_nav [class*=\"listening\"]::after {\n  display: none !important;\n  content: none !important;\n  border: none !important;\n}\n\nbody.md3e-glass-theme #page_pc_main_nav [class*=\"SearchWrapper_\"] [class*=\"cmd-input-wrapper\"],\nbody.md3e-glass-theme #page_pc_main_nav [class*=\"DomWarpper_\"] [class*=\"cmd-input-wrapper\"] {\n  background-color: rgba(var(--md3e-specular-rgb), 0.08) !important;\n  background-image: none !important;\n  border: none !important;\n  border-radius: var(--md3e-radius-pill) !important;\n  box-shadow: none !important;\n  transition: background-color 200ms var(--md3e-ease-effects) !important;\n}\n\nbody.md3e-glass-theme.md3e-light #page_pc_main_nav [class*=\"SearchWrapper_\"] [class*=\"cmd-input-wrapper\"],\nbody.md3e-glass-theme.md3e-light #page_pc_main_nav [class*=\"DomWarpper_\"] [class*=\"cmd-input-wrapper\"] {\n  background-color: rgba(255, 255, 255, 0.62) !important;\n  box-shadow: 0 2px 10px -4px rgba(18, 22, 36, 0.10) !important;\n}\n\nbody.md3e-glass-theme #page_pc_main_nav [class*=\"SearchWrapper_\"] [class*=\"cmd-input-wrapper\"]:focus-within,\nbody.md3e-glass-theme #page_pc_main_nav [class*=\"DomWarpper_\"] [class*=\"cmd-input-wrapper\"]:focus-within {\n  background-color: rgba(var(--md3e-surface-high-rgb), 0.65) !important;\n  border: none !important;\n  box-shadow: 0 0 0 2px rgba(var(--md3e-primary-rgb), 0.24), 0 8px 20px -6px rgba(var(--md3e-primary-rgb), 0.28) !important;\n}\n\nbody.md3e-glass-theme.md3e-light #page_pc_main_nav [class*=\"SearchWrapper_\"] [class*=\"cmd-input-wrapper\"]:focus-within,\nbody.md3e-glass-theme.md3e-light #page_pc_main_nav [class*=\"DomWarpper_\"] [class*=\"cmd-input-wrapper\"]:focus-within {\n  background-color: rgba(255, 255, 255, 0.86) !important;\n}\n\nbody.md3e-glass-theme #page_pc_main_nav [class*=\"SearchWrapper_\"] input.cmd-input {\n  color: var(--md3e-on-surface) !important;\n}\n\nbody.md3e-glass-theme #page_pc_main_nav [class*=\"SearchWrapper_\"] input.cmd-input::placeholder {\n  color: rgba(var(--md3e-on-surface-muted-rgb), 0.55) !important;\n}\n\n/* User Profile Pill */\nbody.md3e-glass-theme #page_pc_main_nav [class^=\"Bar_\"]:not([class*=\"IconBar_\"]):not([class*=\"SearchWrapper_\"]) {\n  background-color: rgba(var(--md3e-specular-rgb), 0.08) !important;\n  border: none !important;\n  border-radius: var(--md3e-radius-pill) !important;\n  padding: 0 12px 0 6px !important;\n  white-space: nowrap !important;\n  -webkit-app-region: no-drag;\n  transition: transform 240ms var(--md3e-ease-spring-fast), background-color 180ms ease !important;\n}\n\nbody.md3e-glass-theme.md3e-light #page_pc_main_nav [class^=\"Bar_\"]:not([class*=\"IconBar_\"]):not([class*=\"SearchWrapper_\"]) {\n  background-color: rgba(255, 255, 255, 0.56) !important;\n  box-shadow: 0 2px 10px -4px rgba(18, 22, 36, 0.12) !important;\n}\n\nbody.md3e-glass-theme #page_pc_main_nav [class^=\"Bar_\"]:not([class*=\"IconBar_\"]):not([class*=\"SearchWrapper_\"]) [class*=\"Name_\"] {\n  white-space: nowrap !important;\n}\n\nbody.md3e-glass-theme #page_pc_main_nav [class^=\"Bar_\"]:not([class*=\"IconBar_\"]):not([class*=\"SearchWrapper_\"]):hover {\n  background-color: rgba(var(--md3e-specular-rgb), 0.14) !important;\n  border: none !important;\n}\n\nbody.md3e-glass-theme.md3e-light #page_pc_main_nav [class^=\"Bar_\"]:not([class*=\"IconBar_\"]):not([class*=\"SearchWrapper_\"]):hover {\n  background-color: rgba(255, 255, 255, 0.78) !important;\n}\n\nbody.md3e-glass-theme #page_pc_main_nav [class*=\"IconBar_\"] .cmd-icon,\nbody.md3e-glass-theme #page_pc_main_nav [class*=\"WindowOpBarContainer_\"] .cmd-icon {\n  color: rgba(var(--md3e-on-surface-rgb), 0.85) !important;\n  transition: transform 200ms var(--md3e-ease-spring-fast), color 160ms ease !important;\n}\n\nbody.md3e-glass-theme #page_pc_main_nav [class*=\"IconBar_\"] .cmd-icon:hover,\nbody.md3e-glass-theme #page_pc_main_nav [class*=\"WindowOpBarContainer_\"] .cmd-icon:hover {\n  color: var(--md3e-primary) !important;\n  transform: scale(1.14);\n}\n\nbody.md3e-glass-theme #page_pc_main_nav .cmd-icon-close:hover {\n  color: #ff6b81 !important;\n}\n\n/* --------------------------------------------------------------------------\n   BetterNCM Manager Frosted Glass View\n   -------------------------------------------------------------------------- */\nbody.md3e-glass-theme section.better-ncm-manager.ncmm-show {\n  background: linear-gradient(\n    145deg,\n    rgba(var(--md3e-surface-rgb), calc(var(--md3e-glass-alpha) + 0.18)) 0%,\n    rgba(var(--md3e-surface-lowest-rgb), calc(var(--md3e-glass-alpha) + 0.22)) 100%\n  ) !important;\n  -webkit-backdrop-filter: blur(var(--md3e-glass-blur-sm)) saturate(var(--md3e-glass-saturate)) !important;\n  backdrop-filter: blur(var(--md3e-glass-blur-sm)) saturate(var(--md3e-glass-saturate)) !important;\n  border-radius: var(--md3e-radius-xl) !important;\n  border: var(--md3e-glass-border) !important;\n  box-shadow: var(--md3e-glass-shadow-float) !important;\n  margin: 12px 16px 0 0 !important;\n}\n\nbody.md3e-glass-theme .bncm-mgr .loaded-plugins-list {\n  border-right: 1px solid rgba(var(--md3e-specular-rgb), 0.05);\n}\n\nbody.md3e-glass-theme .bncm-mgr .plugin-btn {\n  border-radius: var(--md3e-radius-pill) !important;\n  padding: 10px 14px !important;\n  transition: transform 220ms var(--md3e-ease-spring-fast), background-color 180ms ease !important;\n}\n\nbody.md3e-glass-theme .bncm-mgr .plugin-btn:not(.plugin-btn-disabled):hover {\n  background: rgba(var(--md3e-specular-rgb), 0.12) !important;\n  transform: none !important;\n}\n\nbody.md3e-glass-theme .bncm-mgr .plugin-btn.selected {\n  background-color: rgba(var(--md3e-primary-rgb), 0.82) !important;\n  background-image: linear-gradient(135deg, rgba(255, 255, 255, 0.14) 0%, rgba(0, 0, 0, 0.10) 100%) !important;\n  color: var(--md3e-on-primary) !important;\n  font-weight: 600;\n}\n\n/* Cull occluded main-shell view, left sidebar & top nav while settled inside full-screen Music Stage */\nbody.md3e-glass-theme.md3e-perf-boost.md3e-vinyl-settled.md3e-vinyl-glass:not(.rnp-lyric-page-open):not(.refined-now-playing) .KeepAliveWrapper_kut5be8,\nbody.md3e-glass-theme.md3e-perf-boost.md3e-vinyl-settled.md3e-vinyl-glass:not(.rnp-lyric-page-open):not(.refined-now-playing) [class*=\"AppEle_\"] > div[class*=\"should-hide-under-vinyl-mode\"],\nbody.md3e-glass-theme.md3e-perf-boost.md3e-vinyl-settled.md3e-vinyl-glass:not(.rnp-lyric-page-open):not(.refined-now-playing) #page_pc_main_tab.md3e-demo-sidebar,\nbody.md3e-glass-theme.md3e-perf-boost.md3e-vinyl-settled.md3e-vinyl-glass:not(.rnp-lyric-page-open):not(.refined-now-playing) #page_pc_main_nav {\n  visibility: hidden !important;\n}\n\nbody.md3e-glass-theme.md3e-perf-boost .LeftScrollContainer_lriil8u [class*=\"ItemContainer_\"]:not([class*=\"NavItemContainer_\"]),\nbody.md3e-glass-theme.md3e-perf-boost .LeftScrollContainer_lriil8u [class*=\"PlayListItemContent_\"] .background {\n  transition: background-color 140ms ease, transform 180ms ease !important;\n}\n\n\n/* --- 03-glass-playbar.css --- */\n/* ==========================================================================\n   03 — Unified Persistent Top-Layer Floating Glass Playbar\n   ========================================================================== */\n\n/* Keep ONE single main footer floating above VinylPageContainer (990) & below Portals/Popovers (1030+) */\nhtml.md3e-glass-active body.md3e-glass-theme:not(.md3e-has-minibar):not(.rnp-lyric-page-open):not(.refined-now-playing):not(.apb-active) footer {\n  position: fixed !important;\n  z-index: 998 !important;\n  visibility: hidden !important;\n  pointer-events: none !important;\n  background: transparent !important;\n  background-color: transparent !important;\n  background-image: none !important;\n  border: none !important;\n  box-shadow: none !important;\n  overflow: visible !important;\n  transition: color 360ms var(--md3e-ease-effects);\n}\n\nhtml.md3e-glass-active body.md3e-glass-theme.md3e-floating-playbar:not(.md3e-has-minibar):not(.rnp-lyric-page-open):not(.refined-now-playing):not(.apb-active) footer {\n  bottom: -104px;\n  left: 16px !important;\n  right: 16px !important;\n  width: auto !important;\n  border-radius: var(--md3e-radius-xl) !important;\n}\n\nhtml.md3e-glass-active body.md3e-glass-theme:not(.md3e-floating-playbar):not(.md3e-has-minibar):not(.rnp-lyric-page-open):not(.refined-now-playing):not(.apb-active) footer {\n  bottom: -88px;\n  left: 0 !important;\n  right: 0 !important;\n  width: 100% !important;\n  border-radius: var(--md3e-radius-lg) var(--md3e-radius-lg) 0 0 !important;\n}\n\nhtml.md3e-glass-active body.md3e-glass-theme.md3e-has-minibar:not(.rnp-lyric-page-open):not(.refined-now-playing):not(.apb-active) footer,\nhtml.md3e-glass-active body.md3e-glass-theme.md3e-has-minibar:not(.rnp-lyric-page-open):not(.refined-now-playing):not(.apb-active) footer.should-hide-under-vinyl-mode,\nhtml.md3e-glass-active .vinyl-mode body.md3e-glass-theme.md3e-has-minibar:not(.rnp-lyric-page-open):not(.refined-now-playing):not(.apb-active) footer.should-hide-under-vinyl-mode,\nhtml.md3e-glass-active .vinyl-mainpage-hidden body.md3e-glass-theme.md3e-has-minibar:not(.rnp-lyric-page-open):not(.refined-now-playing):not(.apb-active) footer.should-hide-under-vinyl-mode {\n  position: fixed !important;\n  z-index: 998 !important;\n  content-visibility: visible !important;\n  display: block !important;\n  visibility: visible !important;\n  opacity: 1 !important;\n  transform: none !important;\n  pointer-events: auto !important;\n  background: transparent !important;\n  background-color: transparent !important;\n  background-image: none !important;\n  border: none !important;\n  box-shadow: none !important;\n  overflow: visible !important;\n  transition: color 360ms var(--md3e-ease-effects);\n}\n\n/* Keep hidden .page-footer in layout aligned with unified footer so its anchored popovers (Sound Quality, etc.) open at exact coordinates */\nbody.md3e-glass-theme.md3e-vinyl-glass:not(.rnp-lyric-page-open):not(.refined-now-playing) [class*=\"VinylPageContainer_\"] .page-footer {\n  display: block !important;\n  position: fixed !important;\n  bottom: 14px !important;\n  left: 16px !important;\n  right: 16px !important;\n  width: auto !important;\n  height: 76px !important;\n  z-index: 1 !important;\n  opacity: 0 !important;\n  visibility: hidden !important;\n  pointer-events: none !important;\n}\n\nbody.md3e-glass-theme.md3e-vinyl-glass:not(.md3e-floating-playbar):not(.rnp-lyric-page-open):not(.refined-now-playing) [class*=\"VinylPageContainer_\"] .page-footer {\n  bottom: 0 !important;\n  left: 0 !important;\n  right: 0 !important;\n  width: 100% !important;\n}\n\nbody.md3e-glass-theme.md3e-vinyl-glass:not(.rnp-lyric-page-open):not(.refined-now-playing) [class*=\"VinylPageContainer_\"] .page-footer * {\n  pointer-events: none !important;\n}\n\n/* Clipped frosted glass pill layer (eliminates square corner dark artifacts) */\nbody.md3e-glass-theme.md3e-has-minibar:not(.rnp-lyric-page-open):not(.refined-now-playing):not(.apb-active) footer::before {\n  content: \"\";\n  position: absolute;\n  inset: 0;\n  border-radius: inherit;\n  overflow: hidden;\n  contain: layout paint style;\n  pointer-events: none;\n  z-index: -1;\n  background-color: rgba(var(--md3e-surface-rgb), var(--md3e-glass-alpha-high));\n  background-image: linear-gradient(\n    180deg,\n    rgba(255, 255, 255, 0.06) 0%,\n    rgba(255, 255, 255, 0) 100%\n  );\n  -webkit-backdrop-filter: blur(var(--md3e-glass-blur-md)) saturate(1.45);\n  backdrop-filter: blur(var(--md3e-glass-blur-md)) saturate(1.45);\n  border: 1px solid rgba(var(--md3e-specular-rgb), var(--md3e-glass-border-alpha));\n  box-shadow: inset 0 1px 0 rgba(var(--md3e-specular-rgb), 0.16), var(--md3e-glass-shadow-float);\n  transition: background-color 420ms var(--md3e-ease-effects), border-color 420ms var(--md3e-ease-effects), box-shadow 420ms var(--md3e-ease-effects);\n}\n\nbody.md3e-glass-theme.md3e-light.md3e-has-minibar:not(.vinyl-mode):not(.md3e-vinyl-open):not(.rnp-lyric-page-open):not(.refined-now-playing):not(.apb-active) footer::before {\n  background-color: rgba(255, 255, 255, 0.72);\n  background-image: linear-gradient(\n    135deg,\n    rgba(255, 255, 255, 0.35) 0%,\n    rgba(255, 255, 255, 0.05) 100%\n  );\n  border: 1px solid rgba(255, 255, 255, 0.55);\n}\n\nbody.md3e-glass-theme.md3e-glass-ultra-fast.md3e-has-minibar:not(.rnp-lyric-page-open):not(.refined-now-playing):not(.apb-active) footer::before {\n  -webkit-backdrop-filter: none;\n  backdrop-filter: none;\n  background-color: rgba(var(--md3e-surface-high-rgb), calc(var(--md3e-glass-alpha) + 0.28));\n}\n\nbody.md3e-glass-theme.md3e-light.md3e-glass-ultra-fast.md3e-has-minibar:not(.vinyl-mode):not(.md3e-vinyl-open):not(.rnp-lyric-page-open):not(.refined-now-playing):not(.apb-active) footer::before {\n  background-color: rgba(255, 255, 255, 0.86);\n}\n\nbody.md3e-glass-theme.md3e-glass-deep-frost.md3e-has-minibar:not(.rnp-lyric-page-open):not(.refined-now-playing):not(.apb-active) footer::before {\n  -webkit-backdrop-filter: blur(var(--md3e-glass-blur-sm)) saturate(var(--md3e-glass-saturate));\n  backdrop-filter: blur(var(--md3e-glass-blur-sm)) saturate(var(--md3e-glass-saturate));\n}\n\n/* Perf-Boost (Balanced) main-page playbar: retain live frosted blur, strip saturate() & simplify shadow */\nbody.md3e-glass-theme.md3e-perf-boost.md3e-has-minibar:not(.md3e-glass-deep-frost):not(.md3e-glass-ultra-fast):not(.md3e-vinyl-open):not(.vinyl-mode):not(.rnp-lyric-page-open):not(.refined-now-playing):not(.apb-active) footer::before {\n  -webkit-backdrop-filter: blur(var(--md3e-glass-blur-md));\n  backdrop-filter: blur(var(--md3e-glass-blur-md));\n  box-shadow: inset 0 1px 0 rgba(var(--md3e-specular-rgb), 0.14), 0 8px 18px -6px rgba(0, 0, 0, 0.34);\n}\n\n/* Smooth ambient blend inside Player View (melts into song stage instead of darkening) */\nbody.md3e-glass-theme.md3e-has-minibar.md3e-vinyl-open:not(.rnp-lyric-page-open):not(.refined-now-playing):not(.apb-active) footer::before,\nbody.md3e-glass-theme.md3e-has-minibar.vinyl-mode:not(.rnp-lyric-page-open):not(.refined-now-playing):not(.apb-active) footer::before,\nbody.md3e-glass-theme.md3e-light.md3e-has-minibar.md3e-vinyl-open:not(.rnp-lyric-page-open):not(.refined-now-playing):not(.apb-active) footer::before,\nbody.md3e-glass-theme.md3e-light.md3e-has-minibar.vinyl-mode:not(.rnp-lyric-page-open):not(.refined-now-playing):not(.apb-active) footer::before {\n  background-color: rgba(var(--md3e-primary-rgb), 0.08);\n  background-image: linear-gradient(\n    180deg,\n    rgba(255, 255, 255, 0.06) 0%,\n    rgba(255, 255, 255, 0) 100%\n  );\n  -webkit-backdrop-filter: blur(14px) saturate(1.24);\n  backdrop-filter: blur(14px) saturate(1.24);\n  border: 1px solid rgba(255, 255, 255, 0.07);\n  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.14), 0 10px 28px -14px rgba(0, 0, 0, 0.24), 0 0 18px -8px rgba(var(--md3e-primary-rgb), 0.24);\n}\n\n/* Balanced + Perf-Boost inside Player View sits over pre-blurred ambient mesh: omit redundant live blur pass */\nbody.md3e-glass-theme.md3e-perf-boost.md3e-has-minibar.md3e-vinyl-open:not(.md3e-glass-deep-frost):not(.md3e-glass-ultra-fast):not(.rnp-lyric-page-open):not(.refined-now-playing):not(.apb-active) footer::before,\nbody.md3e-glass-theme.md3e-perf-boost.md3e-has-minibar.vinyl-mode:not(.md3e-glass-deep-frost):not(.md3e-glass-ultra-fast):not(.rnp-lyric-page-open):not(.refined-now-playing):not(.apb-active) footer::before,\nbody.md3e-glass-theme.md3e-light.md3e-perf-boost.md3e-has-minibar.md3e-vinyl-open:not(.md3e-glass-deep-frost):not(.md3e-glass-ultra-fast):not(.rnp-lyric-page-open):not(.refined-now-playing):not(.apb-active) footer::before,\nbody.md3e-glass-theme.md3e-light.md3e-perf-boost.md3e-has-minibar.vinyl-mode:not(.md3e-glass-deep-frost):not(.md3e-glass-ultra-fast):not(.rnp-lyric-page-open):not(.refined-now-playing):not(.apb-active) footer::before {\n  -webkit-backdrop-filter: none;\n  backdrop-filter: none;\n  background-color: rgba(var(--md3e-primary-rgb), 0.11);\n  background-image: linear-gradient(\n    180deg,\n    rgba(255, 255, 255, 0.10) 0%,\n    rgba(var(--md3e-surface-high-rgb), 0.14) 55%,\n    rgba(var(--md3e-surface-rgb), 0.22) 100%\n  );\n  border: 1px solid rgba(255, 255, 255, 0.09);\n  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.18), 0 10px 28px -14px rgba(0, 0, 0, 0.26), 0 0 18px -8px rgba(var(--md3e-primary-rgb), 0.24);\n}\n\nbody.md3e-glass-theme.md3e-glass-ultra-fast.md3e-has-minibar.md3e-vinyl-open:not(.rnp-lyric-page-open):not(.refined-now-playing):not(.apb-active) footer::before,\nbody.md3e-glass-theme.md3e-glass-ultra-fast.md3e-has-minibar.vinyl-mode:not(.rnp-lyric-page-open):not(.refined-now-playing):not(.apb-active) footer::before {\n  -webkit-backdrop-filter: none;\n  backdrop-filter: none;\n  background-color: rgba(var(--md3e-primary-container-rgb), 0.26);\n}\n\nbody.md3e-glass-theme.md3e-has-minibar.md3e-vinyl-open:not(.rnp-lyric-page-open):not(.refined-now-playing):not(.apb-active) footer,\nbody.md3e-glass-theme.md3e-has-minibar.vinyl-mode:not(.rnp-lyric-page-open):not(.refined-now-playing):not(.apb-active) footer,\nbody.md3e-glass-theme.md3e-light.md3e-has-minibar.md3e-vinyl-open:not(.rnp-lyric-page-open):not(.refined-now-playing):not(.apb-active) footer,\nbody.md3e-glass-theme.md3e-light.md3e-has-minibar.vinyl-mode:not(.rnp-lyric-page-open):not(.refined-now-playing):not(.apb-active) footer {\n  --colorBlack1: rgba(255, 255, 255, 0.96) !important;\n  --colorBlack2: rgba(255, 255, 255, 0.88) !important;\n  --colorBlack3: rgba(255, 255, 255, 0.78) !important;\n  --colorBlack4: rgba(255, 255, 255, 0.68) !important;\n  --colorBlack5: rgba(255, 255, 255, 0.56) !important;\n  --colorBlack6: rgba(255, 255, 255, 0.44) !important;\n  --colorBlack7: rgba(255, 255, 255, 0.34) !important;\n  --colorBlack8: rgba(255, 255, 255, 0.22) !important;\n  --colorBlack9: rgba(255, 255, 255, 0.14) !important;\n  --colorBlack10: rgba(255, 255, 255, 0.08) !important;\n  --colorBlack11: rgba(255, 255, 255, 0.05) !important;\n  --colorBlack12: rgba(255, 255, 255, 0.06) !important;\n  --colorFunction1: rgba(255, 255, 255, 0.68) !important;\n  --colorFunction7: rgba(255, 255, 255, 0.86) !important;\n  --colorFunction8: rgba(255, 255, 255, 0.96) !important;\n  --md3e-on-surface-rgb: 255, 255, 255;\n  --md3e-on-surface: rgba(255, 255, 255, 0.95);\n  --md3e-on-surface-muted-rgb: 226, 230, 244;\n  color: rgba(255, 255, 255, 0.94) !important;\n}\n\nbody.md3e-glass-theme.md3e-has-minibar.md3e-vinyl-open:not(.rnp-lyric-page-open):not(.refined-now-playing):not(.apb-active) footer button:not(#btn_pc_minibar_play):not([data-testid=\"tid_playbar_play_btn\"]):not(.md3e-play-fab) .cmd-icon,\nbody.md3e-glass-theme.md3e-has-minibar.vinyl-mode:not(.rnp-lyric-page-open):not(.refined-now-playing):not(.apb-active) footer button:not(#btn_pc_minibar_play):not([data-testid=\"tid_playbar_play_btn\"]):not(.md3e-play-fab) .cmd-icon {\n  color: rgba(255, 255, 255, 0.90) !important;\n}\n\n/* Strip opaque backgrounds from ALL NCM v3 inner playbar wrappers */\nbody.md3e-glass-theme footer > div,\nbody.md3e-glass-theme footer > div > div,\nbody.md3e-glass-theme footer [class*=\"DefaultBarWrapper_\"],\nbody.md3e-glass-theme footer .default-bar-wrapper,\nbody.md3e-glass-theme footer [class*=\"RowGap_\"],\nbody.md3e-glass-theme footer [class*=\"ColumnGap_\"],\nbody.md3e-glass-theme footer [class*=\"Container_\"]:not([class*=\"StyledSliderContainer_\"]):not([class*=\"SpaceContainer_\"]),\nbody.md3e-glass-theme footer #page_pc_mini_bar,\nbody.md3e-glass-theme footer .side,\nbody.md3e-glass-theme footer .left,\nbody.md3e-glass-theme footer .middle,\nbody.md3e-glass-theme footer .right {\n  background: transparent !important;\n  background-color: transparent !important;\n  background-image: none !important;\n  box-shadow: none !important;\n  border: none !important;\n}\n\n/* Floating Detached Pill Mode */\nbody.md3e-glass-theme.md3e-has-minibar.md3e-floating-playbar:not(.rnp-lyric-page-open):not(.refined-now-playing):not(.apb-active) footer,\nbody.md3e-glass-theme.md3e-has-minibar.md3e-floating-playbar:not(.rnp-lyric-page-open):not(.refined-now-playing):not(.apb-active) footer.should-hide-under-vinyl-mode,\n.vinyl-mode body.md3e-glass-theme.md3e-has-minibar.md3e-floating-playbar:not(.rnp-lyric-page-open):not(.refined-now-playing):not(.apb-active) footer.should-hide-under-vinyl-mode,\n.vinyl-mainpage-hidden body.md3e-glass-theme.md3e-has-minibar.md3e-floating-playbar:not(.rnp-lyric-page-open):not(.refined-now-playing):not(.apb-active) footer.should-hide-under-vinyl-mode {\n  bottom: 14px;\n  left: 16px !important;\n  right: 16px !important;\n  width: auto !important;\n  height: 76px !important;\n  border-radius: var(--md3e-radius-xl) !important;\n}\n\n/* Docked Glass Mode */\nbody.md3e-glass-theme.md3e-has-minibar:not(.md3e-floating-playbar):not(.rnp-lyric-page-open):not(.refined-now-playing):not(.apb-active) footer,\nbody.md3e-glass-theme.md3e-has-minibar:not(.md3e-floating-playbar):not(.rnp-lyric-page-open):not(.refined-now-playing):not(.apb-active) footer.should-hide-under-vinyl-mode,\n.vinyl-mode body.md3e-glass-theme.md3e-has-minibar:not(.md3e-floating-playbar):not(.rnp-lyric-page-open):not(.refined-now-playing):not(.apb-active) footer.should-hide-under-vinyl-mode,\n.vinyl-mainpage-hidden body.md3e-glass-theme.md3e-has-minibar:not(.md3e-floating-playbar):not(.rnp-lyric-page-open):not(.refined-now-playing):not(.apb-active) footer.should-hide-under-vinyl-mode {\n  bottom: 0;\n  left: 0 !important;\n  right: 0 !important;\n  width: 100% !important;\n  border-radius: var(--md3e-radius-lg) var(--md3e-radius-lg) 0 0 !important;\n}\n\n/* First-Play Smooth Entrance (uses bottom + child fade-in; zero transform/opacity on footer backdrop root) */\nbody.md3e-glass-theme.md3e-has-minibar.md3e-floating-playbar:not(.rnp-lyric-page-open):not(.refined-now-playing):not(.apb-active) footer.md3e-playbar-entering {\n  animation: md3e-playbar-rise 520ms cubic-bezier(0.22, 1, 0.36, 1) both;\n}\n\nbody.md3e-glass-theme.md3e-has-minibar:not(.md3e-floating-playbar):not(.rnp-lyric-page-open):not(.refined-now-playing):not(.apb-active) footer.md3e-playbar-entering {\n  animation: md3e-playbar-rise-docked 460ms cubic-bezier(0.22, 1, 0.36, 1) both;\n}\n\nbody.md3e-glass-theme.md3e-has-minibar:not(.rnp-lyric-page-open):not(.refined-now-playing):not(.apb-active) footer.md3e-playbar-entering #page_pc_mini_bar {\n  animation: md3e-fade-in 300ms 40ms var(--md3e-ease-effects) both;\n}\n\n/* Circular placeholder & smooth cover image fade-in (prevents broken-icon / empty-box flash on first play) */\nbody.md3e-glass-theme footer .miniVinylWrapper,\nbody.md3e-glass-theme footer [class*=\"vinylImgCls_\"] {\n  background-color: rgba(var(--md3e-surface-high-rgb), 0.55) !important;\n  border-radius: 50% !important;\n  overflow: hidden !important;\n  contain: layout paint style;\n}\n\nbody.md3e-glass-theme footer #page_pc_mini_bar img {\n  transition: opacity 220ms ease;\n}\n\nbody.md3e-glass-theme footer #page_pc_mini_bar img.md3e-img-pending {\n  opacity: 0 !important;\n}\n\n/* Preserve NCM's circular spinning vinyl disc inside playbar */\nbody.md3e-glass-theme.md3e-is-playing #page_pc_mini_bar img {\n  box-shadow: 0 4px 14px -2px rgba(var(--md3e-primary-rgb), 0.45);\n}\n\n/* Strip invisible clipped shadow on spinning disc inside overflow:hidden wrapper under perf-boost */\nbody.md3e-glass-theme.md3e-perf-boost.md3e-is-playing #page_pc_mini_bar img {\n  box-shadow: none !important;\n}\n\n/* Keep playbar CD disc spinning while playing inside Vinyl Stage (overrides NCM's hidden-minibar pause) */\nbody.md3e-glass-theme.md3e-is-playing.md3e-vinyl-open:not(.md3e-page-hidden) footer .miniVinylWrapper,\nbody.md3e-glass-theme.md3e-is-playing.md3e-vinyl-open:not(.md3e-page-hidden) footer [class*=\"vinylImgCls_\"],\nbody.md3e-glass-theme.md3e-is-playing.md3e-vinyl-open:not(.md3e-page-hidden) footer .miniVinylWrapper *,\nbody.md3e-glass-theme.md3e-is-playing.vinyl-mode:not(.md3e-page-hidden) footer .miniVinylWrapper,\nbody.md3e-glass-theme.md3e-is-playing.vinyl-mode:not(.md3e-page-hidden) footer [class*=\"vinylImgCls_\"],\nbody.md3e-glass-theme.md3e-is-playing.vinyl-mode:not(.md3e-page-hidden) footer .miniVinylWrapper * {\n  animation-play-state: running !important;\n}\n\n/* Classic Transparent Flanking Controls (Prev / Next / Mode / Heart) */\nbody.md3e-glass-theme footer .middle .btns button:not(#btn_pc_minibar_play):not([data-testid=\"tid_playbar_play_btn\"]):not(.md3e-play-fab) {\n  background: transparent !important;\n  background-image: none !important;\n  box-shadow: none !important;\n  border: none !important;\n}\n\n/* Classic Clean Circular Play / Pause Button (Strictly center button only, crisp white icon) */\nbody.md3e-glass-theme footer #btn_pc_minibar_play,\nbody.md3e-glass-theme footer [data-testid=\"tid_playbar_play_btn\"],\nbody.md3e-glass-theme footer .md3e-play-fab,\nbody.md3e-glass-theme.md3e-is-playing footer #btn_pc_minibar_play,\nbody.md3e-glass-theme.md3e-is-playing footer [data-testid=\"tid_playbar_play_btn\"],\nbody.md3e-glass-theme.md3e-is-playing footer .md3e-play-fab {\n  background-color: rgba(var(--md3e-primary-rgb), 0.90) !important;\n  background-image: linear-gradient(\n    135deg,\n    rgba(255, 255, 255, 0.16) 0%,\n    rgba(0, 0, 0, 0.10) 100%\n  ) !important;\n  color: #ffffff !important;\n  border: none !important;\n  border-radius: 50% !important;\n  box-shadow: 0 5px 16px -3px rgba(var(--md3e-primary-rgb), 0.58), 0 0 12px -2px rgba(var(--md3e-primary-rgb), 0.34), inset 0 1px 0 rgba(255, 255, 255, 0.28) !important;\n  transition:\n    background-color 480ms var(--md3e-ease-effects),\n    box-shadow 480ms var(--md3e-ease-effects),\n    transform 240ms var(--md3e-ease-spring),\n    filter 180ms ease !important;\n}\n\nbody.md3e-glass-theme footer #btn_pc_minibar_play:hover,\nbody.md3e-glass-theme footer [data-testid=\"tid_playbar_play_btn\"]:hover,\nbody.md3e-glass-theme footer .md3e-play-fab:hover {\n  transform: scale(1.07) !important;\n  filter: brightness(1.06) !important;\n  background-color: rgba(var(--md3e-primary-rgb), 0.96) !important;\n  background-image: linear-gradient(\n    135deg,\n    rgba(255, 255, 255, 0.20) 0%,\n    rgba(0, 0, 0, 0.08) 100%\n  ) !important;\n  color: #ffffff !important;\n}\n\nbody.md3e-glass-theme footer #btn_pc_minibar_play,\nbody.md3e-glass-theme footer #btn_pc_minibar_play:hover,\nbody.md3e-glass-theme footer #btn_pc_minibar_play .cmd-icon,\nbody.md3e-glass-theme footer #btn_pc_minibar_play:hover .cmd-icon,\nbody.md3e-glass-theme footer #btn_pc_minibar_play .cmd-assignedColor-icon,\nbody.md3e-glass-theme footer #btn_pc_minibar_play:hover .cmd-assignedColor-icon,\nbody.md3e-glass-theme footer #btn_pc_minibar_play .icon,\nbody.md3e-glass-theme footer #btn_pc_minibar_play:hover .icon,\nbody.md3e-glass-theme footer #btn_pc_minibar_play svg,\nbody.md3e-glass-theme footer #btn_pc_minibar_play:hover svg,\nbody.md3e-glass-theme footer [data-testid=\"tid_playbar_play_btn\"],\nbody.md3e-glass-theme footer [data-testid=\"tid_playbar_play_btn\"]:hover,\nbody.md3e-glass-theme footer [data-testid=\"tid_playbar_play_btn\"] .cmd-icon,\nbody.md3e-glass-theme footer [data-testid=\"tid_playbar_play_btn\"]:hover .cmd-icon,\nbody.md3e-glass-theme footer [data-testid=\"tid_playbar_play_btn\"] svg,\nbody.md3e-glass-theme footer [data-testid=\"tid_playbar_play_btn\"]:hover svg,\nbody.md3e-glass-theme footer .md3e-play-fab,\nbody.md3e-glass-theme footer .md3e-play-fab:hover,\nbody.md3e-glass-theme footer .md3e-play-fab .cmd-icon,\nbody.md3e-glass-theme footer .md3e-play-fab:hover .cmd-icon,\nbody.md3e-glass-theme footer .md3e-play-fab .cmd-assignedColor-icon,\nbody.md3e-glass-theme footer .md3e-play-fab:hover .cmd-assignedColor-icon,\nbody.md3e-glass-theme footer .md3e-play-fab .icon,\nbody.md3e-glass-theme footer .md3e-play-fab:hover .icon,\nbody.md3e-glass-theme footer .md3e-play-fab svg,\nbody.md3e-glass-theme footer .md3e-play-fab:hover svg {\n  --ic272p3-2: #ffffff !important;\n  color: #ffffff !important;\n  opacity: 1 !important;\n  visibility: visible !important;\n}\n\nbody.md3e-glass-theme footer #btn_pc_minibar_play:active,\nbody.md3e-glass-theme footer [data-testid=\"tid_playbar_play_btn\"]:active,\nbody.md3e-glass-theme footer .md3e-play-fab:active {\n  transform: scale(0.92) !important;\n}\n\n/* Secondary Playbar Control Icons */\nbody.md3e-glass-theme footer .cmd-icon {\n  transition: transform 200ms var(--md3e-ease-spring-fast), color 160ms ease !important;\n}\n\nbody.md3e-glass-theme footer button:not(.md3e-play-fab):not(#btn_pc_minibar_play):not([data-testid=\"tid_playbar_play_btn\"]):hover .cmd-icon {\n  transform: scale(1.12);\n  color: var(--md3e-primary) !important;\n}\n\n/* --------------------------------------------------------------------------\n   Progress Slider & Glowing Flowing-Light Track\n   -------------------------------------------------------------------------- */\nbody.md3e-glass-theme.md3e-floating-playbar:not(.apb-active) footer [class*=\"SpaceContainer_\"] {\n  position: absolute !important;\n  top: 0 !important;\n  left: calc(var(--md3e-radius-xl) + 4px) !important;\n  right: calc(var(--md3e-radius-xl) + 4px) !important;\n  width: auto !important;\n  height: 0 !important;\n  padding: 0 !important;\n  margin: 0 !important;\n  z-index: 12 !important;\n}\n\nbody.md3e-glass-theme:not(.md3e-floating-playbar):not(.apb-active) footer [class*=\"SpaceContainer_\"] {\n  position: absolute !important;\n  top: 0 !important;\n  left: 0 !important;\n  right: 0 !important;\n  width: 100% !important;\n  height: 0 !important;\n  padding: 0 !important;\n  margin: 0 !important;\n  z-index: 12 !important;\n}\n\nbody.md3e-glass-theme:not(.apb-active) footer [class*=\"StyledSliderContainer_\"],\nbody.md3e-glass-theme:not(.apb-active) footer .slider-default {\n  position: absolute !important;\n  left: 0 !important;\n  right: 0 !important;\n  width: 100% !important;\n  margin: 0 !important;\n  padding: 0 !important;\n  background: transparent !important;\n  background-color: transparent !important;\n  border-radius: var(--md3e-radius-pill) !important;\n  cursor: pointer !important;\n  z-index: 12 !important;\n  transition: height 180ms var(--md3e-ease-spring-fast), top 180ms var(--md3e-ease-spring-fast) !important;\n}\n\nbody.md3e-glass-theme:not(.apb-active) footer [class*=\"StyledSliderContainer_\"]:not(:hover):not(.dragging),\nbody.md3e-glass-theme:not(.apb-active) footer .slider-default:not(:hover):not(.dragging) {\n  height: 3px !important;\n  top: 0 !important;\n}\n\nbody.md3e-glass-theme:not(.apb-active) footer [class*=\"StyledSliderContainer_\"]:hover,\nbody.md3e-glass-theme:not(.apb-active) footer .slider-default:hover,\nbody.md3e-glass-theme:not(.apb-active) footer [class*=\"StyledSliderContainer_\"].dragging,\nbody.md3e-glass-theme:not(.apb-active) footer .slider-default.dragging {\n  height: 6px !important;\n  top: -1px !important;\n}\n\nbody.md3e-glass-theme:not(.apb-active) footer [class*=\"StyledSliderContainer_\"]::before,\nbody.md3e-glass-theme:not(.apb-active) footer .slider-default::before {\n  height: 100% !important;\n  background: rgba(var(--md3e-specular-rgb), 0.16) !important;\n  border-radius: var(--md3e-radius-pill) !important;\n}\n\nbody.md3e-glass-theme.md3e-light:not(.vinyl-mode):not(.md3e-vinyl-open):not(.apb-active) footer [class*=\"StyledSliderContainer_\"]::before,\nbody.md3e-glass-theme.md3e-light:not(.vinyl-mode):not(.md3e-vinyl-open):not(.apb-active) footer .slider-default::before {\n  background: rgba(18, 22, 36, 0.12) !important;\n}\n\nbody.md3e-glass-theme.md3e-vinyl-open:not(.apb-active) footer [class*=\"StyledSliderContainer_\"]::before,\nbody.md3e-glass-theme.vinyl-mode:not(.apb-active) footer [class*=\"StyledSliderContainer_\"]::before,\nbody.md3e-glass-theme.md3e-vinyl-open:not(.apb-active) footer .slider-default::before,\nbody.md3e-glass-theme.vinyl-mode:not(.apb-active) footer .slider-default::before {\n  background: rgba(255, 255, 255, 0.18) !important;\n}\n\nbody.md3e-glass-theme:not(.apb-active) footer [class*=\"StyledSliderContainer_\"] .cache,\nbody.md3e-glass-theme:not(.apb-active) footer .slider-default .cache {\n  display: none !important;\n}\n\nbody.md3e-glass-theme:not(.apb-active) footer [class*=\"StyledSliderContainer_\"] .track,\nbody.md3e-glass-theme:not(.apb-active) footer .slider-default .track {\n  position: relative;\n  height: 100% !important;\n  overflow: hidden !important;\n  contain: strict;\n  border-radius: var(--md3e-radius-pill) !important;\n  background-color: rgb(var(--md3e-primary-rgb)) !important;\n  background-image: linear-gradient(\n    90deg,\n    rgba(255, 255, 255, 0.06) 0%,\n    rgba(255, 255, 255, 0.34) 100%\n  ) !important;\n  box-shadow: 0 0 10px rgba(var(--md3e-primary-rgb), 0.85), 0 0 22px rgba(var(--md3e-primary-rgb), 0.44) !important;\n  transition: background-color 480ms var(--md3e-ease-effects), box-shadow 480ms var(--md3e-ease-effects) !important;\n}\n\n/* Flowing-Light Beam sweeping smoothly inside the glowing track */\n.md3e-flow-beam {\n  position: absolute;\n  top: 0;\n  bottom: 0;\n  left: 0;\n  width: 54%;\n  border-radius: var(--md3e-radius-pill);\n  background: linear-gradient(\n    90deg,\n    rgba(255, 255, 255, 0) 0%,\n    rgba(255, 255, 255, 0.38) 24%,\n    rgba(255, 255, 255, 1) 50%,\n    rgba(255, 255, 255, 0.38) 76%,\n    rgba(255, 255, 255, 0) 100%\n  );\n  opacity: 0;\n  pointer-events: none;\n  transition: opacity 240ms ease;\n}\n\nbody.md3e-glass-theme.md3e-flow-enabled.md3e-is-playing .md3e-flow-beam {\n  opacity: 1;\n  animation: md3e-flow-sweep 2.0s linear infinite;\n}\n\nbody.md3e-glass-theme.md3e-flow-enabled.md3e-is-playing:not(.md3e-page-hidden) .md3e-flow-beam {\n  will-change: transform;\n}\n\n/* Leading-edge luminous spark at progress head while playing */\nbody.md3e-glass-theme.md3e-flow-enabled.md3e-is-playing [class*=\"StyledSliderContainer_\"] .track::after,\nbody.md3e-glass-theme.md3e-flow-enabled.md3e-is-playing .slider-default .track::after {\n  content: \"\";\n  position: absolute;\n  right: 0;\n  top: 0;\n  bottom: 0;\n  width: 7px;\n  border-radius: 50%;\n  background: #ffffff;\n  box-shadow: 0 0 10px 2px rgba(255, 255, 255, 0.96), 0 0 18px 3px rgba(var(--md3e-primary-rgb), 0.94);\n  pointer-events: none;\n}\n\nbody.md3e-glass-theme:not(.apb-active) footer [class*=\"StyledSliderContainer_\"] .thumb,\nbody.md3e-glass-theme:not(.apb-active) footer .slider-default .thumb {\n  background: #ffffff !important;\n  border: 2.5px solid rgb(var(--md3e-primary-rgb)) !important;\n  box-shadow: 0 0 10px rgba(var(--md3e-primary-rgb), 0.72) !important;\n  transition:\n    border-color 480ms var(--md3e-ease-effects),\n    box-shadow 480ms var(--md3e-ease-effects),\n    transform 180ms var(--md3e-ease-spring),\n    opacity 140ms ease !important;\n}\n\nbody.md3e-glass-theme:not(.apb-active) footer [class*=\"StyledSliderContainer_\"]:not(:hover):not(.dragging) .thumb,\nbody.md3e-glass-theme:not(.apb-active) footer .slider-default:not(:hover):not(.dragging) .thumb {\n  opacity: 0 !important;\n  transform: translate(-50%, -50%) scale(0.2) !important;\n}\n\nbody.md3e-glass-theme:not(.apb-active) footer [class*=\"StyledSliderContainer_\"]:hover .thumb,\nbody.md3e-glass-theme:not(.apb-active) footer .slider-default:hover .thumb,\nbody.md3e-glass-theme:not(.apb-active) footer [class*=\"StyledSliderContainer_\"].dragging .thumb,\nbody.md3e-glass-theme:not(.apb-active) footer .slider-default.dragging .thumb {\n  display: block !important;\n  opacity: 1 !important;\n  width: 15px !important;\n  height: 15px !important;\n  top: 50% !important;\n  transform: translate(-50%, -50%) scale(1) !important;\n}\n\nbody.md3e-glass-theme:not(.apb-active) .curtime-thumb .cmd-button {\n  background: rgba(var(--md3e-surface-high-rgb), 0.92) !important;\n  -webkit-backdrop-filter: blur(10px) !important;\n  backdrop-filter: blur(10px) !important;\n  color: var(--md3e-on-surface) !important;\n  border: var(--md3e-glass-border) !important;\n  border-radius: var(--md3e-radius-pill) !important;\n  padding: 4px 12px !important;\n  box-shadow: var(--md3e-glass-shadow) !important;\n}\n\nbody.md3e-glass-theme:not(.apb-active) [class*=\"MinibarHoverMask_\"] {\n  display: none !important;\n  opacity: 0 !important;\n  pointer-events: none !important;\n}\n\n/* Volume Glass Tooltip */\nbody.md3e-glass-theme [class*=\"volumnTooltipCss_\"] {\n  z-index: 1090 !important;\n  background: rgba(var(--md3e-surface-high-rgb), 0.90) !important;\n  -webkit-backdrop-filter: blur(var(--md3e-glass-blur)) !important;\n  backdrop-filter: blur(var(--md3e-glass-blur)) !important;\n  border: var(--md3e-glass-border) !important;\n  border-radius: var(--md3e-radius-md) !important;\n  box-shadow: var(--md3e-glass-highlight), var(--md3e-glass-shadow-float) !important;\n}\n\nbody.md3e-glass-theme.md3e-perf-boost:not(.apb-active) footer [class*=\"StyledSliderContainer_\"] .track,\nbody.md3e-glass-theme.md3e-perf-boost:not(.apb-active) footer .slider-default .track {\n  box-shadow: 0 0 8px rgba(var(--md3e-primary-rgb), 0.78) !important;\n}\n\nbody.md3e-glass-theme.md3e-perf-boost.md3e-flow-enabled.md3e-is-playing [class*=\"StyledSliderContainer_\"] .track::after,\nbody.md3e-glass-theme.md3e-perf-boost.md3e-flow-enabled.md3e-is-playing .slider-default .track::after {\n  box-shadow: 0 0 8px 1px rgba(255, 255, 255, 0.90) !important;\n}\n\nbody.md3e-glass-theme.md3e-perf-boost.md3e-flow-enabled.md3e-is-playing .md3e-flow-beam {\n  animation: md3e-flow-sweep 3.6s steps(36, end) infinite;\n}\n\nbody.md3e-glass-theme.md3e-perf-boost.md3e-window-unfocused.md3e-flow-enabled.md3e-is-playing .md3e-flow-beam {\n  animation-play-state: paused !important;\n}\n\nbody.md3e-glass-theme.md3e-page-hidden .md3e-flow-beam {\n  animation-play-state: paused !important;\n}\n\n\n/* --- 04-glass-content.css --- */\n/* ==========================================================================\n   04 — Glass Cards, Track Tables, Comment Grid, Modals, Chips & Scrollbars\n   (Zero backdrop-filter on repeating scroll items for rock-solid 60 FPS)\n   ========================================================================== */\n\n/* Buttons & Interactive Pills */\nbody.md3e-glass-theme .cmd-button {\n  border-radius: var(--md3e-radius-pill) !important;\n  transition:\n    transform 220ms var(--md3e-ease-spring-fast),\n    background-color 480ms var(--md3e-ease-effects),\n    border-color 420ms var(--md3e-ease-effects),\n    color 420ms var(--md3e-ease-effects),\n    box-shadow 480ms var(--md3e-ease-effects) !important;\n}\n\nbody.md3e-glass-theme .cmd-button:not([data-testid*=\"searchbox\"]):not(.prefix-icon):active {\n  transform: scale(0.95) !important;\n}\n\n/* Smooth Color Transition for NCM Native Primary Gradient Buttons (No background override so transparent icon buttons stay untouched) */\nbody.md3e-glass-theme .ButtonWrapper_b9k7ons.cmd-button-surface-pri {\n  transition:\n    --colorSecondary1_1 480ms var(--md3e-ease-effects),\n    --colorSecondary1_2 480ms var(--md3e-ease-effects),\n    transform 220ms var(--md3e-ease-spring-fast),\n    background-color 480ms var(--md3e-ease-effects),\n    border-color 420ms var(--md3e-ease-effects),\n    color 420ms var(--md3e-ease-effects),\n    box-shadow 480ms var(--md3e-ease-effects) !important;\n}\n\n/* --------------------------------------------------------------------------\n   Translucent Borderless Glass Cards (Exact O(1) NCM v3 selectors, clean clip)\n   -------------------------------------------------------------------------- */\nbody.md3e-glass-theme .containerCls_c1ii1sfs,\nbody.md3e-glass-theme .containerCls_c1l5x0a1 {\n  background: transparent !important;\n  border: none !important;\n  border-radius: 0 !important;\n  box-shadow: none !important;\n  transform: none !important;\n}\n\nbody.md3e-glass-theme .StyledRankCard_sb4p4u0,\nbody.md3e-glass-theme .StyledRankCard_s1spz76m,\nbody.md3e-glass-theme .containerCls_c1t4iqps,\nbody.md3e-glass-theme .CardWrapper_c1b16vo,\nbody.md3e-glass-theme .CardWrapper_cd5xsai,\nbody.md3e-glass-theme .CardWrapper_c1uukv92.cmd-card:not(.playlist-card):not(.frcard):not(.simplecard),\nbody.md3e-glass-theme .CardWrapper_c106x6oq,\nbody.md3e-glass-theme .md3e-demo-card {\n  position: relative;\n  background: linear-gradient(\n    145deg,\n    rgba(var(--md3e-surface-high-rgb), calc(var(--md3e-glass-alpha) * 0.44)) 0%,\n    rgba(var(--md3e-surface-rgb), calc(var(--md3e-glass-alpha) * 0.28)) 100%\n  ) !important;\n  border: none !important;\n  border-radius: 12px !important;\n  box-shadow: 0 5px 16px -4px rgba(0, 0, 0, 0.26), inset 0 1px 0 rgba(var(--md3e-specular-rgb), 0.035) !important;\n  overflow: hidden !important;\n  box-sizing: border-box !important;\n  contain: layout paint style;\n  transition:\n    transform 260ms var(--md3e-ease-spring),\n    background 180ms var(--md3e-ease-effects) !important;\n}\n\nbody.md3e-glass-theme .StyledRankCard_sb4p4u0:hover,\nbody.md3e-glass-theme .StyledRankCard_s1spz76m:hover,\nbody.md3e-glass-theme .containerCls_c1t4iqps:hover,\nbody.md3e-glass-theme .CardWrapper_c1b16vo:hover,\nbody.md3e-glass-theme .CardWrapper_cd5xsai:hover,\nbody.md3e-glass-theme .CardWrapper_c1uukv92.cmd-card:not(.playlist-card):not(.frcard):not(.simplecard):hover,\nbody.md3e-glass-theme .md3e-demo-card:hover {\n  background: linear-gradient(\n    145deg,\n    rgba(var(--md3e-surface-high-rgb), calc(var(--md3e-glass-alpha) * 0.62)) 0%,\n    rgba(var(--md3e-surface-rgb), calc(var(--md3e-glass-alpha) * 0.42)) 100%\n  ) !important;\n  transform: translateY(-2px) !important;\n  box-shadow: var(--md3e-glass-shadow-float) !important;\n}\n\nbody.md3e-glass-theme .CardWrapper_c106x6oq:hover {\n  background: linear-gradient(\n    145deg,\n    rgba(var(--md3e-surface-high-rgb), calc(var(--md3e-glass-alpha) * 0.60)) 0%,\n    rgba(var(--md3e-surface-rgb), calc(var(--md3e-glass-alpha) * 0.40)) 100%\n  ) !important;\n}\n\n/* Featured Discover Hero Cards & Native Playlist Cards (Preserve colored strip + clean 12px outer clip, zero double shadows) */\nbody.md3e-glass-theme [class*=\"GridCarouselWrapper_\"] {\n  padding-top: 6px !important;\n  padding-bottom: 6px !important;\n}\n\nbody.md3e-glass-theme [class*=\"GridCarouselWrapper_\"] .content {\n  padding-top: 4px !important;\n  padding-bottom: 6px !important;\n  margin-top: 0 !important;\n  margin-bottom: 0 !important;\n}\n\nbody.md3e-glass-theme [class*=\"StyledScrollContainer_\"],\nbody.md3e-glass-theme [class*=\"InnerScrollContainer_\"] {\n  padding-top: 6px !important;\n}\n\nbody.md3e-glass-theme .CardWrapper_c9y033y,\nbody.md3e-glass-theme .CardWrapper_c1joonit {\n  border-radius: 12px !important;\n  overflow: hidden !important;\n  background: transparent !important;\n  border: none !important;\n  box-shadow: none !important;\n  contain: layout paint style;\n  transition: transform 260ms var(--md3e-ease-spring) !important;\n}\n\nbody.md3e-glass-theme .CardWrapper_c9y033y:hover,\nbody.md3e-glass-theme .CardWrapper_c1joonit:hover {\n  transform: translateY(-2px) !important;\n}\n\nbody.md3e-glass-theme .CardWrapper_c9y033y .playlist-card.frcard,\nbody.md3e-glass-theme .CardWrapper_c1joonit .playlist-card.frcard {\n  border-radius: 12px !important;\n  overflow: hidden !important;\n  border: none !important;\n  box-shadow: none !important;\n}\n\nbody.md3e-glass-theme .CardWrapper_c9y033y .playlist-card.frcard .cmd-card-body .name,\nbody.md3e-glass-theme .CardWrapper_c9y033y .playlist-card.frcard .cmd-card-body .footer .name,\nbody.md3e-glass-theme .CardWrapper_c1joonit .playlist-card.frcard .cmd-card-body .name,\nbody.md3e-glass-theme .CardWrapper_c1joonit .playlist-card.frcard .cmd-card-body .footer .name {\n  color: rgba(255, 255, 255, 0.96) !important;\n}\n\nbody.md3e-glass-theme .CardWrapper_c9y033y .playlist-card.simplecard,\nbody.md3e-glass-theme .CardWrapper_c1joonit .playlist-card.simplecard {\n  background: transparent !important;\n  border: none !important;\n  box-shadow: none !important;\n}\n\nbody.md3e-glass-theme .CardWrapper_c9y033y .playlist-card.simplecard:hover,\nbody.md3e-glass-theme .CardWrapper_c1joonit .playlist-card.simplecard:hover {\n  background: transparent !important;\n  box-shadow: none !important;\n}\n\nbody.md3e-glass-theme .CardWrapper_c9y033y .playlist-card.simplecard .cover-wrapper,\nbody.md3e-glass-theme .CardWrapper_c9y033y .playlist-card.simplecard .cover-img,\nbody.md3e-glass-theme .CardWrapper_c1joonit .playlist-card.simplecard .cover-wrapper,\nbody.md3e-glass-theme .CardWrapper_c1joonit .playlist-card.simplecard .cover-img {\n  border-radius: 10px !important;\n  overflow: hidden !important;\n}\n\nbody.md3e-glass-theme .CardWrapper_c1uukv92.cmd-card.playlist-card .cover-wrapper,\nbody.md3e-glass-theme .CardWrapper_c9y033y .playlist-card .cover-wrapper,\nbody.md3e-glass-theme .CardWrapper_c1joonit .playlist-card .cover-wrapper {\n  overflow: hidden !important;\n}\n\nbody.md3e-glass-theme .CardWrapper_c1uukv92.cmd-card.playlist-card.frcard .cover-wrapper img {\n  border-radius: 0 !important;\n}\n\n/* Cover Art Smooth Zoom inside Standalone Cards (Exclude playlist/frcard/simplecard so hover masks stay 100% aligned) */\nbody.md3e-glass-theme .CardWrapper_c1b16vo img,\nbody.md3e-glass-theme .CardWrapper_cd5xsai img,\nbody.md3e-glass-theme .CardWrapper_c1uukv92.cmd-card:not(.playlist-card):not(.frcard):not(.simplecard) img,\nbody.md3e-glass-theme .CoverImg_demo img {\n  border-radius: 10px !important;\n  overflow: hidden;\n  transition: transform 300ms var(--md3e-ease-spring) !important;\n}\n\nbody.md3e-glass-theme .CardWrapper_c1b16vo:hover img,\nbody.md3e-glass-theme .CardWrapper_cd5xsai:hover img,\nbody.md3e-glass-theme .CardWrapper_c1uukv92.cmd-card:not(.playlist-card):not(.frcard):not(.simplecard):hover img,\nbody.md3e-glass-theme .md3e-demo-card:hover .CoverImg_demo img {\n  transform: scale(1.05) !important;\n}\n\n/* --------------------------------------------------------------------------\n   Track Table Rows (Crisp Tonal Glass, O(1) selectors, no layout jitter)\n   -------------------------------------------------------------------------- */\nbody.md3e-glass-theme .tbody .tr {\n  position: relative;\n  border-radius: var(--md3e-radius-sm) !important;\n  margin: 0 !important;\n  padding: 0 6px !important;\n  box-sizing: border-box !important;\n  contain: paint style;\n  border: none !important;\n  transition: background-color 180ms var(--md3e-ease-effects) !important;\n}\n\nbody.md3e-glass-theme .tbody .tr td,\nbody.md3e-glass-theme .tbody .tr .MetaCardWrapper_m5gg9e7 {\n  background: transparent !important;\n  box-shadow: none !important;\n  border-radius: 0 !important;\n}\n\nbody.md3e-glass-theme .tbody .tr:hover {\n  background: rgba(var(--md3e-specular-rgb), 0.08) !important;\n  border: none !important;\n}\n\nbody.md3e-glass-theme .tbody .tr.selected {\n  background: rgba(var(--md3e-primary-rgb), 0.16) !important;\n  border: none !important;\n  box-shadow: none !important;\n}\n\nbody.md3e-glass-theme.md3e-light .tbody .tr.selected {\n  background: rgba(var(--md3e-primary-rgb), 0.14) !important;\n}\n\n/* --------------------------------------------------------------------------\n   Cross-Page Glass Adaptation (Harmonious Floating Sticky Headers, Feed, Comments)\n   -------------------------------------------------------------------------- */\nbody.md3e-glass-theme .Mask_mp3nchl,\nbody.md3e-glass-theme div[class*=\"StyledStickyMask_\"] {\n  display: none !important;\n  background: transparent !important;\n  background-color: transparent !important;\n  pointer-events: none !important;\n}\n\nbody.md3e-glass-theme div[class*=\"StyledStickyOper_\"] {\n  left: max(calc(var(--svzrh3b-1, 224px) + 18px), 242px) !important;\n  right: 26px !important;\n  margin-top: 4px !important;\n  padding: 14px 22px !important;\n  contain: layout paint style;\n  border-radius: 18px !important;\n  background: linear-gradient(\n    135deg,\n    rgba(var(--md3e-surface-high-rgb), 0.36) 0%,\n    rgba(var(--md3e-surface-rgb), 0.24) 55%,\n    rgba(var(--md3e-primary-container-rgb), 0.22) 100%\n  ) !important;\n  -webkit-backdrop-filter: blur(var(--md3e-glass-blur-md)) saturate(1.45) !important;\n  backdrop-filter: blur(var(--md3e-glass-blur-md)) saturate(1.45) !important;\n  border: 1px solid rgba(var(--md3e-specular-rgb), 0.11) !important;\n  box-shadow:\n    inset 0 1px 0 rgba(var(--md3e-specular-rgb), 0.12),\n    0 10px 28px -12px rgba(0, 0, 0, 0.26) !important;\n}\n\nbody.md3e-glass-theme div[class*=\"SortHeader_\"] {\n  border-radius: 14px !important;\n  background: linear-gradient(\n    135deg,\n    rgba(var(--md3e-surface-high-rgb), 0.36) 0%,\n    rgba(var(--md3e-surface-rgb), 0.24) 55%,\n    rgba(var(--md3e-primary-container-rgb), 0.22) 100%\n  ) !important;\n  -webkit-backdrop-filter: blur(var(--md3e-glass-blur-md)) saturate(1.45) !important;\n  backdrop-filter: blur(var(--md3e-glass-blur-md)) saturate(1.45) !important;\n  border: 1px solid rgba(var(--md3e-specular-rgb), 0.11) !important;\n  box-shadow:\n    inset 0 1px 0 rgba(var(--md3e-specular-rgb), 0.12),\n    0 8px 22px -12px rgba(0, 0, 0, 0.24) !important;\n}\n\nbody.md3e-glass-theme.md3e-light div[class*=\"StyledStickyOper_\"],\nbody.md3e-glass-theme.md3e-light div[class*=\"SortHeader_\"] {\n  background: linear-gradient(\n    135deg,\n    rgba(255, 255, 255, 0.56) 0%,\n    rgba(248, 250, 255, 0.42) 100%\n  ) !important;\n  border: 1px solid rgba(255, 255, 255, 0.62) !important;\n  box-shadow:\n    inset 0 1px 0 rgba(255, 255, 255, 0.80),\n    0 8px 24px -10px rgba(18, 22, 36, 0.10) !important;\n}\n\nbody.md3e-glass-theme.md3e-glass-ultra-fast div[class*=\"StyledStickyOper_\"],\nbody.md3e-glass-theme.md3e-glass-ultra-fast div[class*=\"SortHeader_\"] {\n  -webkit-backdrop-filter: none !important;\n  backdrop-filter: none !important;\n  background: rgba(var(--md3e-surface-high-rgb), 0.86) !important;\n}\n\nbody.md3e-glass-theme.md3e-light.md3e-glass-ultra-fast div[class*=\"StyledStickyOper_\"],\nbody.md3e-glass-theme.md3e-light.md3e-glass-ultra-fast div[class*=\"SortHeader_\"] {\n  background: rgba(255, 255, 255, 0.90) !important;\n}\n\nbody.md3e-glass-theme div[class*=\"StyledStickyOper_\"]::after {\n  display: none !important;\n}\n\nbody.md3e-glass-theme .StyledDescription_s1ie3m3c {\n  background: rgba(var(--md3e-surface-high-rgb), calc(var(--md3e-glass-alpha) * 0.48)) !important;\n  border: 1px solid rgba(var(--md3e-specular-rgb), 0.08) !important;\n  box-shadow: 0 8px 24px -10px rgba(0, 0, 0, 0.28) !important;\n}\n\nbody.md3e-glass-theme .EventCardWrapper_e11gtqbl:not([style*=\"--e11gtqbl-2: none\"]):not([style*=\"--e11gtqbl-2:none\"]),\nbody.md3e-glass-theme .EventCardWrapper_ehko6um,\nbody.md3e-glass-theme .AdvertisementCardWrapper_a1feapy3,\nbody.md3e-glass-theme .DraftsEnterWrapper_dwsr2gh,\nbody.md3e-glass-theme .EventCardWrapper_demo {\n  background: rgba(var(--md3e-surface-high-rgb), calc(var(--md3e-glass-alpha) * 0.42)) !important;\n  border: none !important;\n  border-radius: 14px !important;\n  overflow: hidden !important;\n  box-sizing: border-box !important;\n  contain: layout paint style;\n  box-shadow: 0 6px 20px -10px rgba(0, 0, 0, 0.28) !important;\n  transition: background-color 180ms ease !important;\n}\n\nbody.md3e-glass-theme .EventCardWrapper_e11gtqbl[style*=\"--e11gtqbl-2: none\"],\nbody.md3e-glass-theme .EventCardWrapper_e11gtqbl[style*=\"--e11gtqbl-2:none\"] {\n  background: transparent !important;\n  box-shadow: none !important;\n  border-radius: 0 !important;\n}\n\nbody.md3e-glass-theme .RelayEventCardWrapper_r1jtmjqg,\nbody.md3e-glass-theme .RelayEventCardWrapper_rherx5l {\n  background: rgba(var(--md3e-specular-rgb), 0.06) !important;\n  border: none !important;\n  border-radius: 12px !important;\n  overflow: hidden !important;\n  box-sizing: border-box !important;\n  contain: layout paint style;\n  box-shadow: none !important;\n}\n\nbody.md3e-glass-theme .StyledHeader_skpxc05,\nbody.md3e-glass-theme .StyledHeader_s1all3kk,\nbody.md3e-glass-theme .StyledHeader_s1tajyra,\nbody.md3e-glass-theme .StyledHeader_s1n04k7d {\n  background: rgba(var(--md3e-surface-high-rgb), calc(var(--md3e-glass-alpha) * 0.42)) !important;\n  border: none !important;\n  border-radius: 12px 12px 0 0 !important;\n  overflow: hidden !important;\n  box-shadow: none !important;\n}\n\nbody.md3e-glass-theme .RecentListenContainer_r1w1uh6y,\nbody.md3e-glass-theme [class*=\"AlbumWrapper_\"] .item-content,\nbody.md3e-glass-theme .SongCardContainer_sjzhikc,\nbody.md3e-glass-theme .IncludeSongCardContainer_i1ky83x,\nbody.md3e-glass-theme .RcmdCardContainer_r19tcxbq,\nbody.md3e-glass-theme .CollectCardContainer_c163p56w {\n  background: rgba(var(--md3e-surface-high-rgb), calc(var(--md3e-glass-alpha) * 0.42)) !important;\n  border: none !important;\n  border-radius: 14px !important;\n  box-sizing: border-box !important;\n  box-shadow: 0 6px 20px -10px rgba(0, 0, 0, 0.28) !important;\n  transition: background-color 180ms ease !important;\n}\n\nbody.md3e-glass-theme .RelayEventCardWrapper_r1jtmjqg .relay-card,\nbody.md3e-glass-theme .EnlargeWrapper_et246xs {\n  background: rgba(var(--md3e-specular-rgb), 0.05) !important;\n  border: none !important;\n  border-radius: 12px !important;\n}\n\nbody.md3e-glass-theme [class*=\"PictureListWrapper_\"] .border,\nbody.md3e-glass-theme [class*=\"SingleImage_\"] .border,\nbody.md3e-glass-theme [class*=\"EnlargeWrapper_\"] .border {\n  box-shadow: none !important;\n}\n\nbody.md3e-glass-theme [class*=\"TabsWrapper_\"] .cmd-tabs-bar {\n  border-bottom: none !important;\n}\n\nbody.md3e-glass-theme [class*=\"TabsWrapper_\"] .cmd-tabs-tab {\n  border-radius: var(--md3e-radius-pill) !important;\n  border: none !important;\n}\n\nbody.md3e-glass-theme div[class*=\"CommentTextAreaWrapper_\"] {\n  background: linear-gradient(\n    155deg,\n    rgba(var(--md3e-surface-high-rgb), 0.72) 0%,\n    rgba(var(--md3e-surface-rgb), 0.64) 100%\n  ) !important;\n  -webkit-backdrop-filter: blur(var(--md3e-glass-blur-md)) saturate(1.65) !important;\n  backdrop-filter: blur(var(--md3e-glass-blur-md)) saturate(1.65) !important;\n  border: 1px solid rgba(var(--md3e-specular-rgb), 0.14) !important;\n  border-radius: 16px !important;\n  box-shadow:\n    inset 0 1px 0 rgba(var(--md3e-specular-rgb), 0.12),\n    0 10px 28px -10px rgba(0, 0, 0, 0.36) !important;\n  z-index: 10 !important;\n}\n\nbody.md3e-glass-theme.md3e-light div[class*=\"CommentTextAreaWrapper_\"] {\n  background: rgba(250, 252, 255, 0.78) !important;\n  border: 1px solid rgba(18, 22, 36, 0.10) !important;\n  box-shadow: 0 8px 24px -10px rgba(18, 22, 36, 0.16) !important;\n}\n\nbody.md3e-glass-theme.md3e-glass-ultra-fast div[class*=\"CommentTextAreaWrapper_\"] {\n  -webkit-backdrop-filter: none !important;\n  backdrop-filter: none !important;\n  background: rgba(var(--md3e-surface-high-rgb), 0.92) !important;\n}\n\nbody.md3e-glass-theme.md3e-light.md3e-glass-ultra-fast div[class*=\"CommentTextAreaWrapper_\"] {\n  background: rgba(255, 255, 255, 0.94) !important;\n}\n\nbody.md3e-glass-theme [class*=\"TextAreaWrapper_\"].cmd-input-textarea-wrapper {\n  background: rgba(var(--md3e-surface-high-rgb), calc(var(--md3e-glass-alpha) * 0.56)) !important;\n  -webkit-backdrop-filter: blur(var(--md3e-glass-blur-sm)) saturate(1.4);\n  backdrop-filter: blur(var(--md3e-glass-blur-sm)) saturate(1.4);\n  border: none !important;\n  border-radius: 14px !important;\n  box-shadow: inset 0 0 0 1px rgba(var(--md3e-specular-rgb), 0.14) !important;\n}\n\nbody.md3e-glass-theme .cmd-modal [class*=\"TextAreaWrapper_\"].cmd-input-textarea-wrapper,\nbody.md3e-glass-theme .cmd-modal-content [class*=\"TextAreaWrapper_\"].cmd-input-textarea-wrapper {\n  -webkit-backdrop-filter: none !important;\n  backdrop-filter: none !important;\n}\n\nbody.md3e-glass-theme div[class*=\"CommentTextAreaWrapper_\"] [class*=\"TextAreaWrapper_\"].cmd-input-textarea-wrapper {\n  background: transparent !important;\n  -webkit-backdrop-filter: none !important;\n  backdrop-filter: none !important;\n  box-shadow: none !important;\n}\n\nbody.md3e-glass-theme [class*=\"TextAreaWrapper_\"].cmd-input-textarea-wrapper:focus-within,\nbody.md3e-glass-theme [class*=\"TextAreaWrapper_\"].cmd-input-textarea-wrapper-focus {\n  background: rgba(var(--md3e-surface-high-rgb), calc(var(--md3e-glass-alpha) * 0.64)) !important;\n  border: none !important;\n  box-shadow: inset 0 0 0 1.5px rgba(var(--md3e-primary-rgb), 0.50) !important;\n}\n\nbody.md3e-glass-theme div[class*=\"CommentTextAreaWrapper_\"] [class*=\"TextAreaWrapper_\"].cmd-input-textarea-wrapper:focus-within,\nbody.md3e-glass-theme div[class*=\"CommentTextAreaWrapper_\"] [class*=\"TextAreaWrapper_\"].cmd-input-textarea-wrapper-focus {\n  background: transparent !important;\n}\n\n/* Comment Section Headings & Transparent Divider Rows (Global: covers Main-View, Playlist/Album & CommentAreaContainer) */\nbody.md3e-glass-theme [class*=\"CommentAreaContainer_\"] .comment-count,\nbody.md3e-glass-theme [class*=\"CommentList\"] .comment-count,\nbody.md3e-glass-theme [class*=\"Comment\"] .comment-count,\nbody.md3e-glass-theme .RightContainer_r8p6pvv .comment-count:not(.def) {\n  display: block !important;\n  margin-top: 24px !important;\n  margin-bottom: 14px !important;\n  padding-top: 4px !important;\n  padding-bottom: 4px !important;\n  line-height: 1.4 !important;\n}\n\nbody.md3e-glass-theme [class*=\"CommentAreaContainer_\"] .comment-count:first-child,\nbody.md3e-glass-theme [class*=\"CommentList\"] .comment-count:first-child,\nbody.md3e-glass-theme [class*=\"Comment\"] .comment-count:first-child,\nbody.md3e-glass-theme .RightContainer_r8p6pvv .comment-count:not(.def):first-child {\n  margin-top: 8px !important;\n}\n\nbody.md3e-glass-theme [class*=\"ButtonWrapper_\"] .comment-count {\n  display: inline !important;\n  margin: 0 !important;\n  padding-top: 0 !important;\n  padding-bottom: 0 !important;\n}\n\nbody.md3e-glass-theme .CommentCardWrapper_ck1ls5x,\nbody.md3e-glass-theme .CommentCardWrapper_demo {\n  background: transparent !important;\n  background-color: transparent !important;\n  border: none !important;\n  border-bottom: 1px solid rgba(var(--md3e-specular-rgb), 0.08) !important;\n  border-radius: 0 !important;\n  margin: 0 !important;\n  padding: 20px 4px !important;\n  contain: layout style;\n  content-visibility: auto;\n  contain-intrinsic-size: 0 112px;\n  box-shadow: none !important;\n  -webkit-backdrop-filter: none !important;\n  backdrop-filter: none !important;\n  transition: none !important;\n}\n\nbody.md3e-glass-theme .CommentCardWrapper_ck1ls5x:hover,\nbody.md3e-glass-theme .CommentCardWrapper_demo:hover {\n  background: transparent !important;\n  background-color: transparent !important;\n  border: none !important;\n  border-bottom: 1px solid rgba(var(--md3e-specular-rgb), 0.08) !important;\n  box-shadow: none !important;\n}\n\nbody.md3e-glass-theme .CommentCardWrapper_ck1ls5x > :first-child img,\nbody.md3e-glass-theme .CommentCardWrapper_demo > :first-child img {\n  border: none !important;\n  border-radius: 50% !important;\n}\n\nbody.md3e-glass-theme .CommentCardWrapper_ck1ls5x .typography .nickname,\nbody.md3e-glass-theme .CommentCardWrapper_demo .typography .nickname {\n  color: rgb(var(--md3e-primary-rgb)) !important;\n  font-weight: 600 !important;\n}\n\nbody.md3e-glass-theme .CommentCardWrapper_ck1ls5x .typography .comment-content,\nbody.md3e-glass-theme .CommentCardWrapper_demo .typography .comment-content {\n  color: var(--md3e-on-surface) !important;\n  line-height: 1.65 !important;\n}\n\nbody.md3e-glass-theme .CommentCardWrapper_ck1ls5x .typography .replay,\nbody.md3e-glass-theme .CommentCardWrapper_demo .typography .replay {\n  background: rgba(var(--md3e-specular-rgb), 0.05) !important;\n  border-left: 2px solid rgba(var(--md3e-primary-rgb), 0.65) !important;\n  border-radius: 0 10px 10px 0 !important;\n  padding: 8px 12px !important;\n  margin: 10px 0 8px !important;\n  color: rgba(var(--md3e-on-surface-muted-rgb), 0.90) !important;\n}\n\n/* Category Chips */\nbody.md3e-glass-theme [class*=\"StyledCategorysEntrance_\"] .item {\n  border-radius: var(--md3e-radius-pill) !important;\n  background: rgba(var(--md3e-surface-high-rgb), calc(var(--md3e-glass-alpha) * 0.55)) !important;\n  border: none !important;\n  color: var(--md3e-on-surface) !important;\n  transition:\n    transform 240ms var(--md3e-ease-spring-fast),\n    background-color 180ms ease,\n    color 180ms ease !important;\n}\n\nbody.md3e-glass-theme [class*=\"StyledCategorysEntrance_\"] .item:hover {\n  background: rgba(var(--md3e-primary-rgb), 0.24) !important;\n  border: none !important;\n  color: var(--md3e-primary) !important;\n  transform: translateY(-2px);\n}\n\nbody.md3e-glass-theme [class*=\"StyledCategorysEntrance_\"] .item:active {\n  transform: scale(0.95) !important;\n}\n\n/* --------------------------------------------------------------------------\n   Floating Modals, Popovers, Dropdowns & Scrollbars (Macro Backdrop Blur OK)\n   -------------------------------------------------------------------------- */\nbody.md3e-glass-theme .cmd-portal,\nbody.md3e-glass-theme [class*=\"PortalWrapper_\"] {\n  z-index: 1080 !important;\n}\n\nbody.md3e-glass-theme .cmd-popover,\nbody.md3e-glass-theme .cmd-popover-content,\nbody.md3e-glass-theme .cmd-tooltip,\nbody.md3e-glass-theme .cmd-modal,\nbody.md3e-glass-theme [class*=\"PopoverContainer_\"],\nbody.md3e-glass-theme [class*=\"TooltipWrapper_\"],\nbody.md3e-glass-theme [class*=\"Container_c1d7bo6p\"],\nbody.md3e-glass-theme [class*=\"TrackSoundQualityContainer_t1dpsd2w\"] {\n  background: transparent !important;\n  background-color: transparent !important;\n  background-image: none !important;\n  border: none !important;\n  box-shadow: none !important;\n}\n\nbody.md3e-glass-theme [class*=\"PopoverWrapper_\"].cmd-popover-wrapper,\nbody.md3e-glass-theme [class*=\"DropdownWrapper_\"] .cmd-dropdown,\nbody.md3e-glass-theme .cmd-popover-wrapper,\nbody.md3e-glass-theme .cmd-tooltip-wrapper {\n  z-index: 1090 !important;\n}\n\nbody.md3e-glass-theme .cmd-modal-mask,\nbody.md3e-glass-theme .cmd-modal-wrap,\nbody.md3e-glass-theme [class*=\"ModalWrapper_\"] .cmd-modal-mask,\nbody.md3e-glass-theme [class*=\"ModalWrapper_\"] .cmd-modal-wrap {\n  z-index: 1085 !important;\n}\n\n/* Direct Chromium-91-safe frosted blur directly on popup/modal/dropdown surface */\nbody.md3e-glass-theme [class*=\"StyledOverlayDescription_\"],\nbody.md3e-glass-theme .cmd-modal-content,\nbody.md3e-glass-theme .cmd-popover-wrapper,\nbody.md3e-glass-theme [class*=\"PopoverWrapper_\"].cmd-popover-wrapper,\nbody.md3e-glass-theme .cmd-dropdown-menu,\nbody.md3e-glass-theme .cmd-tooltip-inner,\nbody.md3e-glass-theme [class*=\"DropdownWrapper_\"] .cmd-dropdown,\nbody.md3e-glass-theme div[class*=\"StyledMenu_\"],\nbody.md3e-glass-theme .MenuContainer_mofvt3d,\nbody.md3e-glass-theme [class*=\"SelectPopoverWrapper_\"] .cmd-select-option-list {\n  background: linear-gradient(\n    155deg,\n    rgba(var(--md3e-surface-high-rgb), 0.68) 0%,\n    rgba(var(--md3e-surface-rgb), 0.60) 45%,\n    rgba(var(--md3e-surface-lowest-rgb), 0.72) 100%\n  ) !important;\n  -webkit-backdrop-filter: blur(var(--md3e-glass-blur-lg)) saturate(1.75) !important;\n  backdrop-filter: blur(var(--md3e-glass-blur-lg)) saturate(1.75) !important;\n  border: 1px solid rgba(var(--md3e-specular-rgb), 0.16) !important;\n  border-radius: 14px !important;\n  overflow: hidden !important;\n  contain: layout paint style;\n  box-shadow:\n    inset 0 1px 0 rgba(var(--md3e-specular-rgb), 0.14),\n    var(--md3e-glass-shadow-float) !important;\n  color: var(--md3e-on-surface) !important;\n}\n\nbody.md3e-glass-theme.md3e-glass-ultra-fast [class*=\"StyledOverlayDescription_\"],\nbody.md3e-glass-theme.md3e-glass-ultra-fast .cmd-modal-content,\nbody.md3e-glass-theme.md3e-glass-ultra-fast .cmd-popover-wrapper,\nbody.md3e-glass-theme.md3e-glass-ultra-fast [class*=\"PopoverWrapper_\"].cmd-popover-wrapper,\nbody.md3e-glass-theme.md3e-glass-ultra-fast .cmd-dropdown-menu,\nbody.md3e-glass-theme.md3e-glass-ultra-fast .cmd-tooltip-inner,\nbody.md3e-glass-theme.md3e-glass-ultra-fast [class*=\"DropdownWrapper_\"] .cmd-dropdown,\nbody.md3e-glass-theme.md3e-glass-ultra-fast div[class*=\"StyledMenu_\"],\nbody.md3e-glass-theme.md3e-glass-ultra-fast .MenuContainer_mofvt3d,\nbody.md3e-glass-theme.md3e-glass-ultra-fast [class*=\"SelectPopoverWrapper_\"] .cmd-select-option-list {\n  -webkit-backdrop-filter: none !important;\n  backdrop-filter: none !important;\n  background: rgba(var(--md3e-surface-high-rgb), 0.92) !important;\n}\n\n/* Avoid double glass stacking when .cmd-dropdown-menu or select option list sits inside an outer blurred host */\nbody.md3e-glass-theme div[class*=\"StyledMenu_\"] .cmd-dropdown-menu,\nbody.md3e-glass-theme [class*=\"DropdownWrapper_\"] .cmd-dropdown .cmd-dropdown-menu,\nbody.md3e-glass-theme .cmd-popover-wrapper .cmd-dropdown-menu,\nbody.md3e-glass-theme [class*=\"PopoverWrapper_\"].cmd-popover-wrapper .cmd-select-option-list,\nbody.md3e-glass-theme.md3e-light div[class*=\"StyledMenu_\"] .cmd-dropdown-menu,\nbody.md3e-glass-theme.md3e-light [class*=\"DropdownWrapper_\"] .cmd-dropdown .cmd-dropdown-menu,\nbody.md3e-glass-theme.md3e-light .cmd-popover-wrapper .cmd-dropdown-menu,\nbody.md3e-glass-theme.md3e-light [class*=\"PopoverWrapper_\"].cmd-popover-wrapper .cmd-select-option-list {\n  background: transparent !important;\n  background-color: transparent !important;\n  background-image: none !important;\n  -webkit-backdrop-filter: none !important;\n  backdrop-filter: none !important;\n  border: none !important;\n  box-shadow: none !important;\n}\n\nbody.md3e-glass-theme .cmd-popover-icon-arrow,\nbody.md3e-glass-theme .cmd-tooltip-icon-arrow {\n  display: none !important;\n}\n\nbody.md3e-glass-theme .cmd-dropdown-item,\nbody.md3e-glass-theme .cmd-select-option,\nbody.md3e-glass-theme .MenuContainer_mofvt3d .container {\n  margin: 2px 6px !important;\n  padding: 6px 10px !important;\n  border-radius: 10px !important;\n  color: var(--md3e-on-surface) !important;\n  transition: background-color 140ms ease, color 140ms ease !important;\n}\n\nbody.md3e-glass-theme .cmd-dropdown-item:hover:not(.cmd-dropdown-item-disabled),\nbody.md3e-glass-theme .cmd-select-option:hover,\nbody.md3e-glass-theme .cmd-select-option-selected,\nbody.md3e-glass-theme .MenuContainer_mofvt3d .container:hover {\n  background: rgba(var(--md3e-primary-rgb), 0.18) !important;\n  color: var(--md3e-on-surface) !important;\n}\n\nbody.md3e-glass-theme .cmd-dropdown-divider {\n  background: rgba(var(--md3e-specular-rgb), 0.10) !important;\n  margin: 5px 10px !important;\n}\n\nbody.md3e-glass-theme .CardWrapper_c1ml921j {\n  background: rgba(255, 255, 255, 0.06) !important;\n  border: none !important;\n  border-radius: 10px !important;\n  box-shadow: none !important;\n}\n\nbody.md3e-glass-theme .cmd-popover-content > div,\nbody.md3e-glass-theme .cmd-modal-body {\n  background: transparent !important;\n  background-color: transparent !important;\n}\n\n/* --------------------------------------------------------------------------\n   Right-Side Slide-Out Drawers (SideSheet: Play Queue, Private Messages, Player Mode)\n   -------------------------------------------------------------------------- */\nbody.md3e-glass-theme [class*=\"SideSheetWrapper_\"] .cmd-sidesheet {\n  z-index: 1088 !important;\n}\n\nbody.md3e-glass-theme [class*=\"SideSheetWrapper_\"] .cmd-sidesheet-inner {\n  z-index: 1 !important;\n  overflow: hidden !important;\n  contain: layout paint style;\n  transform: translate3d(0, 0, 0);\n  backface-visibility: hidden;\n  border-radius: var(--md3e-radius-xl) !important;\n  background: linear-gradient(\n    165deg,\n    rgba(var(--md3e-surface-high-rgb), 0.66) 0%,\n    rgba(var(--md3e-surface-rgb), 0.56) 48%,\n    rgba(var(--md3e-surface-lowest-rgb), 0.70) 100%\n  ) !important;\n  -webkit-backdrop-filter: blur(var(--md3e-glass-blur-sm)) saturate(1.38) !important;\n  backdrop-filter: blur(var(--md3e-glass-blur-sm)) saturate(1.38) !important;\n  border-top: 1px solid rgba(var(--md3e-specular-rgb), 0.16) !important;\n  border-left: 1px solid rgba(var(--md3e-specular-rgb), 0.20) !important;\n  border-bottom: 1px solid rgba(var(--md3e-specular-rgb), 0.10) !important;\n  border-right: none !important;\n  box-shadow:\n    inset 1px 1px 0 rgba(var(--md3e-specular-rgb), 0.14),\n    -10px 0 24px -12px rgba(0, 0, 0, 0.34) !important;\n  --colorFunction17: transparent !important;\n}\n\nbody.md3e-glass-theme [class*=\"SideSheetWrapper_\"] .cmd-sidesheet-right .cmd-sidesheet-inner {\n  border-radius: 22px 0 0 22px !important;\n  right: 0;\n}\n\nbody.md3e-glass-theme.md3e-light [class*=\"SideSheetWrapper_\"] .cmd-sidesheet-inner {\n  background: linear-gradient(\n    165deg,\n    rgba(255, 255, 255, 0.78) 0%,\n    rgba(246, 248, 255, 0.70) 100%\n  ) !important;\n  border-top: 1px solid rgba(18, 22, 36, 0.08) !important;\n  border-left: 1px solid rgba(18, 22, 36, 0.12) !important;\n  border-bottom: 1px solid rgba(18, 22, 36, 0.06) !important;\n  border-right: none !important;\n  box-shadow:\n    inset 1px 1px 0 rgba(255, 255, 255, 0.8),\n    -16px 0 42px -12px rgba(18, 22, 36, 0.18) !important;\n}\n\nbody.md3e-glass-theme.md3e-glass-ultra-fast [class*=\"SideSheetWrapper_\"] .cmd-sidesheet-inner {\n  -webkit-backdrop-filter: none !important;\n  backdrop-filter: none !important;\n  background: rgba(var(--md3e-surface-high-rgb), 0.92) !important;\n}\n\nbody.md3e-glass-theme.md3e-light.md3e-glass-ultra-fast [class*=\"SideSheetWrapper_\"] .cmd-sidesheet-inner {\n  background: rgba(255, 255, 255, 0.94) !important;\n}\n\n/* Vinyl Music Stage: Flush-Docked Luminous Ambient Glass SideSheet (Dark & Light Mode Unified) */\nbody.md3e-glass-theme.md3e-vinyl-open:not(.rnp-lyric-page-open):not(.refined-now-playing) [class*=\"SideSheetWrapper_\"] .cmd-sidesheet-inner,\nbody.md3e-glass-theme.vinyl-mode:not(.rnp-lyric-page-open):not(.refined-now-playing) [class*=\"SideSheetWrapper_\"] .cmd-sidesheet-inner,\nbody.md3e-glass-theme.md3e-light.md3e-vinyl-open:not(.rnp-lyric-page-open):not(.refined-now-playing) [class*=\"SideSheetWrapper_\"] .cmd-sidesheet-inner,\nbody.md3e-glass-theme.md3e-light.vinyl-mode:not(.rnp-lyric-page-open):not(.refined-now-playing) [class*=\"SideSheetWrapper_\"] .cmd-sidesheet-inner {\n  background-color: rgba(var(--md3e-primary-rgb), 0.08) !important;\n  background-image: linear-gradient(\n    180deg,\n    rgba(255, 255, 255, 0.06) 0%,\n    rgba(255, 255, 255, 0.01) 100%\n  ) !important;\n  -webkit-backdrop-filter: blur(14px) saturate(1.24) !important;\n  backdrop-filter: blur(14px) saturate(1.24) !important;\n  border-top: 1px solid rgba(255, 255, 255, 0.08) !important;\n  border-left: 1px solid rgba(255, 255, 255, 0.08) !important;\n  border-bottom: 1px solid rgba(255, 255, 255, 0.07) !important;\n  border-right: none !important;\n  box-shadow: -8px 0 22px -14px rgba(0, 0, 0, 0.18) !important;\n  --colorFunction17: transparent !important;\n  --colorBlack1: rgba(255, 255, 255, 0.96) !important;\n  --colorBlack2: rgba(255, 255, 255, 0.88) !important;\n  --colorBlack3: rgba(255, 255, 255, 0.78) !important;\n  --colorBlack4: rgba(255, 255, 255, 0.68) !important;\n  --colorBlack5: rgba(255, 255, 255, 0.56) !important;\n  --colorBlack6: rgba(255, 255, 255, 0.44) !important;\n  --colorBlack7: rgba(255, 255, 255, 0.34) !important;\n  --colorBlack8: rgba(255, 255, 255, 0.22) !important;\n  --colorBlack9: rgba(255, 255, 255, 0.14) !important;\n  --colorBlack10: rgba(255, 255, 255, 0.08) !important;\n  --colorBlack11: rgba(255, 255, 255, 0.05) !important;\n  --colorBlack12: rgba(255, 255, 255, 0.06) !important;\n  --colorFunction1: rgba(255, 255, 255, 0.68) !important;\n  --colorFunction7: rgba(255, 255, 255, 0.86) !important;\n  --colorFunction8: rgba(255, 255, 255, 0.96) !important;\n  --md3e-on-surface-rgb: 255, 255, 255;\n  --md3e-on-surface: rgba(255, 255, 255, 0.95);\n  --md3e-on-surface-muted-rgb: 226, 230, 244;\n  color: rgba(255, 255, 255, 0.94) !important;\n}\n\nbody.md3e-glass-theme.md3e-glass-ultra-fast.md3e-vinyl-open:not(.rnp-lyric-page-open):not(.refined-now-playing) [class*=\"SideSheetWrapper_\"] .cmd-sidesheet-inner,\nbody.md3e-glass-theme.md3e-glass-ultra-fast.vinyl-mode:not(.rnp-lyric-page-open):not(.refined-now-playing) [class*=\"SideSheetWrapper_\"] .cmd-sidesheet-inner,\nbody.md3e-glass-theme.md3e-light.md3e-glass-ultra-fast.md3e-vinyl-open:not(.rnp-lyric-page-open):not(.refined-now-playing) [class*=\"SideSheetWrapper_\"] .cmd-sidesheet-inner,\nbody.md3e-glass-theme.md3e-light.md3e-glass-ultra-fast.vinyl-mode:not(.rnp-lyric-page-open):not(.refined-now-playing) [class*=\"SideSheetWrapper_\"] .cmd-sidesheet-inner {\n  -webkit-backdrop-filter: none !important;\n  backdrop-filter: none !important;\n  background-color: rgba(var(--md3e-surface-rgb), 0.82) !important;\n  background-image: linear-gradient(\n    165deg,\n    rgba(var(--md3e-primary-container-rgb), 0.42) 0%,\n    rgba(var(--md3e-surface-rgb), 0.82) 100%\n  ) !important;\n}\n\n/* Vinyl Stage (Balanced + Perf-Boost): Pseudo-frosted translucent glass over pre-blurred Vinyl bg */\nbody.md3e-glass-theme.md3e-perf-boost.md3e-vinyl-open:not(.md3e-glass-deep-frost):not(.md3e-glass-ultra-fast):not(.rnp-lyric-page-open):not(.refined-now-playing) [class*=\"SideSheetWrapper_\"] .cmd-sidesheet-inner,\nbody.md3e-glass-theme.md3e-perf-boost.vinyl-mode:not(.md3e-glass-deep-frost):not(.md3e-glass-ultra-fast):not(.rnp-lyric-page-open):not(.refined-now-playing) [class*=\"SideSheetWrapper_\"] .cmd-sidesheet-inner,\nbody.md3e-glass-theme.md3e-perf-boost.md3e-light.md3e-vinyl-open:not(.md3e-glass-deep-frost):not(.md3e-glass-ultra-fast):not(.rnp-lyric-page-open):not(.refined-now-playing) [class*=\"SideSheetWrapper_\"] .cmd-sidesheet-inner,\nbody.md3e-glass-theme.md3e-perf-boost.md3e-light.vinyl-mode:not(.md3e-glass-deep-frost):not(.md3e-glass-ultra-fast):not(.rnp-lyric-page-open):not(.refined-now-playing) [class*=\"SideSheetWrapper_\"] .cmd-sidesheet-inner {\n  -webkit-backdrop-filter: none !important;\n  backdrop-filter: none !important;\n  background-color: rgba(var(--md3e-surface-lowest-rgb), 0.68) !important;\n  background-image: linear-gradient(\n    165deg,\n    rgba(var(--md3e-primary-rgb), 0.14) 0%,\n    rgba(255, 255, 255, 0.05) 38%,\n    rgba(var(--md3e-surface-lowest-rgb), 0.78) 100%\n  ) !important;\n  border-left: 1px solid rgba(255, 255, 255, 0.14) !important;\n}\n\nbody.md3e-glass-theme [class*=\"SideSheetWrapper_\"] .cmd-sidesheet-content {\n  border-radius: inherit !important;\n  overflow: hidden !important;\n}\n\nbody.md3e-glass-theme [class*=\"SideSheetWrapper_\"] .cmd-sidesheet-content,\nbody.md3e-glass-theme [class*=\"SideSheetWrapper_\"] .cmd-sidesheet-body,\nbody.md3e-glass-theme [class*=\"SideSheetWrapper_\"] .cmd-sidesheet-body > div,\nbody.md3e-glass-theme [class*=\"SideSheetWrapper_\"] .cmd-sidesheet-header,\nbody.md3e-glass-theme [class*=\"SideSheetWrapper_\"] .cmd-sidesheet-footer,\nbody.md3e-glass-theme #page_pc_playlist,\nbody.md3e-glass-theme .CurPlayingListTrackWrapper_cnkt7y4,\nbody.md3e-glass-theme .CurPlayingListTrackWrapper_cnkt7y4 .ReactVirtualized__Grid,\nbody.md3e-glass-theme .CurPlayingListTrackWrapper_cnkt7y4 .tbody {\n  background: transparent !important;\n  background-color: transparent !important;\n  background-image: none !important;\n}\n\n/* Play Queue Drawer */\nbody.md3e-glass-theme .HeaderWrapper_h35th7g {\n  padding-bottom: 4px !important;\n  border-bottom: 1px solid rgba(var(--md3e-specular-rgb), 0.10) !important;\n}\n\nbody.md3e-glass-theme .HeaderWrapper_h35th7g .right .icon {\n  padding: 4px 10px !important;\n  border-radius: var(--md3e-radius-pill) !important;\n  transition: background-color 180ms ease !important;\n}\n\nbody.md3e-glass-theme .HeaderWrapper_h35th7g .right .icon:hover {\n  background: rgba(var(--md3e-specular-rgb), 0.10) !important;\n}\n\nbody.md3e-glass-theme [class*=\"RcmdWrapper_rm1har6\"] .sep {\n  display: none !important;\n}\n\nbody.md3e-glass-theme [class*=\"RcmdWrapper_rm1har6\"] .content {\n  margin: 10px 14px 8px !important;\n  padding: 10px 14px !important;\n  border-radius: 14px !important;\n  background: rgba(var(--md3e-specular-rgb), 0.07) !important;\n  border: 1px solid rgba(var(--md3e-specular-rgb), 0.08) !important;\n}\n\nbody.md3e-glass-theme .CurPlayingListTrackWrapper_cnkt7y4 {\n  overflow-y: overlay !important;\n  contain: layout style;\n}\n\nbody.md3e-glass-theme .CurPlayingListTrackWrapper_cnkt7y4 .tbody .tr {\n  left: 10px !important;\n  width: calc(100% - 10px) !important;\n  border-radius: 14px 0 0 14px !important;\n  padding-right: 16px !important;\n  box-sizing: border-box !important;\n  transition: background-color 160ms ease !important;\n}\n\nbody.md3e-glass-theme .CurPlayingListTrackWrapper_cnkt7y4 .tbody .tr:hover {\n  background: rgba(var(--md3e-specular-rgb), 0.11) !important;\n}\n\nbody.md3e-glass-theme.md3e-light .CurPlayingListTrackWrapper_cnkt7y4 .tbody .tr:hover {\n  background: rgba(18, 22, 36, 0.06) !important;\n}\n\nbody.md3e-glass-theme .CurPlayingListTrackWrapper_cnkt7y4 .tbody .tr.selected,\nbody.md3e-glass-theme .CurPlayingListTrackWrapper_cnkt7y4 .tbody .tr.playing,\nbody.md3e-glass-theme .CurPlayingListTrackWrapper_cnkt7y4 .tbody .tr.active {\n  background: linear-gradient(\n    90deg,\n    rgba(var(--md3e-primary-rgb), 0.26) 0%,\n    rgba(var(--md3e-primary-rgb), 0.10) 100%\n  ) !important;\n  box-shadow: none !important;\n}\n\nbody.md3e-glass-theme .CurPlayingListTrackWrapper_cnkt7y4 .tbody .tr img {\n  border-radius: 8px !important;\n}\n\n/* Vinyl Stage Internal Refinements for Play Queue Drawer */\nbody.md3e-glass-theme.md3e-vinyl-open:not(.rnp-lyric-page-open):not(.refined-now-playing) .HeaderWrapper_h35th7g,\nbody.md3e-glass-theme.vinyl-mode:not(.rnp-lyric-page-open):not(.refined-now-playing) .HeaderWrapper_h35th7g {\n  border-bottom: 1px solid rgba(255, 255, 255, 0.08) !important;\n}\n\nbody.md3e-glass-theme.md3e-vinyl-open:not(.rnp-lyric-page-open):not(.refined-now-playing) .HeaderWrapper_h35th7g .right .icon:hover,\nbody.md3e-glass-theme.vinyl-mode:not(.rnp-lyric-page-open):not(.refined-now-playing) .HeaderWrapper_h35th7g .right .icon:hover {\n  background: rgba(255, 255, 255, 0.12) !important;\n}\n\nbody.md3e-glass-theme.md3e-vinyl-open:not(.rnp-lyric-page-open):not(.refined-now-playing) [class*=\"RcmdWrapper_rm1har6\"] .content,\nbody.md3e-glass-theme.vinyl-mode:not(.rnp-lyric-page-open):not(.refined-now-playing) [class*=\"RcmdWrapper_rm1har6\"] .content {\n  background: rgba(255, 255, 255, 0.08) !important;\n  border: 1px solid rgba(255, 255, 255, 0.10) !important;\n}\n\nbody.md3e-glass-theme.md3e-vinyl-open:not(.rnp-lyric-page-open):not(.refined-now-playing) .CurPlayingListTrackWrapper_cnkt7y4::-webkit-scrollbar-thumb,\nbody.md3e-glass-theme.vinyl-mode:not(.rnp-lyric-page-open):not(.refined-now-playing) .CurPlayingListTrackWrapper_cnkt7y4::-webkit-scrollbar-thumb {\n  background: rgba(255, 255, 255, 0.22);\n}\n\nbody.md3e-glass-theme.md3e-vinyl-open:not(.rnp-lyric-page-open):not(.refined-now-playing) .CurPlayingListTrackWrapper_cnkt7y4::-webkit-scrollbar-thumb:hover,\nbody.md3e-glass-theme.vinyl-mode:not(.rnp-lyric-page-open):not(.refined-now-playing) .CurPlayingListTrackWrapper_cnkt7y4::-webkit-scrollbar-thumb:hover {\n  background: rgba(255, 255, 255, 0.42);\n}\n\nbody.md3e-glass-theme.md3e-vinyl-open:not(.rnp-lyric-page-open):not(.refined-now-playing) .CurPlayingListTrackWrapper_cnkt7y4 .tbody .tr:hover,\nbody.md3e-glass-theme.vinyl-mode:not(.rnp-lyric-page-open):not(.refined-now-playing) .CurPlayingListTrackWrapper_cnkt7y4 .tbody .tr:hover,\nbody.md3e-glass-theme.md3e-light.md3e-vinyl-open:not(.rnp-lyric-page-open):not(.refined-now-playing) .CurPlayingListTrackWrapper_cnkt7y4 .tbody .tr:hover,\nbody.md3e-glass-theme.md3e-light.vinyl-mode:not(.rnp-lyric-page-open):not(.refined-now-playing) .CurPlayingListTrackWrapper_cnkt7y4 .tbody .tr:hover {\n  background: rgba(255, 255, 255, 0.12) !important;\n}\n\nbody.md3e-glass-theme.md3e-vinyl-open:not(.rnp-lyric-page-open):not(.refined-now-playing) .CurPlayingListTrackWrapper_cnkt7y4 .tbody .tr.selected,\nbody.md3e-glass-theme.md3e-vinyl-open:not(.rnp-lyric-page-open):not(.refined-now-playing) .CurPlayingListTrackWrapper_cnkt7y4 .tbody .tr.playing,\nbody.md3e-glass-theme.md3e-vinyl-open:not(.rnp-lyric-page-open):not(.refined-now-playing) .CurPlayingListTrackWrapper_cnkt7y4 .tbody .tr.active,\nbody.md3e-glass-theme.md3e-vinyl-open:not(.rnp-lyric-page-open):not(.refined-now-playing) .CurPlayingListTrackWrapper_cnkt7y4 .tbody .tr[class*=\"playing\"],\nbody.md3e-glass-theme.vinyl-mode:not(.rnp-lyric-page-open):not(.refined-now-playing) .CurPlayingListTrackWrapper_cnkt7y4 .tbody .tr.selected,\nbody.md3e-glass-theme.vinyl-mode:not(.rnp-lyric-page-open):not(.refined-now-playing) .CurPlayingListTrackWrapper_cnkt7y4 .tbody .tr.playing,\nbody.md3e-glass-theme.vinyl-mode:not(.rnp-lyric-page-open):not(.refined-now-playing) .CurPlayingListTrackWrapper_cnkt7y4 .tbody .tr.active,\nbody.md3e-glass-theme.vinyl-mode:not(.rnp-lyric-page-open):not(.refined-now-playing) .CurPlayingListTrackWrapper_cnkt7y4 .tbody .tr[class*=\"playing\"] {\n  background: linear-gradient(\n    90deg,\n    rgba(var(--md3e-primary-rgb), 0.26) 0%,\n    rgba(255, 255, 255, 0.06) 100%\n  ) !important;\n  box-shadow: inset 1px 0 0 rgba(255, 255, 255, 0.10), inset 0 1px 0 rgba(255, 255, 255, 0.08), inset 0 -1px 0 rgba(255, 255, 255, 0.08) !important;\n}\n\n/* Message Center Drawer */\nbody.md3e-glass-theme [class*=\"MessageWrapper_\"],\nbody.md3e-glass-theme.transparent-glass-window [class*=\"MessageWrapper_\"],\n.transparent-glass-window body.md3e-glass-theme [class*=\"MessageWrapper_\"] {\n  background: transparent !important;\n  background-color: transparent !important;\n}\n\nbody.md3e-glass-theme [class*=\"MessageWrapper_\"] .sroll-container {\n  overflow-y: overlay !important;\n  contain: layout style;\n}\n\nbody.md3e-glass-theme [class*=\"MessageWrapper_\"] .header {\n  border-bottom: 1px solid rgba(var(--md3e-specular-rgb), 0.08) !important;\n  padding-bottom: 8px !important;\n}\n\nbody.md3e-glass-theme [class*=\"MessageWrapper_\"] .header .cmd-tabs-tab-active {\n  color: rgb(var(--md3e-primary-rgb)) !important;\n  font-weight: 600 !important;\n}\n\nbody.md3e-glass-theme [class*=\"MessageWrapper_\"] .header .cmd-tabs-ink-bar {\n  background: rgb(var(--md3e-primary-rgb)) !important;\n  border-radius: 999px !important;\n}\n\nbody.md3e-glass-theme [class*=\"MessageWrapper_\"] .header .read-all {\n  padding: 4px 10px !important;\n  border-radius: var(--md3e-radius-pill) !important;\n  transition: background-color 180ms ease, color 180ms ease !important;\n}\n\nbody.md3e-glass-theme [class*=\"MessageWrapper_\"] .header .read-all:hover {\n  background: rgba(var(--md3e-specular-rgb), 0.10) !important;\n  color: var(--md3e-on-surface) !important;\n}\n\nbody.md3e-glass-theme [class*=\"PrivateItemWrapper_\"],\nbody.md3e-glass-theme [class*=\"CommentItemWrapper_\"],\nbody.md3e-glass-theme [class*=\"ForwardItemWrapper_\"],\nbody.md3e-glass-theme [class*=\"NoticeItemWrapper_\"] {\n  margin: 4px 0 4px 10px !important;\n  padding: 10px 16px 10px 12px !important;\n  border-radius: 14px 0 0 14px !important;\n  border-bottom: none !important;\n  background: rgba(var(--md3e-specular-rgb), 0.03) !important;\n  transition: background-color 180ms ease !important;\n}\n\nbody.md3e-glass-theme [class*=\"PrivateItemWrapper_\"]:hover,\nbody.md3e-glass-theme [class*=\"CommentItemWrapper_\"]:hover,\nbody.md3e-glass-theme [class*=\"ForwardItemWrapper_\"]:hover,\nbody.md3e-glass-theme [class*=\"NoticeItemWrapper_\"]:hover {\n  background: rgba(var(--md3e-specular-rgb), 0.09) !important;\n}\n\nbody.md3e-glass-theme [class*=\"TalkWrapper_\"] {\n  background: transparent !important;\n}\n\n/* Player Mode Switcher Drawer & MD3E Shield Banner */\nbody.md3e-glass-theme [class*=\"ModeSwitcherSideContainer_\"] {\n  background: transparent !important;\n  background-color: transparent !important;\n}\n\nbody.md3e-glass-theme [class*=\"ModeSwitcherSideContainer_\"] .line {\n  background: rgba(var(--md3e-specular-rgb), 0.10) !important;\n}\n\nbody.md3e-glass-theme [class*=\"ModeSwitcherSideContainer_\"] .modes .mode {\n  padding: 8px 10px !important;\n  border-radius: 14px !important;\n  transition: background-color 180ms ease !important;\n}\n\nbody.md3e-glass-theme [class*=\"ModeSwitcherSideContainer_\"] .modes .mode:hover {\n  background: rgba(var(--md3e-specular-rgb), 0.09) !important;\n}\n\nbody.md3e-glass-theme.md3e-vinyl-open:not(.rnp-lyric-page-open):not(.refined-now-playing) [class*=\"ModeSwitcherSideContainer_\"] .line,\nbody.md3e-glass-theme.vinyl-mode:not(.rnp-lyric-page-open):not(.refined-now-playing) [class*=\"ModeSwitcherSideContainer_\"] .line {\n  background: rgba(255, 255, 255, 0.10) !important;\n}\n\nbody.md3e-glass-theme.md3e-vinyl-open:not(.rnp-lyric-page-open):not(.refined-now-playing) [class*=\"ModeSwitcherSideContainer_\"] .modes .mode:hover,\nbody.md3e-glass-theme.vinyl-mode:not(.rnp-lyric-page-open):not(.refined-now-playing) [class*=\"ModeSwitcherSideContainer_\"] .modes .mode:hover {\n  background: rgba(255, 255, 255, 0.11) !important;\n}\n\nbody.md3e-glass-theme [class*=\"ModeSwitcherSideContainer_\"] [class*=\"Header_h1ftwja3\"] a,\nbody.md3e-glass-theme [class*=\"ModeSwitcherSideContainer_\"] .anchor .cmd-anchor-link {\n  border-radius: var(--md3e-radius-pill) !important;\n}\n\nbody.md3e-glass-theme [class*=\"EffectCardContainer_\"] .cover {\n  border-radius: 12px !important;\n  overflow: hidden !important;\n}\n\nbody.md3e-glass-theme [class*=\"EffectCardContainer_\"] .cover .selected {\n  border-color: rgb(var(--md3e-primary-rgb)) !important;\n  box-shadow: 0 0 0 2px rgba(var(--md3e-primary-rgb), 0.35) !important;\n}\n\n.md3e-mode-shield-banner {\n  margin: 0 18px 4px;\n  padding: 12px 14px;\n  border-radius: 14px;\n  background: rgba(var(--md3e-primary-rgb), 0.16);\n  border: 1px solid rgba(var(--md3e-primary-rgb), 0.34);\n  color: var(--md3e-on-surface);\n  font-size: 12.5px;\n  line-height: 1.55;\n  font-weight: 500;\n  box-sizing: border-box;\n}\n\nbody.md3e-glass-theme [class*=\"ModeSwitcherSideContainer_\"].md3e-mode-shielded .modes,\nbody.md3e-glass-theme [class*=\"ModeSwitcherSideContainer_\"].md3e-mode-shielded .effect-wrapper,\nbody.md3e-glass-theme [class*=\"ModeSwitcherSideContainer_\"].md3e-mode-shielded [class*=\"Header_h1ftwja3\"] {\n  opacity: 0.38 !important;\n  pointer-events: none !important;\n  filter: grayscale(0.25);\n}\n\n/* --------------------------------------------------------------------------\n   MD3E Expressive Glass Context Menu (Replaces Opaque Win32 winhelper.popupMenu)\n   -------------------------------------------------------------------------- */\n.md3e-ctx-root {\n  position: fixed;\n  inset: 0;\n  z-index: 2147483000;\n  pointer-events: none;\n}\n\n.md3e-ctx-menu,\n.md3e-ctx-submenu {\n  position: fixed;\n  z-index: 1;\n  pointer-events: auto;\n  min-width: 188px;\n  max-width: 268px;\n  border-radius: 14px;\n  overflow: hidden;\n  contain: layout paint style;\n  color: var(--md3e-on-surface);\n  background: linear-gradient(\n    155deg,\n    rgba(var(--md3e-surface-high-rgb), 0.68) 0%,\n    rgba(var(--md3e-surface-rgb), 0.58) 45%,\n    rgba(var(--md3e-surface-lowest-rgb), 0.72) 100%\n  );\n  -webkit-backdrop-filter: blur(var(--md3e-glass-blur-lg)) saturate(1.75);\n  backdrop-filter: blur(var(--md3e-glass-blur-lg)) saturate(1.75);\n  border: 1px solid rgba(var(--md3e-specular-rgb), 0.16);\n  box-shadow:\n    inset 0 1px 0 rgba(var(--md3e-specular-rgb), 0.15),\n    var(--md3e-glass-shadow-float);\n  margin-top: 8px;\n  transition: margin-top 200ms var(--md3e-ease-spring-fast), opacity 130ms ease;\n}\n\n.md3e-ctx-menu.is-open,\n.md3e-ctx-submenu.is-open {\n  margin-top: 0;\n}\n\n.md3e-ctx-menu.is-closing,\n.md3e-ctx-submenu.is-closing {\n  opacity: 0;\n  margin-top: 4px;\n  transition: opacity 130ms ease, margin-top 130ms ease;\n  pointer-events: none;\n}\n\nbody.md3e-glass-theme.md3e-light .md3e-ctx-menu,\nbody.md3e-glass-theme.md3e-light .md3e-ctx-submenu {\n  background: rgba(248, 250, 255, 0.78);\n  border: 1px solid rgba(18, 22, 36, 0.10);\n  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.75), 0 16px 38px -12px rgba(18, 22, 36, 0.20);\n}\n\nbody.md3e-glass-theme.md3e-glass-ultra-fast .md3e-ctx-menu,\nbody.md3e-glass-theme.md3e-glass-ultra-fast .md3e-ctx-submenu {\n  -webkit-backdrop-filter: none;\n  backdrop-filter: none;\n  background: rgba(var(--md3e-surface-high-rgb), 0.92);\n}\n\nbody.md3e-glass-theme.md3e-light.md3e-glass-ultra-fast .md3e-ctx-menu,\nbody.md3e-glass-theme.md3e-light.md3e-glass-ultra-fast .md3e-ctx-submenu {\n  background: rgba(255, 255, 255, 0.94);\n}\n\n.md3e-ctx-scroll {\n  max-height: calc(100vh - 28px);\n  overflow-y: auto;\n  overflow-x: hidden;\n  padding: 6px;\n  box-sizing: border-box;\n  opacity: 0;\n  transition: opacity 140ms var(--md3e-ease-effects);\n}\n\n.md3e-ctx-menu.is-open > .md3e-ctx-scroll,\n.md3e-ctx-submenu.is-open > .md3e-ctx-scroll {\n  opacity: 1;\n}\n\n.md3e-ctx-menu.is-closing > .md3e-ctx-scroll,\n.md3e-ctx-submenu.is-closing > .md3e-ctx-scroll {\n  opacity: 0;\n  transition: opacity 120ms ease;\n}\n\n.md3e-ctx-item {\n  display: flex;\n  align-items: center;\n  gap: 10px;\n  min-height: 34px;\n  padding: 6px 10px;\n  border-radius: 10px;\n  font-size: 13.5px;\n  line-height: 1.35;\n  cursor: pointer;\n  user-select: none;\n  color: var(--md3e-on-surface);\n  transition:\n    background-color 140ms ease,\n    color 140ms ease,\n    transform 180ms var(--md3e-ease-spring-fast);\n}\n\n.md3e-ctx-item:hover:not(.is-disabled),\n.md3e-ctx-item.is-active:not(.is-disabled) {\n  background: rgba(var(--md3e-primary-rgb), 0.18);\n  color: var(--md3e-on-surface);\n}\n\n.md3e-ctx-item:active:not(.is-disabled) {\n  transform: scale(0.98);\n}\n\n.md3e-ctx-item.is-disabled {\n  opacity: 0.36;\n  cursor: not-allowed;\n  pointer-events: none;\n}\n\n.md3e-ctx-icon {\n  width: 18px;\n  height: 18px;\n  flex-shrink: 0;\n  display: inline-flex;\n  align-items: center;\n  justify-content: center;\n  opacity: 0.84;\n}\n\n.md3e-ctx-icon-mask {\n  width: 17px;\n  height: 17px;\n  display: block;\n  background-color: currentColor;\n  -webkit-mask-size: contain;\n  mask-size: contain;\n  -webkit-mask-repeat: no-repeat;\n  mask-repeat: no-repeat;\n  -webkit-mask-position: center;\n  mask-position: center;\n}\n\n.md3e-ctx-label {\n  flex: 1;\n  min-width: 0;\n  white-space: nowrap;\n  overflow: hidden;\n  text-overflow: ellipsis;\n}\n\n.md3e-ctx-arrow {\n  flex-shrink: 0;\n  font-size: 14px;\n  opacity: 0.56;\n  margin-left: 6px;\n}\n\n.md3e-ctx-divider {\n  height: 1px;\n  margin: 5px 10px;\n  background: rgba(var(--md3e-specular-rgb), 0.10);\n}\n\nbody.md3e-glass-theme.md3e-light .md3e-ctx-divider {\n  background: rgba(18, 22, 36, 0.08);\n}\n\n/* Expressive Pill Scrollbars */\nbody.md3e-glass-theme ::-webkit-scrollbar {\n  width: 7px;\n  height: 7px;\n}\n\nbody.md3e-glass-theme ::-webkit-scrollbar-track {\n  background: transparent;\n}\n\nbody.md3e-glass-theme ::-webkit-scrollbar-thumb {\n  background: rgba(var(--md3e-on-surface-muted-rgb), 0.28);\n  border-radius: var(--md3e-radius-pill);\n  transition: background-color 180ms ease;\n}\n\nbody.md3e-glass-theme ::-webkit-scrollbar-thumb:hover {\n  background: rgba(var(--md3e-primary-rgb), 0.65);\n}\n\n/* --------------------------------------------------------------------------\n   Light Mode Luminous White Glass Surfaces (Prevents dark blocks & faint hovers)\n   -------------------------------------------------------------------------- */\nbody.md3e-glass-theme.md3e-light .StyledRankCard_sb4p4u0,\nbody.md3e-glass-theme.md3e-light .StyledRankCard_s1spz76m,\nbody.md3e-glass-theme.md3e-light .containerCls_c1t4iqps,\nbody.md3e-glass-theme.md3e-light .CardWrapper_c1b16vo,\nbody.md3e-glass-theme.md3e-light .CardWrapper_cd5xsai,\nbody.md3e-glass-theme.md3e-light .CardWrapper_c1uukv92.cmd-card:not(.playlist-card):not(.frcard):not(.simplecard),\nbody.md3e-glass-theme.md3e-light .CardWrapper_c106x6oq,\nbody.md3e-glass-theme.md3e-light .md3e-demo-card,\nbody.md3e-glass-theme.md3e-light .EventCardWrapper_e11gtqbl:not([style*=\"--e11gtqbl-2: none\"]):not([style*=\"--e11gtqbl-2:none\"]),\nbody.md3e-glass-theme.md3e-light .EventCardWrapper_ehko6um,\nbody.md3e-glass-theme.md3e-light .AdvertisementCardWrapper_a1feapy3,\nbody.md3e-glass-theme.md3e-light .DraftsEnterWrapper_dwsr2gh,\nbody.md3e-glass-theme.md3e-light .EventCardWrapper_demo,\nbody.md3e-glass-theme.md3e-light .StyledHeader_skpxc05,\nbody.md3e-glass-theme.md3e-light .StyledHeader_s1all3kk,\nbody.md3e-glass-theme.md3e-light .StyledHeader_s1tajyra,\nbody.md3e-glass-theme.md3e-light .StyledHeader_s1n04k7d,\nbody.md3e-glass-theme.md3e-light .RecentListenContainer_r1w1uh6y,\nbody.md3e-glass-theme.md3e-light [class*=\"AlbumWrapper_\"] .item-content,\nbody.md3e-glass-theme.md3e-light .SongCardContainer_sjzhikc,\nbody.md3e-glass-theme.md3e-light .IncludeSongCardContainer_i1ky83x,\nbody.md3e-glass-theme.md3e-light .RcmdCardContainer_r19tcxbq,\nbody.md3e-glass-theme.md3e-light .CollectCardContainer_c163p56w,\nbody.md3e-glass-theme.md3e-light [class*=\"TextAreaWrapper_\"].cmd-input-textarea-wrapper,\nbody.md3e-glass-theme.md3e-light [class*=\"StyledCategorysEntrance_\"] .item {\n  background: rgba(255, 255, 255, 0.54) !important;\n  box-shadow: 0 4px 16px -6px rgba(18, 22, 36, 0.10) !important;\n}\n\nbody.md3e-glass-theme.md3e-light .CommentCardWrapper_ck1ls5x,\nbody.md3e-glass-theme.md3e-light .CommentCardWrapper_demo,\nbody.md3e-glass-theme.md3e-light .CommentCardWrapper_ck1ls5x:hover,\nbody.md3e-glass-theme.md3e-light .CommentCardWrapper_demo:hover {\n  background: transparent !important;\n  background-color: transparent !important;\n  border-bottom: 1px solid rgba(18, 22, 36, 0.09) !important;\n  box-shadow: none !important;\n}\n\nbody.md3e-glass-theme.md3e-light .RelayEventCardWrapper_r1jtmjqg,\nbody.md3e-glass-theme.md3e-light .RelayEventCardWrapper_rherx5l {\n  background: rgba(18, 22, 36, 0.045) !important;\n  box-shadow: none !important;\n}\n\nbody.md3e-glass-theme.md3e-light .StyledRankCard_sb4p4u0:hover,\nbody.md3e-glass-theme.md3e-light .StyledRankCard_s1spz76m:hover,\nbody.md3e-glass-theme.md3e-light .containerCls_c1t4iqps:hover,\nbody.md3e-glass-theme.md3e-light .CardWrapper_c1b16vo:hover,\nbody.md3e-glass-theme.md3e-light .CardWrapper_cd5xsai:hover,\nbody.md3e-glass-theme.md3e-light .CardWrapper_c1uukv92.cmd-card:not(.playlist-card):not(.frcard):not(.simplecard):hover,\nbody.md3e-glass-theme.md3e-light .CardWrapper_c106x6oq:hover,\nbody.md3e-glass-theme.md3e-light .md3e-demo-card:hover {\n  background: rgba(255, 255, 255, 0.74) !important;\n}\n\nbody.md3e-glass-theme.md3e-light .tbody .tr:hover {\n  background: rgba(18, 22, 36, 0.05) !important;\n}\n\nbody.md3e-glass-theme.md3e-light [class*=\"StyledOverlayDescription_\"],\nbody.md3e-glass-theme.md3e-light .cmd-modal-content,\nbody.md3e-glass-theme.md3e-light .cmd-popover-wrapper,\nbody.md3e-glass-theme.md3e-light [class*=\"PopoverWrapper_\"].cmd-popover-wrapper,\nbody.md3e-glass-theme.md3e-light .cmd-dropdown-menu,\nbody.md3e-glass-theme.md3e-light .cmd-tooltip-inner,\nbody.md3e-glass-theme.md3e-light [class*=\"DropdownWrapper_\"] .cmd-dropdown,\nbody.md3e-glass-theme.md3e-light div[class*=\"StyledMenu_\"],\nbody.md3e-glass-theme.md3e-light .MenuContainer_mofvt3d,\nbody.md3e-glass-theme.md3e-light [class*=\"SelectPopoverWrapper_\"] .cmd-select-option-list {\n  background: rgba(248, 250, 255, 0.78) !important;\n  border: 1px solid rgba(18, 22, 36, 0.10) !important;\n  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.75), 0 16px 38px -12px rgba(18, 22, 36, 0.20) !important;\n}\n\nbody.md3e-glass-theme.md3e-light.md3e-glass-ultra-fast [class*=\"StyledOverlayDescription_\"],\nbody.md3e-glass-theme.md3e-light.md3e-glass-ultra-fast .cmd-modal-content,\nbody.md3e-glass-theme.md3e-light.md3e-glass-ultra-fast .cmd-popover-wrapper,\nbody.md3e-glass-theme.md3e-light.md3e-glass-ultra-fast [class*=\"PopoverWrapper_\"].cmd-popover-wrapper,\nbody.md3e-glass-theme.md3e-light.md3e-glass-ultra-fast .cmd-dropdown-menu,\nbody.md3e-glass-theme.md3e-light.md3e-glass-ultra-fast .cmd-tooltip-inner,\nbody.md3e-glass-theme.md3e-light.md3e-glass-ultra-fast [class*=\"DropdownWrapper_\"] .cmd-dropdown,\nbody.md3e-glass-theme.md3e-light.md3e-glass-ultra-fast div[class*=\"StyledMenu_\"],\nbody.md3e-glass-theme.md3e-light.md3e-glass-ultra-fast .MenuContainer_mofvt3d,\nbody.md3e-glass-theme.md3e-light.md3e-glass-ultra-fast [class*=\"SelectPopoverWrapper_\"] .cmd-select-option-list {\n  background: rgba(255, 255, 255, 0.94) !important;\n}\n\nbody.md3e-glass-theme.md3e-light .StyledDescription_s1ie3m3c {\n  background: rgba(255, 255, 255, 0.62) !important;\n}\n\nbody.md3e-glass-theme.md3e-light .CardWrapper_c1ml921j {\n  background: rgba(18, 22, 36, 0.05) !important;\n}\n\n/* --------------------------------------------------------------------------\n   Performance Boost (md3e-perf-boost): Strip NCM Native Blur Badges & Offscreen Culling\n   -------------------------------------------------------------------------- */\nbody.md3e-glass-theme.md3e-perf-boost .TagWrapper_tjhc9wr,\nbody.md3e-glass-theme.md3e-perf-boost .DurationContainer_d14gg4u7 .duration-count,\nbody.md3e-glass-theme.md3e-perf-boost .StyledPlaylistCardTag_s1j7ajwe .free,\nbody.md3e-glass-theme.md3e-perf-boost .RecentListenCardContainer_r1b6smzd .tag,\nbody.md3e-glass-theme.md3e-perf-boost .HoverMask_h179ovi1,\nbody.md3e-glass-theme.md3e-perf-boost .tagTypeStyle_t1j6qcc8,\nbody.md3e-glass-theme.md3e-perf-boost .ButtonWrapper_b9k7ons.cmd-button-surface-dark,\nbody.md3e-glass-theme.md3e-perf-boost .MvBox_mlda33c .bottom,\nbody.md3e-glass-theme.md3e-perf-boost .CardContainer_c1whb5ih .circle1 .circle2 .circle3::before {\n  -webkit-backdrop-filter: none !important;\n  backdrop-filter: none !important;\n}\n\nbody.md3e-glass-theme.md3e-perf-boost .StyledRankCard_sb4p4u0,\nbody.md3e-glass-theme.md3e-perf-boost .StyledRankCard_s1spz76m,\nbody.md3e-glass-theme.md3e-perf-boost .containerCls_c1t4iqps,\nbody.md3e-glass-theme.md3e-perf-boost .CardWrapper_c1b16vo,\nbody.md3e-glass-theme.md3e-perf-boost .CardWrapper_cd5xsai,\nbody.md3e-glass-theme.md3e-perf-boost .CardWrapper_c1uukv92.cmd-card:not(.playlist-card):not(.frcard):not(.simplecard),\nbody.md3e-glass-theme.md3e-perf-boost .CardWrapper_c106x6oq,\nbody.md3e-glass-theme.md3e-perf-boost .EventCardWrapper_e11gtqbl:not([style*=\"--e11gtqbl-2: none\"]):not([style*=\"--e11gtqbl-2:none\"]),\nbody.md3e-glass-theme.md3e-perf-boost .EventCardWrapper_ehko6um,\nbody.md3e-glass-theme.md3e-perf-boost .SongCardContainer_sjzhikc,\nbody.md3e-glass-theme.md3e-perf-boost .IncludeSongCardContainer_i1ky83x,\nbody.md3e-glass-theme.md3e-perf-boost .RecentListenContainer_r1w1uh6y,\nbody.md3e-glass-theme.md3e-perf-boost .md3e-demo-card {\n  background: rgba(var(--md3e-surface-high-rgb), calc(var(--md3e-glass-alpha) * 0.38)) !important;\n  border: 1px solid rgba(var(--md3e-specular-rgb), 0.06) !important;\n  box-shadow: none !important;\n}\n\nbody.md3e-glass-theme.md3e-perf-boost.md3e-light .StyledRankCard_sb4p4u0,\nbody.md3e-glass-theme.md3e-perf-boost.md3e-light .StyledRankCard_s1spz76m,\nbody.md3e-glass-theme.md3e-perf-boost.md3e-light .containerCls_c1t4iqps,\nbody.md3e-glass-theme.md3e-perf-boost.md3e-light .CardWrapper_c1b16vo,\nbody.md3e-glass-theme.md3e-perf-boost.md3e-light .CardWrapper_cd5xsai,\nbody.md3e-glass-theme.md3e-perf-boost.md3e-light .CardWrapper_c1uukv92.cmd-card:not(.playlist-card):not(.frcard):not(.simplecard),\nbody.md3e-glass-theme.md3e-perf-boost.md3e-light .CardWrapper_c106x6oq,\nbody.md3e-glass-theme.md3e-perf-boost.md3e-light .EventCardWrapper_e11gtqbl:not([style*=\"--e11gtqbl-2: none\"]):not([style*=\"--e11gtqbl-2:none\"]),\nbody.md3e-glass-theme.md3e-perf-boost.md3e-light .EventCardWrapper_ehko6um,\nbody.md3e-glass-theme.md3e-perf-boost.md3e-light .SongCardContainer_sjzhikc,\nbody.md3e-glass-theme.md3e-perf-boost.md3e-light .IncludeSongCardContainer_i1ky83x,\nbody.md3e-glass-theme.md3e-perf-boost.md3e-light .RecentListenContainer_r1w1uh6y,\nbody.md3e-glass-theme.md3e-perf-boost.md3e-light .md3e-demo-card {\n  background: rgba(255, 255, 255, 0.56) !important;\n  border: 1px solid rgba(18, 22, 36, 0.07) !important;\n  box-shadow: none !important;\n}\n\nbody.md3e-glass-theme.md3e-perf-boost .StyledRankCard_sb4p4u0:hover,\nbody.md3e-glass-theme.md3e-perf-boost .StyledRankCard_s1spz76m:hover,\nbody.md3e-glass-theme.md3e-perf-boost .containerCls_c1t4iqps:hover,\nbody.md3e-glass-theme.md3e-perf-boost .CardWrapper_c1b16vo:hover,\nbody.md3e-glass-theme.md3e-perf-boost .CardWrapper_cd5xsai:hover,\nbody.md3e-glass-theme.md3e-perf-boost .CardWrapper_c1uukv92.cmd-card:not(.playlist-card):not(.frcard):not(.simplecard):hover,\nbody.md3e-glass-theme.md3e-perf-boost .md3e-demo-card:hover {\n  background: rgba(var(--md3e-surface-high-rgb), calc(var(--md3e-glass-alpha) * 0.56)) !important;\n  box-shadow:\n    0 10px 22px -6px rgba(0, 0, 0, 0.36),\n    0 0 16px -4px rgba(var(--md3e-primary-rgb), 0.26),\n    inset 0 1px 0 rgba(var(--md3e-specular-rgb), 0.08) !important;\n}\n\nbody.md3e-glass-theme.md3e-perf-boost .CardWrapper_c106x6oq:hover {\n  background: rgba(var(--md3e-surface-high-rgb), calc(var(--md3e-glass-alpha) * 0.54)) !important;\n}\n\nbody.md3e-glass-theme.md3e-perf-boost.md3e-light .StyledRankCard_sb4p4u0:hover,\nbody.md3e-glass-theme.md3e-perf-boost.md3e-light .StyledRankCard_s1spz76m:hover,\nbody.md3e-glass-theme.md3e-perf-boost.md3e-light .containerCls_c1t4iqps:hover,\nbody.md3e-glass-theme.md3e-perf-boost.md3e-light .CardWrapper_c1b16vo:hover,\nbody.md3e-glass-theme.md3e-perf-boost.md3e-light .CardWrapper_cd5xsai:hover,\nbody.md3e-glass-theme.md3e-perf-boost.md3e-light .CardWrapper_c1uukv92.cmd-card:not(.playlist-card):not(.frcard):not(.simplecard):hover,\nbody.md3e-glass-theme.md3e-perf-boost.md3e-light .CardWrapper_c106x6oq:hover,\nbody.md3e-glass-theme.md3e-perf-boost.md3e-light .md3e-demo-card:hover {\n  background: rgba(255, 255, 255, 0.74) !important;\n}\n\nbody.md3e-glass-theme.md3e-perf-boost:not(.md3e-glass-ultra-fast) div[class*=\"SortHeader_\"],\nbody.md3e-glass-theme.md3e-perf-boost:not(.md3e-glass-ultra-fast) div[class*=\"CommentTextAreaWrapper_\"],\nbody.md3e-glass-theme.md3e-perf-boost:not(.md3e-glass-ultra-fast) [class*=\"TextAreaWrapper_\"].cmd-input-textarea-wrapper {\n  -webkit-backdrop-filter: none !important;\n  backdrop-filter: none !important;\n}\n\nbody.md3e-glass-theme.md3e-perf-boost:not(.md3e-glass-deep-frost):not(.md3e-glass-ultra-fast) div[class*=\"StyledStickyOper_\"] {\n  -webkit-backdrop-filter: blur(var(--md3e-glass-blur-md)) !important;\n  backdrop-filter: blur(var(--md3e-glass-blur-md)) !important;\n}\n\nbody.md3e-glass-theme.md3e-perf-boost.md3e-scrolling .tbody .tr,\nbody.md3e-glass-theme.md3e-perf-boost.md3e-scrolling .StyledRankCard_sb4p4u0,\nbody.md3e-glass-theme.md3e-perf-boost.md3e-scrolling .StyledRankCard_s1spz76m,\nbody.md3e-glass-theme.md3e-perf-boost.md3e-scrolling .containerCls_c1t4iqps,\nbody.md3e-glass-theme.md3e-perf-boost.md3e-scrolling .CardWrapper_c1b16vo,\nbody.md3e-glass-theme.md3e-perf-boost.md3e-scrolling .CardWrapper_cd5xsai,\nbody.md3e-glass-theme.md3e-perf-boost.md3e-scrolling .CardWrapper_c1uukv92.cmd-card:not(.playlist-card):not(.frcard):not(.simplecard),\nbody.md3e-glass-theme.md3e-perf-boost.md3e-scrolling .CardWrapper_c9y033y,\nbody.md3e-glass-theme.md3e-perf-boost.md3e-scrolling .CardWrapper_c1joonit {\n  pointer-events: none !important;\n  transition: none !important;\n}\n\nbody.md3e-glass-theme.md3e-perf-boost:not(.md3e-light) div[class*=\"CommentTextAreaWrapper_\"],\nbody.md3e-glass-theme.md3e-perf-boost:not(.md3e-light) div[class*=\"SortHeader_\"] {\n  background: linear-gradient(\n    155deg,\n    rgba(var(--md3e-surface-high-rgb), 0.86) 0%,\n    rgba(var(--md3e-surface-rgb), 0.80) 100%\n  ) !important;\n}\n\nbody.md3e-glass-theme.md3e-perf-boost.md3e-light div[class*=\"CommentTextAreaWrapper_\"],\nbody.md3e-glass-theme.md3e-perf-boost.md3e-light div[class*=\"SortHeader_\"] {\n  background: rgba(250, 252, 255, 0.88) !important;\n}\n\nbody.md3e-glass-theme .cmd-sidesheet.cmd-sidesheet-hidden .cmd-sidesheet-inner,\nbody.md3e-glass-theme .cmd-popover-wrapper:not(.cmd-popover-wrapper-show) {\n  -webkit-backdrop-filter: none !important;\n  backdrop-filter: none !important;\n}\n\nbody.md3e-glass-theme.md3e-perf-boost .tbody .tr {\n  transition: background-color 120ms ease !important;\n}\n\nbody.md3e-glass-theme.md3e-perf-boost .cmd-button:not(.ButtonWrapper_b9k7ons) {\n  transition: transform 180ms ease, background-color 160ms ease !important;\n}\n\n/* Strip card/slab styling from SortHeader_ inside modals (e.g. 收藏到歌单 默认排序 | 常用优先 bar) */\nbody.md3e-glass-theme .cmd-modal [class*=\"SortHeader_\"],\nbody.md3e-glass-theme .cmd-modal-content [class*=\"SortHeader_\"],\nbody.md3e-glass-theme.md3e-light .cmd-modal [class*=\"SortHeader_\"],\nbody.md3e-glass-theme.md3e-light .cmd-modal-content [class*=\"SortHeader_\"],\nbody.md3e-glass-theme.md3e-perf-boost .cmd-modal [class*=\"SortHeader_\"],\nbody.md3e-glass-theme.md3e-perf-boost .cmd-modal-content [class*=\"SortHeader_\"],\nbody.md3e-glass-theme.md3e-perf-boost.md3e-light .cmd-modal [class*=\"SortHeader_\"],\nbody.md3e-glass-theme.md3e-perf-boost.md3e-light .cmd-modal-content [class*=\"SortHeader_\"],\nbody.md3e-glass-theme.md3e-glass-ultra-fast .cmd-modal [class*=\"SortHeader_\"],\nbody.md3e-glass-theme.md3e-glass-ultra-fast .cmd-modal-content [class*=\"SortHeader_\"] {\n  background: transparent !important;\n  background-color: transparent !important;\n  background-image: none !important;\n  -webkit-backdrop-filter: none !important;\n  backdrop-filter: none !important;\n  border: none !important;\n  border-radius: 0 !important;\n  box-shadow: none !important;\n}\n\n\n/* --- 05-vinyl-stage.css --- */\n/* ==========================================================================\n   05 — Zero-Flicker Apple Music Ambient Now-Playing & Lyrics Stage\n   ========================================================================== */\n\n/* Opaque, flicker-free full-screen stage container (strictly below unified footer 998) */\nbody.md3e-glass-theme.md3e-vinyl-glass:not(.rnp-lyric-page-open):not(.refined-now-playing) #page_pc_songplay,\nbody.md3e-glass-theme.md3e-vinyl-glass:not(.rnp-lyric-page-open):not(.refined-now-playing) #vinyl-page-container,\nbody.md3e-glass-theme.md3e-vinyl-glass:not(.rnp-lyric-page-open):not(.refined-now-playing) .VinylPageContainer_v1ep2mqc {\n  background: rgb(var(--md3e-surface-lowest-rgb)) !important;\n  z-index: 990 !important;\n  isolation: isolate;\n}\n\n/* Zero-flicker ambient blurred cover backdrop */\n#md3e-player-bg {\n  position: absolute;\n  inset: 0;\n  z-index: 0;\n  pointer-events: none;\n  overflow: hidden;\n  contain: strict;\n  background: rgb(var(--md3e-surface-lowest-rgb));\n  transition: background-color 480ms var(--md3e-ease-effects);\n}\n\n.md3e-player-bg-layer {\n  position: absolute;\n  inset: 0;\n  z-index: 0;\n  background-size: cover;\n  background-position: center;\n  background-repeat: no-repeat;\n  opacity: 0;\n  filter: var(--md3e-player-bg-filter, brightness(var(--md3e-player-bg-brightness, 1)));\n  transition: opacity 640ms var(--md3e-ease-effects), filter 220ms var(--md3e-ease-effects);\n}\n\n.md3e-player-bg-layer.is-active {\n  opacity: 1;\n}\n\n#md3e-player-bg-aurora {\n  position: absolute;\n  inset: -6%;\n  z-index: 2;\n  pointer-events: none;\n  opacity: 0.86;\n  filter: var(--md3e-player-bg-filter, brightness(var(--md3e-player-bg-brightness, 1)));\n  transition: opacity 460ms var(--md3e-ease-effects), filter 220ms var(--md3e-ease-effects);\n}\n\n#md3e-player-bg-aurora.is-orb-swapping {\n  opacity: 0 !important;\n  transition: opacity 220ms ease !important;\n}\n\n#md3e-player-bg-aurora .md3e-aurora-orb {\n  background-size: 100% 100% !important;\n  background-repeat: no-repeat !important;\n}\n\nbody:not(.md3e-aurora-dynamic) #md3e-player-bg-aurora .md3e-aurora-orb {\n  will-change: auto;\n}\n\n#md3e-player-bg-aurora .md3e-aurora-orb.is-1 {\n  width: 104%;\n  height: 84%;\n  top: -18%;\n  left: -20%;\n  background: radial-gradient(\n    ellipse closest-side at 50% 50%,\n    rgba(var(--md3e-primary-rgb), 0.62) 0%,\n    rgba(var(--md3e-primary-rgb), 0.30) 36%,\n    rgba(var(--md3e-primary-rgb), 0.08) 70%,\n    rgba(var(--md3e-primary-rgb), 0) 100%\n  );\n}\n\n#md3e-player-bg-aurora .md3e-aurora-orb.is-2 {\n  width: 96%;\n  height: 82%;\n  top: -16%;\n  right: -20%;\n  background: radial-gradient(\n    ellipse closest-side at 50% 50%,\n    rgba(var(--md3e-tertiary-rgb), 0.54) 0%,\n    rgba(var(--md3e-tertiary-rgb), 0.25) 36%,\n    rgba(var(--md3e-tertiary-rgb), 0.07) 70%,\n    rgba(var(--md3e-tertiary-rgb), 0) 100%\n  );\n}\n\n#md3e-player-bg-aurora .md3e-aurora-orb.is-3 {\n  width: 108%;\n  height: 82%;\n  bottom: -22%;\n  left: -2%;\n  background: radial-gradient(\n    ellipse closest-side at 50% 50%,\n    rgba(var(--md3e-secondary-rgb), 0.46) 0%,\n    rgba(var(--md3e-secondary-rgb), 0.20) 36%,\n    rgba(var(--md3e-secondary-rgb), 0.05) 70%,\n    rgba(var(--md3e-secondary-rgb), 0) 100%\n  );\n}\n\n#md3e-player-bg-aurora .md3e-aurora-orb.is-gpu-scaled {\n  width: 160px;\n  height: 128px;\n  margin-left: -80px;\n  margin-top: -64px;\n  right: auto;\n  bottom: auto;\n  transform-origin: center center;\n  background-size: 100% 100%;\n  background-repeat: no-repeat;\n}\n\n#md3e-player-bg-aurora .md3e-aurora-orb.is-1.is-gpu-scaled {\n  left: 32%;\n  top: 24%;\n}\n\n#md3e-player-bg-aurora .md3e-aurora-orb.is-2.is-gpu-scaled {\n  left: 72%;\n  top: 25%;\n}\n\n#md3e-player-bg-aurora .md3e-aurora-orb.is-3.is-gpu-scaled {\n  left: 52%;\n  top: 81%;\n}\n\n.md3e-player-bg-scrim {\n  position: absolute;\n  inset: 0;\n  z-index: 3;\n  pointer-events: none;\n  background: radial-gradient(\n    ellipse at 32% 45%,\n    rgba(0, 0, 0, var(--md3e-player-scrim-inner, 0.14)) 0%,\n    rgba(0, 0, 0, var(--md3e-player-scrim-outer, 0.42)) 100%\n  );\n  transition: background 220ms var(--md3e-ease-effects);\n}\n\n#md3e-player-bg .md3e-bg-dither {\n  position: absolute;\n  inset: 0;\n  z-index: 4;\n  pointer-events: none;\n  background-repeat: repeat;\n  background-size: 128px 128px;\n}\n\n#md3e-player-fluid {\n  display: none;\n}\n\n#md3e-player-bg.is-webgl-fluid #md3e-player-fluid {\n  display: block;\n}\n\n#md3e-player-bg.is-webgl-fluid .md3e-player-bg-layer,\n#md3e-player-bg.is-webgl-fluid #md3e-player-bg-aurora,\n#md3e-player-bg.is-webgl-fluid .md3e-player-bg-scrim,\n#md3e-player-bg.is-webgl-fluid .md3e-bg-dither {\n  display: none !important;\n}\n\n#md3e-player-bg.is-cover-mesh .md3e-player-bg-layer {\n  inset: -4%;\n  transform-origin: center center;\n  transform: translate3d(0, 0, 0) scale(1.06);\n  transition: opacity 680ms var(--md3e-ease-effects), filter 220ms var(--md3e-ease-effects);\n}\n\n#md3e-player-bg.is-cover-mesh #md3e-player-bg-aurora {\n  display: none !important;\n}\n\n#md3e-player-bg.is-cover-mesh .md3e-player-bg-scrim {\n  background: transparent !important;\n}\n\n/* Neutralize NCM v3 flickering native cover canvas/bg layers inside VinylPage */\nbody.md3e-glass-theme.md3e-vinyl-glass:not(.rnp-lyric-page-open):not(.refined-now-playing) .VinylPageContainer_v1ep2mqc [class*=\"CoverBackgroundContainer_\"],\nbody.md3e-glass-theme.md3e-vinyl-glass:not(.rnp-lyric-page-open):not(.refined-now-playing) .VinylPageContainer_v1ep2mqc [class*=\"CoverBackgroundContainer_\"] > .mask,\nbody.md3e-glass-theme.md3e-vinyl-glass:not(.rnp-lyric-page-open):not(.refined-now-playing) #page_pc_songplay [class*=\"CoverBackgroundContainer_\"],\nbody.md3e-glass-theme.md3e-vinyl-glass:not(.rnp-lyric-page-open):not(.refined-now-playing) #page_pc_songplay [class*=\"CoverBackgroundContainer_\"] > .mask {\n  background: transparent !important;\n  background-image: none !important;\n  -webkit-backdrop-filter: none !important;\n  backdrop-filter: none !important;\n}\n\nbody.md3e-glass-theme.md3e-vinyl-glass:not(.rnp-lyric-page-open):not(.refined-now-playing) .VinylPageContainer_v1ep2mqc [class*=\"CoverBackgroundContainer_\"] > canvas,\nbody.md3e-glass-theme.md3e-vinyl-glass:not(.rnp-lyric-page-open):not(.refined-now-playing) .VinylPageContainer_v1ep2mqc [class*=\"CoverBackgroundContainer_\"] > img[class*=\"bg\"],\nbody.md3e-glass-theme.md3e-vinyl-glass:not(.rnp-lyric-page-open):not(.refined-now-playing) #page_pc_songplay [class*=\"CoverBackgroundContainer_\"] > canvas,\nbody.md3e-glass-theme.md3e-vinyl-glass:not(.rnp-lyric-page-open):not(.refined-now-playing) #page_pc_songplay [class*=\"CoverBackgroundContainer_\"] > img[class*=\"bg\"] {\n  display: none !important;\n  visibility: hidden !important;\n  pointer-events: none !important;\n}\n\n/* Keep stage content above #md3e-player-bg and keep .page-header controls above stage */\nbody.md3e-glass-theme.md3e-vinyl-glass:not(.rnp-lyric-page-open):not(.refined-now-playing) .VinylPageContainer_v1ep2mqc .page-header {\n  position: relative;\n  z-index: 5;\n}\n\nbody.md3e-glass-theme.md3e-vinyl-glass:not(.rnp-lyric-page-open):not(.refined-now-playing) .VinylPageContainer_v1ep2mqc [class*=\"ClassicPageContainer_\"],\nbody.md3e-glass-theme.md3e-vinyl-glass:not(.rnp-lyric-page-open):not(.refined-now-playing) .VinylPageContainer_v1ep2mqc [class*=\"CommentTabContainer_\"] {\n  position: relative;\n  z-index: 2;\n}\n\n/* Minimalist Top Controls (Lock circular minimize button shape on hover/active) */\nbody.md3e-glass-theme.md3e-vinyl-glass:not(.rnp-lyric-page-open):not(.refined-now-playing) .VinylPageContainer_v1ep2mqc .page-header {\n  background: transparent !important;\n  border: none !important;\n  box-shadow: none !important;\n}\n\nbody.md3e-glass-theme.md3e-vinyl-glass:not(.rnp-lyric-page-open):not(.refined-now-playing) .VinylPageContainer_v1ep2mqc .page-header .cmd-button {\n  background: rgba(255, 255, 255, 0.09) !important;\n  border: none !important;\n  border-radius: var(--md3e-radius-pill) !important;\n  color: rgba(255, 255, 255, 0.92) !important;\n  transition: background-color 240ms var(--md3e-ease-effects), transform 200ms var(--md3e-ease-spring-fast) !important;\n}\n\nbody.md3e-glass-theme.md3e-vinyl-glass:not(.rnp-lyric-page-open):not(.refined-now-playing) .VinylPageContainer_v1ep2mqc .page-header .cmd-button:hover {\n  background: rgba(255, 255, 255, 0.16) !important;\n  border: none !important;\n  border-radius: var(--md3e-radius-pill) !important;\n}\n\nhtml.md3e-glass-active body.md3e-glass-theme.md3e-vinyl-glass:not(.rnp-lyric-page-open):not(.refined-now-playing) .VinylPageContainer_v1ep2mqc .page-header .left .close-btn,\nhtml.md3e-glass-active body.md3e-glass-theme.md3e-vinyl-glass:not(.rnp-lyric-page-open):not(.refined-now-playing) .VinylPageContainer_v1ep2mqc .page-header .left .close-btn:hover,\nhtml.md3e-glass-active body.md3e-glass-theme.md3e-vinyl-glass:not(.rnp-lyric-page-open):not(.refined-now-playing) .VinylPageContainer_v1ep2mqc .page-header .left .close-btn:active,\nhtml.md3e-glass-active body.md3e-glass-theme.md3e-vinyl-glass:not(.rnp-lyric-page-open):not(.refined-now-playing) .VinylPageContainer_v1ep2mqc .page-header .left .close button[data-testid=\"tid_vinyl_unfold_btn\"],\nhtml.md3e-glass-active body.md3e-glass-theme.md3e-vinyl-glass:not(.rnp-lyric-page-open):not(.refined-now-playing) .VinylPageContainer_v1ep2mqc .page-header .left .close button[data-testid=\"tid_vinyl_unfold_btn\"]:hover,\nhtml.md3e-glass-active body.md3e-glass-theme.md3e-vinyl-glass:not(.rnp-lyric-page-open):not(.refined-now-playing) .VinylPageContainer_v1ep2mqc .page-header .left .close button[data-testid=\"tid_vinyl_unfold_btn\"]:active {\n  width: 36px !important;\n  height: 36px !important;\n  padding: 0 !important;\n  border-radius: 50% !important;\n  border: none !important;\n  display: inline-flex !important;\n  align-items: center !important;\n  justify-content: center !important;\n}\n\nhtml.md3e-glass-active body.md3e-glass-theme.md3e-vinyl-glass:not(.rnp-lyric-page-open):not(.refined-now-playing) .VinylPageContainer_v1ep2mqc .page-header .left .close-btn,\nhtml.md3e-glass-active body.md3e-glass-theme.md3e-vinyl-glass:not(.rnp-lyric-page-open):not(.refined-now-playing) .VinylPageContainer_v1ep2mqc .page-header .left .close button[data-testid=\"tid_vinyl_unfold_btn\"] {\n  background: rgba(255, 255, 255, 0.10) !important;\n}\n\nhtml.md3e-glass-active body.md3e-glass-theme.md3e-vinyl-glass:not(.rnp-lyric-page-open):not(.refined-now-playing) .VinylPageContainer_v1ep2mqc .page-header .left .close-btn:hover,\nhtml.md3e-glass-active body.md3e-glass-theme.md3e-vinyl-glass:not(.rnp-lyric-page-open):not(.refined-now-playing) .VinylPageContainer_v1ep2mqc .page-header .left .close button[data-testid=\"tid_vinyl_unfold_btn\"]:hover {\n  background: rgba(255, 255, 255, 0.18) !important;\n  transform: scale(1.06) !important;\n}\n\nhtml.md3e-glass-active body.md3e-glass-theme.md3e-vinyl-glass:not(.rnp-lyric-page-open):not(.refined-now-playing) .VinylPageContainer_v1ep2mqc .page-header .left .close-btn:active,\nhtml.md3e-glass-active body.md3e-glass-theme.md3e-vinyl-glass:not(.rnp-lyric-page-open):not(.refined-now-playing) .VinylPageContainer_v1ep2mqc .page-header .left .close button[data-testid=\"tid_vinyl_unfold_btn\"]:active {\n  transform: scale(0.94) !important;\n}\n\n/* Give Player Mode pill comfortable spacing before the vertical-line divider */\nbody.md3e-glass-theme.md3e-vinyl-glass:not(.rnp-lyric-page-open):not(.refined-now-playing) .VinylPageContainer_v1ep2mqc .page-header [class*=\"DidplayModeEntryStyle\"] {\n  padding: 0 14px !important;\n  height: 34px !important;\n  width: auto !important;\n  min-width: 118px !important;\n  gap: 6px !important;\n}\n\nbody.md3e-glass-theme.md3e-vinyl-glass:not(.rnp-lyric-page-open):not(.refined-now-playing) .VinylPageContainer_v1ep2mqc .page-header .right .vertical-line {\n  margin-left: 2px !important;\n  margin-right: 14px !important;\n  height: 16px !important;\n  background-color: rgba(255, 255, 255, 0.22) !important;\n}\n\n/* Safe inner bottom clearance above floating playbar (never alters 100vh stage/comment translation) */\nbody.md3e-glass-theme.md3e-vinyl-glass.md3e-floating-playbar:not(.rnp-lyric-page-open):not(.refined-now-playing) .VinylPageContainer_v1ep2mqc [class*=\"VinylPageLayoutContainer_\"] .display {\n  padding-bottom: 112px !important;\n  box-sizing: border-box !important;\n  overflow: visible !important;\n}\n\nbody.md3e-glass-theme.md3e-vinyl-glass.md3e-floating-playbar:not(.rnp-lyric-page-open):not(.refined-now-playing) .VinylPageContainer_v1ep2mqc [class*=\"TrackDisplayContainer_\"] .area {\n  padding-bottom: 36px !important;\n  box-sizing: border-box !important;\n  overflow: visible !important;\n}\n\n/* --------------------------------------------------------------------------\n   Apple Music Rounded-Square Cover Artwork Stage (Replaces Vinyl Disc)\n   -------------------------------------------------------------------------- */\nbody.md3e-glass-theme.md3e-vinyl-glass:not(.rnp-lyric-page-open):not(.refined-now-playing) .VinylPageContainer_v1ep2mqc .vinyl.md3e-am-active > *:not(.md3e-am-cover-stage) {\n  display: none !important;\n}\n\n/* Hard CSS shield blocking native vinyl/cover/lyric-effect modes while Apple Music Player Stage is enabled */\nbody.md3e-glass-theme.md3e-vinyl-glass.md3e-am-player-on:not(.rnp-lyric-page-open):not(.refined-now-playing) .VinylPageContainer_v1ep2mqc [class*=\"CoverPageContainer_\"],\nbody.md3e-glass-theme.md3e-vinyl-glass.md3e-am-player-on:not(.rnp-lyric-page-open):not(.refined-now-playing) .VinylPageContainer_v1ep2mqc [class*=\"VinylCoverContainer_\"],\nbody.md3e-glass-theme.md3e-vinyl-glass.md3e-am-player-on:not(.rnp-lyric-page-open):not(.refined-now-playing) .VinylPageContainer_v1ep2mqc [class*=\"LyricEffectPageContainer_\"],\nbody.md3e-glass-theme.md3e-vinyl-glass.md3e-am-player-on:not(.rnp-lyric-page-open):not(.refined-now-playing) .VinylPageContainer_v1ep2mqc [class*=\"SoundEffectAnimationContainer_\"] {\n  opacity: 0 !important;\n  visibility: hidden !important;\n  pointer-events: none !important;\n}\n\n.md3e-am-cover-stage {\n  position: relative;\n  width: 100%;\n  height: 100%;\n  display: flex;\n  align-items: center;\n  justify-content: center;\n  contain: layout style;\n}\n\n.md3e-am-cover-glow {\n  position: absolute;\n  width: min(400px, 36vw);\n  height: min(400px, 36vw);\n  border-radius: 50%;\n  background: radial-gradient(circle, rgba(var(--md3e-primary-rgb), 0.34) 0%, rgba(var(--md3e-primary-rgb), 0) 72%);\n  pointer-events: none;\n  z-index: 0;\n}\n\n.md3e-am-cover-frame {\n  position: relative;\n  z-index: 1;\n  width: min(350px, 31vw);\n  height: min(350px, 31vw);\n  border-radius: 18px;\n  overflow: hidden;\n  cursor: pointer;\n  background: rgba(var(--md3e-surface-high-rgb), 0.4);\n  box-shadow:\n    0 18px 34px -10px rgba(0, 0, 0, 0.56),\n    0 6px 18px -6px rgba(var(--md3e-primary-rgb), 0.24),\n    inset 0 1px 0 rgba(255, 255, 255, 0.22);\n  transform: scale(0.91);\n  transition: transform 520ms var(--md3e-ease-spring);\n}\n\nbody.md3e-is-playing .md3e-am-cover-frame {\n  transform: scale(1);\n}\n\n.md3e-am-cover-frame:hover {\n  transform: scale(1.025);\n}\n\nbody.md3e-glass-theme.md3e-perf-boost:not(.md3e-glass-deep-frost) .md3e-am-cover-frame {\n  box-shadow:\n    0 14px 24px -10px rgba(0, 0, 0, 0.50),\n    inset 0 1px 0 rgba(255, 255, 255, 0.20);\n}\n\n.md3e-am-cover-img {\n  width: 100%;\n  height: 100%;\n  object-fit: cover;\n  display: block;\n  transition: opacity 320ms ease;\n}\n\n/* --------------------------------------------------------------------------\n   Apple Music Track Header & Luminous Lyrics Typography\n   -------------------------------------------------------------------------- */\nbody.md3e-glass-theme.md3e-vinyl-glass:not(.rnp-lyric-page-open):not(.refined-now-playing) .VinylPageContainer_v1ep2mqc [class*=\"TrackTitleContainer_\"] .title,\nbody.md3e-glass-theme.md3e-vinyl-glass:not(.rnp-lyric-page-open):not(.refined-now-playing) #page_pc_songplay [class*=\"TrackTitleContainer_\"] .title {\n  color: #ffffff !important;\n  font-weight: 700 !important;\n  letter-spacing: -0.015em;\n}\n\nbody.md3e-glass-theme.md3e-vinyl-glass:not(.rnp-lyric-page-open):not(.refined-now-playing) .VinylPageContainer_v1ep2mqc [class*=\"TrackTitleContainer_\"] .info-line,\nbody.md3e-glass-theme.md3e-vinyl-glass:not(.rnp-lyric-page-open):not(.refined-now-playing) .VinylPageContainer_v1ep2mqc [class*=\"TrackTitleContainer_\"] .alias {\n  color: rgba(255, 255, 255, 0.68) !important;\n}\n\nbody.md3e-glass-theme.md3e-vinyl-glass:not(.rnp-lyric-page-open):not(.refined-now-playing) .VinylPageContainer_v1ep2mqc .tab-group {\n  background: rgba(255, 255, 255, 0.08) !important;\n  border: none !important;\n  border-radius: var(--md3e-radius-pill) !important;\n  padding: 3px !important;\n}\n\nbody.md3e-glass-theme.md3e-vinyl-glass:not(.rnp-lyric-page-open):not(.refined-now-playing) .VinylPageContainer_v1ep2mqc .tab-group .tab {\n  border-radius: var(--md3e-radius-pill) !important;\n  color: rgba(255, 255, 255, 0.62) !important;\n  transition: background-color 200ms ease, color 200ms ease !important;\n}\n\nbody.md3e-glass-theme.md3e-vinyl-glass:not(.rnp-lyric-page-open):not(.refined-now-playing) .VinylPageContainer_v1ep2mqc .tab-group .tab.active {\n  background: rgba(255, 255, 255, 0.18) !important;\n  color: #ffffff !important;\n  font-weight: 600;\n}\n\n/* Lyrics Lines: Zero-Clip Glow Halo, Zero-Reflow Smooth Scale & Gated Depth-of-Field */\nbody.md3e-glass-theme.md3e-vinyl-glass:not(.rnp-lyric-page-open):not(.refined-now-playing) [class*=\"LyricDisplayInnerContainer_\"],\nbody.md3e-glass-theme.md3e-vinyl-glass:not(.rnp-lyric-page-open):not(.refined-now-playing) [class*=\"LyricDefaultPageContainer_\"],\nbody.md3e-glass-theme.md3e-vinyl-glass:not(.rnp-lyric-page-open):not(.refined-now-playing) [class*=\"NoLyricContainer_\"] {\n  color: rgba(255, 255, 255, 0.45) !important;\n  overflow: visible !important;\n}\n\n/* Horizontal 26px buffer prevents text-shadow clipping; constant 10%/86% vertical fade mask stops NCM React edge-mask flicker */\nbody.md3e-glass-theme.md3e-vinyl-glass:not(.rnp-lyric-page-open):not(.refined-now-playing) [class*=\"LyricDisplayInnerContainer_\"] .lyric,\nbody.md3e-glass-theme.md3e-vinyl-glass:not(.rnp-lyric-page-open):not(.refined-now-playing) [class*=\"LyricDefaultPageContainer_\"] .lyric {\n  padding-left: 26px !important;\n  padding-right: 54px !important;\n  margin-left: -26px !important;\n  margin-right: 0 !important;\n  box-sizing: border-box !important;\n  -webkit-mask-image: linear-gradient(180deg, transparent 0%, #000 10%, #000 86%, transparent 100%) !important;\n  mask-image: linear-gradient(180deg, transparent 0%, #000 10%, #000 86%, transparent 100%) !important;\n}\n\n/* Synchronous pre-paint guard: keeps brand-new unpositioned ul invisible for 0ms while metrics compute before first paint */\nbody.md3e-glass-theme.md3e-vinyl-glass:not(.rnp-lyric-page-open):not(.refined-now-playing) [class*=\"LyricDisplayInnerContainer_\"] .lyric:not(.md3e-lyric-positioned):not([data-md3e-positioned=\"1\"]),\nbody.md3e-glass-theme.md3e-vinyl-glass:not(.rnp-lyric-page-open):not(.refined-now-playing) [class*=\"LyricDefaultPageContainer_\"] .lyric:not(.md3e-lyric-positioned):not([data-md3e-positioned=\"1\"]) {\n  visibility: hidden !important;\n}\n\n/* Float right-side LyricOperatorContainer out of flex flow so hover icons never narrow .lyric or wrap lines */\nbody.md3e-glass-theme.md3e-vinyl-glass:not(.rnp-lyric-page-open):not(.refined-now-playing) [class*=\"LyricDisplayInnerContainer_\"] [class*=\"LyricOperatorContainer_\"] {\n  position: absolute !important;\n  top: 0 !important;\n  right: 4px !important;\n  height: 100% !important;\n  z-index: 6 !important;\n  padding: 10px 0 80px !important;\n}\n\n/* Floating \"回到正在播放\" button revealed on manual lyric scroll */\n.md3e-lyric-back-btn {\n  position: absolute;\n  right: 56px;\n  bottom: 18px;\n  z-index: 12;\n  display: inline-flex;\n  align-items: center;\n  gap: 6px;\n  padding: 7px 14px;\n  border-radius: var(--md3e-radius-pill);\n  background: rgba(var(--md3e-surface-high-rgb), 0.52);\n  -webkit-backdrop-filter: none;\n  backdrop-filter: none;\n  border: 1px solid rgba(255, 255, 255, 0.18);\n  color: #ffffff;\n  font-size: 12.5px;\n  font-weight: 600;\n  line-height: 1.2;\n  cursor: pointer;\n  box-shadow: 0 8px 22px -8px rgba(0, 0, 0, 0.42);\n  opacity: 0;\n  visibility: hidden;\n  pointer-events: none;\n  transform: translate3d(0, 8px, 0);\n  transition:\n    opacity 200ms var(--md3e-ease-effects),\n    transform 240ms var(--md3e-ease-spring-fast),\n    background-color 160ms ease,\n    visibility 0s linear 200ms;\n}\n\n.md3e-lyric-back-btn.is-visible {\n  opacity: 1;\n  visibility: visible;\n  pointer-events: auto;\n  -webkit-backdrop-filter: blur(14px) saturate(1.4);\n  backdrop-filter: blur(14px) saturate(1.4);\n  transform: translate3d(0, 0, 0);\n  transition-delay: 0s, 0s, 0s, 0s;\n}\n\nbody.md3e-glass-theme.md3e-perf-boost:not(.md3e-glass-deep-frost):not(.md3e-glass-ultra-fast) .md3e-lyric-back-btn.is-visible {\n  background: linear-gradient(\n    155deg,\n    rgba(var(--md3e-surface-high-rgb), 0.78) 0%,\n    rgba(var(--md3e-surface-rgb), 0.68) 100%\n  );\n  -webkit-backdrop-filter: none;\n  backdrop-filter: none;\n  box-shadow:\n    inset 0 1px 0 rgba(255, 255, 255, 0.22),\n    0 8px 22px -8px rgba(0, 0, 0, 0.44);\n}\n\n.md3e-lyric-back-btn:hover {\n  background: rgba(var(--md3e-primary-rgb), 0.36);\n}\n\n.md3e-lyric-back-btn:active {\n  transform: scale(0.95);\n}\n\nbody.md3e-glass-theme.md3e-vinyl-glass:not(.rnp-lyric-page-open):not(.refined-now-playing) [class*=\"LyricDisplayInnerContainer_\"] [class*=\"LyricOperatorContainer_\"] .part .icon {\n  background: rgba(255, 255, 255, 0.08) !important;\n  border-color: rgba(255, 255, 255, 0.16) !important;\n  transition: background-color 180ms ease, border-color 180ms ease, transform 200ms var(--md3e-ease-spring-fast) !important;\n}\n\nbody.md3e-glass-theme.md3e-vinyl-glass:not(.rnp-lyric-page-open):not(.refined-now-playing) [class*=\"LyricDisplayInnerContainer_\"] [class*=\"LyricOperatorContainer_\"] .part .icon:hover,\nbody.md3e-glass-theme.md3e-vinyl-glass:not(.rnp-lyric-page-open):not(.refined-now-playing) [class*=\"LyricDisplayInnerContainer_\"] [class*=\"LyricOperatorContainer_\"] .part .icon.enabled {\n  background: rgba(var(--md3e-primary-rgb), 0.24) !important;\n  border-color: rgba(var(--md3e-primary-rgb), 0.56) !important;\n}\n\n/* Base inactive/offscreen lines stay unblurred (2D transform keeps 100+ lines off GPU layer promotion) */\nbody.md3e-glass-theme.md3e-vinyl-glass:not(.rnp-lyric-page-open):not(.refined-now-playing) [class*=\"LyricDisplayInnerContainer_\"] .lyric .line,\nbody.md3e-glass-theme.md3e-vinyl-glass:not(.rnp-lyric-page-open):not(.refined-now-playing) [class*=\"LyricDefaultPageContainer_\"] .lyric .line,\nbody.md3e-glass-theme.md3e-vinyl-glass:not(.rnp-lyric-page-open):not(.refined-now-playing) .lyric-line {\n  font-size: calc(var(--l1o4576w-5, 24px) * 1.26) !important;\n  font-weight: 700 !important;\n  line-height: 1.46 !important;\n  margin: 18px 0 !important;\n  color: rgba(255, 255, 255, 0.92) !important;\n  opacity: 0.15 !important;\n  filter: none;\n  contain: layout style;\n  transform-origin: left center !important;\n  transform: scale(0.76) !important;\n  cursor: pointer !important;\n  transition:\n    transform 460ms cubic-bezier(0.22, 1, 0.36, 1),\n    opacity 380ms cubic-bezier(0.22, 1, 0.36, 1) !important;\n}\n\n.lyric.md3e-no-transition .line,\n.lyric.md3e-no-transition .lyric-line,\n.lyric.md3e-no-transition .md3e-yrc-word {\n  transition: none !important;\n}\n\nbody.md3e-glass-theme.md3e-vinyl-glass:not(.rnp-lyric-page-open):not(.refined-now-playing) [class*=\"LyricDisplayInnerContainer_\"] .lyric .line > p:not(:first-of-type),\nbody.md3e-glass-theme.md3e-vinyl-glass:not(.rnp-lyric-page-open):not(.refined-now-playing) [class*=\"LyricDefaultPageContainer_\"] .lyric .line > p:not(:first-of-type) {\n  font-size: 0.66em !important;\n  font-weight: 500 !important;\n  line-height: 1.45 !important;\n  margin-top: 5px !important;\n  opacity: 0.78;\n}\n\n/* Gate uniform soft blur strictly to open Vinyl stage + visible near 1..6 lines; keep non-active scale uniform at 0.76 */\nbody.md3e-glass-theme.md3e-vinyl-glass.md3e-vinyl-open:not(.rnp-lyric-page-open):not(.refined-now-playing) .lyric .line.md3e-near-6,\nbody.md3e-glass-theme.md3e-vinyl-glass.md3e-vinyl-open:not(.rnp-lyric-page-open):not(.refined-now-playing) .lyric .line[data-md3e-near=\"6\"],\nbody.md3e-glass-theme.md3e-vinyl-glass.vinyl-mode:not(.rnp-lyric-page-open):not(.refined-now-playing) .lyric .line.md3e-near-6,\nbody.md3e-glass-theme.md3e-vinyl-glass.vinyl-mode:not(.rnp-lyric-page-open):not(.refined-now-playing) .lyric .line[data-md3e-near=\"6\"],\nbody.md3e-glass-theme.md3e-vinyl-glass.md3e-vinyl-open:not(.rnp-lyric-page-open):not(.refined-now-playing) .lyric-line.md3e-near-6,\nbody.md3e-glass-theme.md3e-vinyl-glass.md3e-vinyl-open:not(.rnp-lyric-page-open):not(.refined-now-playing) .lyric-line[data-md3e-near=\"6\"],\nbody.md3e-glass-theme.md3e-vinyl-glass.vinyl-mode:not(.rnp-lyric-page-open):not(.refined-now-playing) .lyric-line.md3e-near-6,\nbody.md3e-glass-theme.md3e-vinyl-glass.vinyl-mode:not(.rnp-lyric-page-open):not(.refined-now-playing) .lyric-line[data-md3e-near=\"6\"] {\n  opacity: 0.18 !important;\n  filter: blur(1.5px);\n  transform: scale(0.76) !important;\n}\n\nbody.md3e-glass-theme.md3e-vinyl-glass.md3e-vinyl-open:not(.rnp-lyric-page-open):not(.refined-now-playing) .lyric .line.md3e-near-5,\nbody.md3e-glass-theme.md3e-vinyl-glass.md3e-vinyl-open:not(.rnp-lyric-page-open):not(.refined-now-playing) .lyric .line[data-md3e-near=\"5\"],\nbody.md3e-glass-theme.md3e-vinyl-glass.vinyl-mode:not(.rnp-lyric-page-open):not(.refined-now-playing) .lyric .line.md3e-near-5,\nbody.md3e-glass-theme.md3e-vinyl-glass.vinyl-mode:not(.rnp-lyric-page-open):not(.refined-now-playing) .lyric .line[data-md3e-near=\"5\"],\nbody.md3e-glass-theme.md3e-vinyl-glass.md3e-vinyl-open:not(.rnp-lyric-page-open):not(.refined-now-playing) .lyric-line.md3e-near-5,\nbody.md3e-glass-theme.md3e-vinyl-glass.md3e-vinyl-open:not(.rnp-lyric-page-open):not(.refined-now-playing) .lyric-line[data-md3e-near=\"5\"],\nbody.md3e-glass-theme.md3e-vinyl-glass.vinyl-mode:not(.rnp-lyric-page-open):not(.refined-now-playing) .lyric-line.md3e-near-5,\nbody.md3e-glass-theme.md3e-vinyl-glass.vinyl-mode:not(.rnp-lyric-page-open):not(.refined-now-playing) .lyric-line[data-md3e-near=\"5\"] {\n  opacity: 0.22 !important;\n  filter: blur(1.5px);\n  transform: scale(0.76) !important;\n}\n\nbody.md3e-glass-theme.md3e-vinyl-glass.md3e-vinyl-open:not(.rnp-lyric-page-open):not(.refined-now-playing) .lyric .line.md3e-near-4,\nbody.md3e-glass-theme.md3e-vinyl-glass.md3e-vinyl-open:not(.rnp-lyric-page-open):not(.refined-now-playing) .lyric .line[data-md3e-near=\"4\"],\nbody.md3e-glass-theme.md3e-vinyl-glass.vinyl-mode:not(.rnp-lyric-page-open):not(.refined-now-playing) .lyric .line.md3e-near-4,\nbody.md3e-glass-theme.md3e-vinyl-glass.vinyl-mode:not(.rnp-lyric-page-open):not(.refined-now-playing) .lyric .line[data-md3e-near=\"4\"],\nbody.md3e-glass-theme.md3e-vinyl-glass.md3e-vinyl-open:not(.rnp-lyric-page-open):not(.refined-now-playing) .lyric-line.md3e-near-4,\nbody.md3e-glass-theme.md3e-vinyl-glass.md3e-vinyl-open:not(.rnp-lyric-page-open):not(.refined-now-playing) .lyric-line[data-md3e-near=\"4\"],\nbody.md3e-glass-theme.md3e-vinyl-glass.vinyl-mode:not(.rnp-lyric-page-open):not(.refined-now-playing) .lyric-line.md3e-near-4,\nbody.md3e-glass-theme.md3e-vinyl-glass.vinyl-mode:not(.rnp-lyric-page-open):not(.refined-now-playing) .lyric-line[data-md3e-near=\"4\"] {\n  opacity: 0.28 !important;\n  filter: blur(1.5px);\n  transform: scale(0.76) !important;\n}\n\nbody.md3e-glass-theme.md3e-vinyl-glass.md3e-vinyl-open:not(.rnp-lyric-page-open):not(.refined-now-playing) .lyric .line.md3e-near-3,\nbody.md3e-glass-theme.md3e-vinyl-glass.md3e-vinyl-open:not(.rnp-lyric-page-open):not(.refined-now-playing) .lyric .line[data-md3e-near=\"3\"],\nbody.md3e-glass-theme.md3e-vinyl-glass.vinyl-mode:not(.rnp-lyric-page-open):not(.refined-now-playing) .lyric .line.md3e-near-3,\nbody.md3e-glass-theme.md3e-vinyl-glass.vinyl-mode:not(.rnp-lyric-page-open):not(.refined-now-playing) .lyric .line[data-md3e-near=\"3\"],\nbody.md3e-glass-theme.md3e-vinyl-glass.md3e-vinyl-open:not(.rnp-lyric-page-open):not(.refined-now-playing) .lyric-line.md3e-near-3,\nbody.md3e-glass-theme.md3e-vinyl-glass.md3e-vinyl-open:not(.rnp-lyric-page-open):not(.refined-now-playing) .lyric-line[data-md3e-near=\"3\"],\nbody.md3e-glass-theme.md3e-vinyl-glass.vinyl-mode:not(.rnp-lyric-page-open):not(.refined-now-playing) .lyric-line.md3e-near-3,\nbody.md3e-glass-theme.md3e-vinyl-glass.vinyl-mode:not(.rnp-lyric-page-open):not(.refined-now-playing) .lyric-line[data-md3e-near=\"3\"] {\n  opacity: 0.35 !important;\n  filter: blur(1.5px);\n  transform: scale(0.76) !important;\n}\n\nbody.md3e-glass-theme.md3e-vinyl-glass.md3e-vinyl-open:not(.rnp-lyric-page-open):not(.refined-now-playing) .lyric .line.md3e-near-2,\nbody.md3e-glass-theme.md3e-vinyl-glass.md3e-vinyl-open:not(.rnp-lyric-page-open):not(.refined-now-playing) .lyric .line[data-md3e-near=\"2\"],\nbody.md3e-glass-theme.md3e-vinyl-glass.vinyl-mode:not(.rnp-lyric-page-open):not(.refined-now-playing) .lyric .line.md3e-near-2,\nbody.md3e-glass-theme.md3e-vinyl-glass.vinyl-mode:not(.rnp-lyric-page-open):not(.refined-now-playing) .lyric .line[data-md3e-near=\"2\"],\nbody.md3e-glass-theme.md3e-vinyl-glass.md3e-vinyl-open:not(.rnp-lyric-page-open):not(.refined-now-playing) .lyric-line.md3e-near-2,\nbody.md3e-glass-theme.md3e-vinyl-glass.md3e-vinyl-open:not(.rnp-lyric-page-open):not(.refined-now-playing) .lyric-line[data-md3e-near=\"2\"],\nbody.md3e-glass-theme.md3e-vinyl-glass.vinyl-mode:not(.rnp-lyric-page-open):not(.refined-now-playing) .lyric-line.md3e-near-2,\nbody.md3e-glass-theme.md3e-vinyl-glass.vinyl-mode:not(.rnp-lyric-page-open):not(.refined-now-playing) .lyric-line[data-md3e-near=\"2\"] {\n  opacity: 0.42 !important;\n  filter: blur(1.5px);\n  transform: scale(0.76) !important;\n}\n\nbody.md3e-glass-theme.md3e-vinyl-glass.md3e-vinyl-open:not(.rnp-lyric-page-open):not(.refined-now-playing) .lyric .line.md3e-near-1,\nbody.md3e-glass-theme.md3e-vinyl-glass.md3e-vinyl-open:not(.rnp-lyric-page-open):not(.refined-now-playing) .lyric .line[data-md3e-near=\"1\"],\nbody.md3e-glass-theme.md3e-vinyl-glass.vinyl-mode:not(.rnp-lyric-page-open):not(.refined-now-playing) .lyric .line.md3e-near-1,\nbody.md3e-glass-theme.md3e-vinyl-glass.vinyl-mode:not(.rnp-lyric-page-open):not(.refined-now-playing) .lyric .line[data-md3e-near=\"1\"],\nbody.md3e-glass-theme.md3e-vinyl-glass.md3e-vinyl-open:not(.rnp-lyric-page-open):not(.refined-now-playing) .lyric-line.md3e-near-1,\nbody.md3e-glass-theme.md3e-vinyl-glass.md3e-vinyl-open:not(.rnp-lyric-page-open):not(.refined-now-playing) .lyric-line[data-md3e-near=\"1\"],\nbody.md3e-glass-theme.md3e-vinyl-glass.vinyl-mode:not(.rnp-lyric-page-open):not(.refined-now-playing) .lyric-line.md3e-near-1,\nbody.md3e-glass-theme.md3e-vinyl-glass.vinyl-mode:not(.rnp-lyric-page-open):not(.refined-now-playing) .lyric-line[data-md3e-near=\"1\"] {\n  opacity: 0.50 !important;\n  filter: blur(1.5px);\n  transform: scale(0.76) !important;\n}\n\n/* Zero-RenderSurface glyph-atlas soft blur for Balanced + Perf-Boost (eliminates 12 offscreen blur surfaces) */\nbody.md3e-glass-theme.md3e-perf-boost.md3e-vinyl-glass.md3e-vinyl-open:not(.md3e-glass-deep-frost):not(.md3e-lyric-blur-off):not(.md3e-motion-reduced):not(.rnp-lyric-page-open):not(.refined-now-playing) .lyric .line.md3e-near-1,\nbody.md3e-glass-theme.md3e-perf-boost.md3e-vinyl-glass.md3e-vinyl-open:not(.md3e-glass-deep-frost):not(.md3e-lyric-blur-off):not(.md3e-motion-reduced):not(.rnp-lyric-page-open):not(.refined-now-playing) .lyric .line.md3e-near-2,\nbody.md3e-glass-theme.md3e-perf-boost.md3e-vinyl-glass.md3e-vinyl-open:not(.md3e-glass-deep-frost):not(.md3e-lyric-blur-off):not(.md3e-motion-reduced):not(.rnp-lyric-page-open):not(.refined-now-playing) .lyric .line.md3e-near-3,\nbody.md3e-glass-theme.md3e-perf-boost.md3e-vinyl-glass.md3e-vinyl-open:not(.md3e-glass-deep-frost):not(.md3e-lyric-blur-off):not(.md3e-motion-reduced):not(.rnp-lyric-page-open):not(.refined-now-playing) .lyric .line.md3e-near-4,\nbody.md3e-glass-theme.md3e-perf-boost.md3e-vinyl-glass.md3e-vinyl-open:not(.md3e-glass-deep-frost):not(.md3e-lyric-blur-off):not(.md3e-motion-reduced):not(.rnp-lyric-page-open):not(.refined-now-playing) .lyric .line.md3e-near-5,\nbody.md3e-glass-theme.md3e-perf-boost.md3e-vinyl-glass.md3e-vinyl-open:not(.md3e-glass-deep-frost):not(.md3e-lyric-blur-off):not(.md3e-motion-reduced):not(.rnp-lyric-page-open):not(.refined-now-playing) .lyric .line.md3e-near-6,\nbody.md3e-glass-theme.md3e-perf-boost.md3e-vinyl-glass.md3e-vinyl-open:not(.md3e-glass-deep-frost):not(.md3e-lyric-blur-off):not(.md3e-motion-reduced):not(.rnp-lyric-page-open):not(.refined-now-playing) .lyric .line[data-md3e-near],\nbody.md3e-glass-theme.md3e-perf-boost.md3e-vinyl-glass.vinyl-mode:not(.md3e-glass-deep-frost):not(.md3e-lyric-blur-off):not(.md3e-motion-reduced):not(.rnp-lyric-page-open):not(.refined-now-playing) .lyric .line.md3e-near-1,\nbody.md3e-glass-theme.md3e-perf-boost.md3e-vinyl-glass.vinyl-mode:not(.md3e-glass-deep-frost):not(.md3e-lyric-blur-off):not(.md3e-motion-reduced):not(.rnp-lyric-page-open):not(.refined-now-playing) .lyric .line.md3e-near-2,\nbody.md3e-glass-theme.md3e-perf-boost.md3e-vinyl-glass.vinyl-mode:not(.md3e-glass-deep-frost):not(.md3e-lyric-blur-off):not(.md3e-motion-reduced):not(.rnp-lyric-page-open):not(.refined-now-playing) .lyric .line.md3e-near-3,\nbody.md3e-glass-theme.md3e-perf-boost.md3e-vinyl-glass.vinyl-mode:not(.md3e-glass-deep-frost):not(.md3e-lyric-blur-off):not(.md3e-motion-reduced):not(.rnp-lyric-page-open):not(.refined-now-playing) .lyric .line.md3e-near-4,\nbody.md3e-glass-theme.md3e-perf-boost.md3e-vinyl-glass.vinyl-mode:not(.md3e-glass-deep-frost):not(.md3e-lyric-blur-off):not(.md3e-motion-reduced):not(.rnp-lyric-page-open):not(.refined-now-playing) .lyric .line.md3e-near-5,\nbody.md3e-glass-theme.md3e-perf-boost.md3e-vinyl-glass.vinyl-mode:not(.md3e-glass-deep-frost):not(.md3e-lyric-blur-off):not(.md3e-motion-reduced):not(.rnp-lyric-page-open):not(.refined-now-playing) .lyric .line.md3e-near-6,\nbody.md3e-glass-theme.md3e-perf-boost.md3e-vinyl-glass.vinyl-mode:not(.md3e-glass-deep-frost):not(.md3e-lyric-blur-off):not(.md3e-motion-reduced):not(.rnp-lyric-page-open):not(.refined-now-playing) .lyric .line[data-md3e-near] {\n  filter: none !important;\n  color: transparent !important;\n  text-shadow: 0 0 3.8px rgba(255, 255, 255, 0.94) !important;\n  will-change: auto;\n}\n\nbody.md3e-glass-theme.md3e-vinyl-glass:not(.rnp-lyric-page-open):not(.refined-now-playing) [class*=\"LyricDisplayInnerContainer_\"] .lyric .line.current,\nbody.md3e-glass-theme.md3e-vinyl-glass:not(.rnp-lyric-page-open):not(.refined-now-playing) [class*=\"LyricDisplayInnerContainer_\"] .lyric .line.selected,\nbody.md3e-glass-theme.md3e-vinyl-glass:not(.rnp-lyric-page-open):not(.refined-now-playing) [class*=\"LyricDisplayInnerContainer_\"] .lyric .line.md3e-active,\nbody.md3e-glass-theme.md3e-vinyl-glass:not(.rnp-lyric-page-open):not(.refined-now-playing) [class*=\"LyricDisplayInnerContainer_\"] .lyric .line[data-md3e-active=\"1\"],\nbody.md3e-glass-theme.md3e-vinyl-glass:not(.rnp-lyric-page-open):not(.refined-now-playing) [class*=\"LyricDefaultPageContainer_\"] .lyric .line.current,\nbody.md3e-glass-theme.md3e-vinyl-glass:not(.rnp-lyric-page-open):not(.refined-now-playing) [class*=\"LyricDefaultPageContainer_\"] .lyric .line.selected,\nbody.md3e-glass-theme.md3e-vinyl-glass:not(.rnp-lyric-page-open):not(.refined-now-playing) [class*=\"LyricDefaultPageContainer_\"] .lyric .line.md3e-active,\nbody.md3e-glass-theme.md3e-vinyl-glass:not(.rnp-lyric-page-open):not(.refined-now-playing) [class*=\"LyricDefaultPageContainer_\"] .lyric .line[data-md3e-active=\"1\"],\nbody.md3e-glass-theme.md3e-vinyl-glass:not(.rnp-lyric-page-open):not(.refined-now-playing) .lyric-line.active,\nbody.md3e-glass-theme.md3e-vinyl-glass:not(.rnp-lyric-page-open):not(.refined-now-playing) .lyric-line.current,\nbody.md3e-glass-theme.md3e-vinyl-glass:not(.rnp-lyric-page-open):not(.refined-now-playing) .lyric-line.md3e-active,\nbody.md3e-glass-theme.md3e-vinyl-glass:not(.rnp-lyric-page-open):not(.refined-now-playing) .lyric-line[data-md3e-active=\"1\"] {\n  opacity: 1 !important;\n  filter: none !important;\n  color: rgba(255, 255, 255, 0.96) !important;\n  text-shadow: none !important;\n  transform: scale(1) translate3d(0, -3px, 0) !important;\n  will-change: transform, opacity;\n}\n\n/* Clock authority: prevent premature NCM React .current toggle from causing 1-frame scale bounce */\nbody.md3e-glass-theme.md3e-vinyl-glass:not(.rnp-lyric-page-open):not(.refined-now-playing) [class*=\"LyricDisplayInnerContainer_\"] .lyric.md3e-clock-driven .line.current:not(.md3e-active):not([data-md3e-active=\"1\"]),\nbody.md3e-glass-theme.md3e-vinyl-glass:not(.rnp-lyric-page-open):not(.refined-now-playing) [class*=\"LyricDefaultPageContainer_\"] .lyric.md3e-clock-driven .line.current:not(.md3e-active):not([data-md3e-active=\"1\"]),\nbody.md3e-glass-theme.md3e-vinyl-glass:not(.rnp-lyric-page-open):not(.refined-now-playing) .lyric.md3e-clock-driven .lyric-line.current:not(.md3e-active):not([data-md3e-active=\"1\"]),\nbody.md3e-glass-theme.md3e-vinyl-glass:not(.rnp-lyric-page-open):not(.refined-now-playing) .lyric.md3e-clock-driven .lyric-line.active:not(.md3e-active):not([data-md3e-active=\"1\"]) {\n  opacity: 0.46 !important;\n  transform: scale(0.76) !important;\n}\n\nbody.md3e-glass-theme.md3e-vinyl-glass:not(.rnp-lyric-page-open):not(.refined-now-playing) [class*=\"LyricDisplayInnerContainer_\"] .lyric.md3e-clock-driven .line.current:not(.md3e-active):not([data-md3e-active=\"1\"]):not([class*=\"md3e-near-\"]):not([data-md3e-near]),\nbody.md3e-glass-theme.md3e-vinyl-glass:not(.rnp-lyric-page-open):not(.refined-now-playing) [class*=\"LyricDefaultPageContainer_\"] .lyric.md3e-clock-driven .line.current:not(.md3e-active):not([data-md3e-active=\"1\"]):not([class*=\"md3e-near-\"]):not([data-md3e-near]) {\n  opacity: 0.18 !important;\n}\n\nbody.md3e-glass-theme.md3e-perf-boost.md3e-vinyl-glass:not(.md3e-glass-deep-frost):not(.md3e-lyric-blur-off):not(.md3e-motion-reduced):not(.rnp-lyric-page-open):not(.refined-now-playing) [class*=\"LyricDisplayInnerContainer_\"] .lyric.md3e-clock-driven .line.current:not(.md3e-active):not([data-md3e-active=\"1\"])[data-md3e-near],\nbody.md3e-glass-theme.md3e-perf-boost.md3e-vinyl-glass:not(.md3e-glass-deep-frost):not(.md3e-lyric-blur-off):not(.md3e-motion-reduced):not(.rnp-lyric-page-open):not(.refined-now-playing) [class*=\"LyricDefaultPageContainer_\"] .lyric.md3e-clock-driven .line.current:not(.md3e-active):not([data-md3e-active=\"1\"])[data-md3e-near] {\n  color: transparent !important;\n  text-shadow: 0 0 3.8px rgba(255, 255, 255, 0.94) !important;\n}\n\nbody.md3e-glass-theme.md3e-vinyl-glass:not(.rnp-lyric-page-open):not(.refined-now-playing) [class*=\"LyricDisplayInnerContainer_\"] .lyric:hover .line:not(.current):not(.selected):not(.md3e-active):not([data-md3e-active=\"1\"]),\nbody.md3e-glass-theme.md3e-vinyl-glass:not(.rnp-lyric-page-open):not(.refined-now-playing) [class*=\"LyricDefaultPageContainer_\"] .lyric:hover .line:not(.current):not(.selected):not(.md3e-active):not([data-md3e-active=\"1\"]) {\n  filter: none !important;\n  color: rgba(255, 255, 255, 0.92) !important;\n  text-shadow: none !important;\n  opacity: 0.60 !important;\n}\n\nbody.md3e-glass-theme.md3e-vinyl-glass:not(.rnp-lyric-page-open):not(.refined-now-playing) [class*=\"LyricDisplayInnerContainer_\"] .lyric .line:hover,\nbody.md3e-glass-theme.md3e-vinyl-glass:not(.rnp-lyric-page-open):not(.refined-now-playing) [class*=\"LyricDefaultPageContainer_\"] .lyric .line:hover,\nbody.md3e-glass-theme.md3e-vinyl-glass:not(.rnp-lyric-page-open):not(.refined-now-playing) .lyric-line:hover {\n  filter: none !important;\n  color: rgba(255, 255, 255, 0.92) !important;\n  text-shadow: none !important;\n  opacity: 0.90 !important;\n  transform: scale(0.82) !important;\n}\n\nbody.md3e-glass-theme.md3e-perf-boost.md3e-vinyl-glass:not(.rnp-lyric-page-open):not(.refined-now-playing) .lyric.md3e-lyric-scrolling .line:not(.current):not(.selected):not(.md3e-active):not([data-md3e-active=\"1\"]),\nbody.md3e-glass-theme.md3e-perf-boost.md3e-vinyl-glass:not(.rnp-lyric-page-open):not(.refined-now-playing) .lyric.md3e-lyric-scrolling .lyric-line:not(.active):not(.current):not(.md3e-active):not([data-md3e-active=\"1\"]) {\n  filter: none !important;\n  color: rgba(255, 255, 255, 0.88) !important;\n  text-shadow: none !important;\n}\n\nbody.md3e-glass-theme.md3e-motion-reduced .lyric .line,\nbody.md3e-glass-theme.md3e-motion-reduced .lyric-line,\nbody.md3e-glass-theme.md3e-lyric-blur-off .lyric .line,\nbody.md3e-glass-theme.md3e-lyric-blur-off .lyric-line {\n  filter: none !important;\n}\n\nbody.md3e-glass-theme.md3e-motion-reduced .lyric .line.current .md3e-yrc-word,\nbody.md3e-glass-theme.md3e-motion-reduced .lyric .line.selected .md3e-yrc-word,\nbody.md3e-glass-theme.md3e-motion-reduced .lyric .line.md3e-active .md3e-yrc-word,\nbody.md3e-glass-theme.md3e-motion-reduced .lyric .line[data-md3e-active=\"1\"] .md3e-yrc-word {\n  color: #ffffff !important;\n  transform: none !important;\n}\n\nbody.md3e-glass-theme.md3e-vinyl-glass:not(.rnp-lyric-page-open):not(.refined-now-playing) [class*=\"LyricDisplayInnerContainer_\"] .lyric .line.current:not(.md3e-has-yrc):not([data-md3e-has-yrc=\"1\"]),\nbody.md3e-glass-theme.md3e-vinyl-glass:not(.rnp-lyric-page-open):not(.refined-now-playing) [class*=\"LyricDisplayInnerContainer_\"] .lyric .line.selected:not(.md3e-has-yrc):not([data-md3e-has-yrc=\"1\"]),\nbody.md3e-glass-theme.md3e-vinyl-glass:not(.rnp-lyric-page-open):not(.refined-now-playing) [class*=\"LyricDisplayInnerContainer_\"] .lyric .line.md3e-active:not(.md3e-has-yrc):not([data-md3e-has-yrc=\"1\"]),\nbody.md3e-glass-theme.md3e-vinyl-glass:not(.rnp-lyric-page-open):not(.refined-now-playing) [class*=\"LyricDisplayInnerContainer_\"] .lyric .line[data-md3e-active=\"1\"]:not(.md3e-has-yrc):not([data-md3e-has-yrc=\"1\"]),\nbody.md3e-glass-theme.md3e-vinyl-glass:not(.rnp-lyric-page-open):not(.refined-now-playing) [class*=\"LyricDefaultPageContainer_\"] .lyric .line.current:not(.md3e-has-yrc):not([data-md3e-has-yrc=\"1\"]),\nbody.md3e-glass-theme.md3e-vinyl-glass:not(.rnp-lyric-page-open):not(.refined-now-playing) [class*=\"LyricDefaultPageContainer_\"] .lyric .line.selected:not(.md3e-has-yrc):not([data-md3e-has-yrc=\"1\"]),\nbody.md3e-glass-theme.md3e-vinyl-glass:not(.rnp-lyric-page-open):not(.refined-now-playing) [class*=\"LyricDefaultPageContainer_\"] .lyric .line.md3e-active:not(.md3e-has-yrc):not([data-md3e-has-yrc=\"1\"]),\nbody.md3e-glass-theme.md3e-vinyl-glass:not(.rnp-lyric-page-open):not(.refined-now-playing) [class*=\"LyricDefaultPageContainer_\"] .lyric .line[data-md3e-active=\"1\"]:not(.md3e-has-yrc):not([data-md3e-has-yrc=\"1\"]),\nbody.md3e-glass-theme.md3e-vinyl-glass:not(.rnp-lyric-page-open):not(.refined-now-playing) .lyric-line.active:not(.md3e-has-yrc):not([data-md3e-has-yrc=\"1\"]),\nbody.md3e-glass-theme.md3e-vinyl-glass:not(.rnp-lyric-page-open):not(.refined-now-playing) .lyric-line.current:not(.md3e-has-yrc):not([data-md3e-has-yrc=\"1\"]),\nbody.md3e-glass-theme.md3e-vinyl-glass:not(.rnp-lyric-page-open):not(.refined-now-playing) .lyric-line.md3e-active:not(.md3e-has-yrc):not([data-md3e-has-yrc=\"1\"]),\nbody.md3e-glass-theme.md3e-vinyl-glass:not(.rnp-lyric-page-open):not(.refined-now-playing) .lyric-line[data-md3e-active=\"1\"]:not(.md3e-has-yrc):not([data-md3e-has-yrc=\"1\"]) {\n  color: #ffffff !important;\n  text-shadow: 0 0 18px rgba(255, 255, 255, 0.34), 0 0 28px rgba(var(--md3e-primary-rgb), 0.30) !important;\n}\n\nbody.md3e-glass-theme.md3e-vinyl-glass:not(.rnp-lyric-page-open):not(.refined-now-playing) [class*=\"LyricDisplayInnerContainer_\"] .lyric .line.current > p,\nbody.md3e-glass-theme.md3e-vinyl-glass:not(.rnp-lyric-page-open):not(.refined-now-playing) [class*=\"LyricDisplayInnerContainer_\"] .lyric .line.selected > p,\nbody.md3e-glass-theme.md3e-vinyl-glass:not(.rnp-lyric-page-open):not(.refined-now-playing) [class*=\"LyricDisplayInnerContainer_\"] .lyric .line.md3e-active > p,\nbody.md3e-glass-theme.md3e-vinyl-glass:not(.rnp-lyric-page-open):not(.refined-now-playing) [class*=\"LyricDisplayInnerContainer_\"] .lyric .line[data-md3e-active=\"1\"] > p,\nbody.md3e-glass-theme.md3e-vinyl-glass:not(.rnp-lyric-page-open):not(.refined-now-playing) [class*=\"LyricDefaultPageContainer_\"] .lyric .line.current > p,\nbody.md3e-glass-theme.md3e-vinyl-glass:not(.rnp-lyric-page-open):not(.refined-now-playing) [class*=\"LyricDefaultPageContainer_\"] .lyric .line.md3e-active > p,\nbody.md3e-glass-theme.md3e-vinyl-glass:not(.rnp-lyric-page-open):not(.refined-now-playing) [class*=\"LyricDefaultPageContainer_\"] .lyric .line[data-md3e-active=\"1\"] > p {\n  color: #ffffff !important;\n}\n\n/* Word-by-Word (YRC) Two-Layer Masked Glow & Monotonic Zero-Bounce Float-Up */\nbody.md3e-glass-theme.md3e-vinyl-glass:not(.rnp-lyric-page-open):not(.refined-now-playing) .lyric .line.md3e-has-yrc,\nbody.md3e-glass-theme.md3e-vinyl-glass:not(.rnp-lyric-page-open):not(.refined-now-playing) .lyric .line[data-md3e-has-yrc=\"1\"] {\n  display: flex !important;\n  flex-direction: column !important;\n}\n\nbody.md3e-glass-theme.md3e-vinyl-glass:not(.rnp-lyric-page-open):not(.refined-now-playing) .lyric .line.md3e-has-yrc > p:first-of-type,\nbody.md3e-glass-theme.md3e-vinyl-glass:not(.rnp-lyric-page-open):not(.refined-now-playing) .lyric .line[data-md3e-has-yrc=\"1\"] > p:first-of-type {\n  display: none !important;\n}\n\n.md3e-yrc-line {\n  order: -1;\n  display: block;\n  line-height: 1.46;\n  overflow: visible;\n}\n\n.md3e-yrc-word {\n  position: relative;\n  display: inline-block;\n  white-space: pre-wrap;\n  color: inherit;\n  transition: transform 380ms cubic-bezier(0.22, 1, 0.36, 1);\n}\n\n.lyric .line.current .md3e-yrc-word,\n.lyric .line.selected .md3e-yrc-word,\n.lyric .line.md3e-active .md3e-yrc-word,\n.lyric .line[data-md3e-active=\"1\"] .md3e-yrc-word {\n  color: rgba(255, 255, 255, 0.36);\n  transform: none;\n}\n\n.lyric.md3e-clock-driven .line.current:not(.md3e-active):not([data-md3e-active=\"1\"]) .md3e-yrc-word {\n  color: inherit;\n}\n\n.lyric .line.current .md3e-yrc-word.is-sung,\n.lyric .line.selected .md3e-yrc-word.is-sung,\n.lyric .line.md3e-active .md3e-yrc-word.is-sung,\n.lyric .line[data-md3e-active=\"1\"] .md3e-yrc-word.is-sung {\n  color: #ffffff;\n}\n\n.lyric .line.current .md3e-yrc-word.is-singing::after,\n.lyric .line.current .md3e-yrc-word.is-sung::after,\n.lyric .line.selected .md3e-yrc-word.is-singing::after,\n.lyric .line.selected .md3e-yrc-word.is-sung::after,\n.lyric .line.md3e-active .md3e-yrc-word.is-singing::after,\n.lyric .line.md3e-active .md3e-yrc-word.is-sung::after,\n.lyric .line[data-md3e-active=\"1\"] .md3e-yrc-word.is-singing::after,\n.lyric .line[data-md3e-active=\"1\"] .md3e-yrc-word.is-sung::after {\n  content: attr(data-text);\n  position: absolute;\n  left: 0;\n  top: 0;\n  padding: 6px 4px;\n  margin: -6px -4px;\n  white-space: pre-wrap;\n  pointer-events: none;\n  color: #ffffff;\n  text-shadow: 0 0 10px rgba(255, 255, 255, 0.36);\n}\n\n.lyric .line.current .md3e-yrc-word.is-singing,\n.lyric .line.selected .md3e-yrc-word.is-singing,\n.lyric .line.md3e-active .md3e-yrc-word.is-singing,\n.lyric .line[data-md3e-active=\"1\"] .md3e-yrc-word.is-singing {\n  will-change: transform;\n  transform: translate3d(0, -3.6px, 0);\n}\n\n.lyric .line.current .md3e-yrc-word.is-sung,\n.lyric .line.selected .md3e-yrc-word.is-sung,\n.lyric .line.md3e-active .md3e-yrc-word.is-sung,\n.lyric .line[data-md3e-active=\"1\"] .md3e-yrc-word.is-sung {\n  transform: translateY(-3.6px);\n}\n\n.lyric .line.current .md3e-yrc-word.is-singing.is-long-hold,\n.lyric .line.selected .md3e-yrc-word.is-singing.is-long-hold,\n.lyric .line.md3e-active .md3e-yrc-word.is-singing.is-long-hold,\n.lyric .line[data-md3e-active=\"1\"] .md3e-yrc-word.is-singing.is-long-hold {\n  transform: translate3d(0, -4.6px, 0) scale(1.028);\n}\n\n.lyric .line.current .md3e-yrc-word.is-singing::after,\n.lyric .line.selected .md3e-yrc-word.is-singing::after,\n.lyric .line.md3e-active .md3e-yrc-word.is-singing::after,\n.lyric .line[data-md3e-active=\"1\"] .md3e-yrc-word.is-singing::after {\n  contain: style;\n  -webkit-mask-image: linear-gradient(\n    90deg,\n    #000000 0%,\n    #000000 42%,\n    transparent 58%,\n    transparent 100%\n  );\n  mask-image: linear-gradient(\n    90deg,\n    #000000 0%,\n    #000000 42%,\n    transparent 58%,\n    transparent 100%\n  );\n  -webkit-mask-size: 240% 100%;\n  mask-size: 240% 100%;\n  -webkit-mask-repeat: no-repeat;\n  mask-repeat: no-repeat;\n  -webkit-mask-position: var(--md3e-mp, 86%) 0;\n  mask-position: var(--md3e-mp, 86%) 0;\n}\n\n.lyric .line.current .md3e-yrc-word.is-sung::after,\n.lyric .line.selected .md3e-yrc-word.is-sung::after,\n.lyric .line.md3e-active .md3e-yrc-word.is-sung::after,\n.lyric .line[data-md3e-active=\"1\"] .md3e-yrc-word.is-sung::after {\n  -webkit-mask-image: none;\n  mask-image: none;\n  -webkit-mask-size: auto;\n  mask-size: auto;\n  -webkit-mask-position: 0 0;\n  mask-position: 0 0;\n}\n\n/* Zero-Paint Compositor-Thread WAAPI Counter-Translating Word Sweep */\n.md3e-yrc-clip {\n  position: absolute;\n  left: -4px;\n  right: -12px;\n  top: -6px;\n  bottom: -6px;\n  overflow: hidden;\n  pointer-events: none;\n  visibility: hidden;\n  -webkit-mask-image: linear-gradient(90deg, #000000 0%, #000000 calc(100% - 10px), transparent 100%);\n  mask-image: linear-gradient(90deg, #000000 0%, #000000 calc(100% - 10px), transparent 100%);\n}\n\n.md3e-yrc-fill {\n  display: block;\n  width: 100%;\n  height: 100%;\n  padding: 6px 12px 6px 4px;\n  box-sizing: border-box;\n  white-space: pre-wrap;\n  color: #ffffff;\n  text-shadow: 0 0 8px rgba(255, 255, 255, 0.36);\n}\n\n.lyric .line.current .md3e-yrc-word.is-singing.md3e-waapi-sweep > .md3e-yrc-clip,\n.lyric .line.selected .md3e-yrc-word.is-singing.md3e-waapi-sweep > .md3e-yrc-clip,\n.lyric .line.md3e-active .md3e-yrc-word.is-singing.md3e-waapi-sweep > .md3e-yrc-clip,\n.lyric .line[data-md3e-active=\"1\"] .md3e-yrc-word.is-singing.md3e-waapi-sweep > .md3e-yrc-clip {\n  visibility: visible;\n  will-change: transform;\n}\n\n.lyric .line.current .md3e-yrc-word.is-singing.md3e-waapi-sweep > .md3e-yrc-clip > .md3e-yrc-fill,\n.lyric .line.selected .md3e-yrc-word.is-singing.md3e-waapi-sweep > .md3e-yrc-clip > .md3e-yrc-fill,\n.lyric .line.md3e-active .md3e-yrc-word.is-singing.md3e-waapi-sweep > .md3e-yrc-clip > .md3e-yrc-fill,\n.lyric .line[data-md3e-active=\"1\"] .md3e-yrc-word.is-singing.md3e-waapi-sweep > .md3e-yrc-clip > .md3e-yrc-fill {\n  will-change: transform;\n}\n\n.lyric.md3e-clock-driven .line.current:not(.md3e-active):not([data-md3e-active=\"1\"]) .md3e-yrc-word > .md3e-yrc-clip {\n  visibility: hidden;\n}\n\n.lyric .line.current .md3e-yrc-word.is-singing.md3e-waapi-sweep::after,\n.lyric .line.selected .md3e-yrc-word.is-singing.md3e-waapi-sweep::after,\n.lyric .line.md3e-active .md3e-yrc-word.is-singing.md3e-waapi-sweep::after,\n.lyric .line[data-md3e-active=\"1\"] .md3e-yrc-word.is-singing.md3e-waapi-sweep::after {\n  content: none !important;\n  display: none !important;\n}\n\nbody.md3e-glass-theme:not(.md3e-is-playing) .lyric .line .md3e-yrc-word.is-singing,\nbody.md3e-glass-theme:not(.md3e-is-playing) .lyric .line[data-md3e-active=\"1\"] {\n  will-change: auto !important;\n}\n\n/* Balanced + Perf-Boost: Seamless continuous-glow YRC sweep, zero .is-sung::after duplicates & collapsed compositor surfaces */\nbody.md3e-glass-theme.md3e-perf-boost.md3e-vinyl-glass:not(.md3e-glass-deep-frost):not(.md3e-motion-reduced):not(.rnp-lyric-page-open):not(.refined-now-playing) [class*=\"LyricDisplayInnerContainer_\"] .lyric .line.current,\nbody.md3e-glass-theme.md3e-perf-boost.md3e-vinyl-glass:not(.md3e-glass-deep-frost):not(.md3e-motion-reduced):not(.rnp-lyric-page-open):not(.refined-now-playing) [class*=\"LyricDisplayInnerContainer_\"] .lyric .line.selected,\nbody.md3e-glass-theme.md3e-perf-boost.md3e-vinyl-glass:not(.md3e-glass-deep-frost):not(.md3e-motion-reduced):not(.rnp-lyric-page-open):not(.refined-now-playing) [class*=\"LyricDisplayInnerContainer_\"] .lyric .line.md3e-active,\nbody.md3e-glass-theme.md3e-perf-boost.md3e-vinyl-glass:not(.md3e-glass-deep-frost):not(.md3e-motion-reduced):not(.rnp-lyric-page-open):not(.refined-now-playing) [class*=\"LyricDisplayInnerContainer_\"] .lyric .line[data-md3e-active=\"1\"],\nbody.md3e-glass-theme.md3e-perf-boost.md3e-vinyl-glass:not(.md3e-glass-deep-frost):not(.md3e-motion-reduced):not(.rnp-lyric-page-open):not(.refined-now-playing) [class*=\"LyricDefaultPageContainer_\"] .lyric .line.current,\nbody.md3e-glass-theme.md3e-perf-boost.md3e-vinyl-glass:not(.md3e-glass-deep-frost):not(.md3e-motion-reduced):not(.rnp-lyric-page-open):not(.refined-now-playing) [class*=\"LyricDefaultPageContainer_\"] .lyric .line.selected,\nbody.md3e-glass-theme.md3e-perf-boost.md3e-vinyl-glass:not(.md3e-glass-deep-frost):not(.md3e-motion-reduced):not(.rnp-lyric-page-open):not(.refined-now-playing) [class*=\"LyricDefaultPageContainer_\"] .lyric .line.md3e-active,\nbody.md3e-glass-theme.md3e-perf-boost.md3e-vinyl-glass:not(.md3e-glass-deep-frost):not(.md3e-motion-reduced):not(.rnp-lyric-page-open):not(.refined-now-playing) [class*=\"LyricDefaultPageContainer_\"] .lyric .line[data-md3e-active=\"1\"],\nbody.md3e-glass-theme.md3e-perf-boost.md3e-vinyl-glass:not(.md3e-glass-deep-frost):not(.md3e-motion-reduced):not(.rnp-lyric-page-open):not(.refined-now-playing) .lyric-line.active,\nbody.md3e-glass-theme.md3e-perf-boost.md3e-vinyl-glass:not(.md3e-glass-deep-frost):not(.md3e-motion-reduced):not(.rnp-lyric-page-open):not(.refined-now-playing) .lyric-line.current,\nbody.md3e-glass-theme.md3e-perf-boost.md3e-vinyl-glass:not(.md3e-glass-deep-frost):not(.md3e-motion-reduced):not(.rnp-lyric-page-open):not(.refined-now-playing) .lyric-line.md3e-active,\nbody.md3e-glass-theme.md3e-perf-boost.md3e-vinyl-glass:not(.md3e-glass-deep-frost):not(.md3e-motion-reduced):not(.rnp-lyric-page-open):not(.refined-now-playing) .lyric-line[data-md3e-active=\"1\"] {\n  will-change: auto !important;\n}\n\nbody.md3e-glass-theme.md3e-perf-boost:not(.md3e-glass-deep-frost):not(.md3e-motion-reduced) .lyric .line .md3e-yrc-word {\n  transition: transform 320ms cubic-bezier(0.22, 1, 0.36, 1);\n}\n\nbody.md3e-glass-theme.md3e-perf-boost:not(.md3e-glass-deep-frost):not(.md3e-motion-reduced) .lyric .line.current .md3e-yrc-word.is-sung::after,\nbody.md3e-glass-theme.md3e-perf-boost:not(.md3e-glass-deep-frost):not(.md3e-motion-reduced) .lyric .line.selected .md3e-yrc-word.is-sung::after,\nbody.md3e-glass-theme.md3e-perf-boost:not(.md3e-glass-deep-frost):not(.md3e-motion-reduced) .lyric .line.md3e-active .md3e-yrc-word.is-sung::after,\nbody.md3e-glass-theme.md3e-perf-boost:not(.md3e-glass-deep-frost):not(.md3e-motion-reduced) .lyric .line[data-md3e-active=\"1\"] .md3e-yrc-word.is-sung::after {\n  content: none !important;\n  display: none !important;\n}\n\nbody.md3e-glass-theme.md3e-perf-boost:not(.md3e-glass-deep-frost):not(.md3e-motion-reduced) .lyric .line.current .md3e-yrc-word.is-singing,\nbody.md3e-glass-theme.md3e-perf-boost:not(.md3e-glass-deep-frost):not(.md3e-motion-reduced) .lyric .line.selected .md3e-yrc-word.is-singing,\nbody.md3e-glass-theme.md3e-perf-boost:not(.md3e-glass-deep-frost):not(.md3e-motion-reduced) .lyric .line.md3e-active .md3e-yrc-word.is-singing,\nbody.md3e-glass-theme.md3e-perf-boost:not(.md3e-glass-deep-frost):not(.md3e-motion-reduced) .lyric .line[data-md3e-active=\"1\"] .md3e-yrc-word.is-singing {\n  will-change: auto;\n  transform: translateY(-3.6px);\n}\n\nbody.md3e-glass-theme.md3e-perf-boost:not(.md3e-glass-deep-frost):not(.md3e-motion-reduced) .lyric .line.current .md3e-yrc-word.is-singing.is-long-hold,\nbody.md3e-glass-theme.md3e-perf-boost:not(.md3e-glass-deep-frost):not(.md3e-motion-reduced) .lyric .line.selected .md3e-yrc-word.is-singing.is-long-hold,\nbody.md3e-glass-theme.md3e-perf-boost:not(.md3e-glass-deep-frost):not(.md3e-motion-reduced) .lyric .line.md3e-active .md3e-yrc-word.is-singing.is-long-hold,\nbody.md3e-glass-theme.md3e-perf-boost:not(.md3e-glass-deep-frost):not(.md3e-motion-reduced) .lyric .line[data-md3e-active=\"1\"] .md3e-yrc-word.is-singing.is-long-hold {\n  transform: translateY(-4.4px);\n}\n\nbody.md3e-glass-theme.md3e-perf-boost:not(.md3e-glass-deep-frost):not(.md3e-motion-reduced) .lyric .line.current .md3e-yrc-word.is-singing::after,\nbody.md3e-glass-theme.md3e-perf-boost:not(.md3e-glass-deep-frost):not(.md3e-motion-reduced) .lyric .line.selected .md3e-yrc-word.is-singing::after,\nbody.md3e-glass-theme.md3e-perf-boost:not(.md3e-glass-deep-frost):not(.md3e-motion-reduced) .lyric .line.md3e-active .md3e-yrc-word.is-singing::after,\nbody.md3e-glass-theme.md3e-perf-boost:not(.md3e-glass-deep-frost):not(.md3e-motion-reduced) .lyric .line[data-md3e-active=\"1\"] .md3e-yrc-word.is-singing::after {\n  padding: 5px 4px;\n  margin: -5px -4px;\n  text-shadow: 0 0 7px rgba(255, 255, 255, 0.36);\n}\n\nbody.md3e-glass-theme.md3e-perf-boost:not(.md3e-glass-deep-frost):not(.md3e-motion-reduced) .md3e-yrc-fill {\n  text-shadow: 0 0 7px rgba(255, 255, 255, 0.36);\n}\n\nbody.md3e-glass-theme.md3e-perf-boost:not(.md3e-glass-deep-frost):not(.md3e-motion-reduced) .lyric .line.current .md3e-yrc-word.is-sung,\nbody.md3e-glass-theme.md3e-perf-boost:not(.md3e-glass-deep-frost):not(.md3e-motion-reduced) .lyric .line.selected .md3e-yrc-word.is-sung,\nbody.md3e-glass-theme.md3e-perf-boost:not(.md3e-glass-deep-frost):not(.md3e-motion-reduced) .lyric .line.md3e-active .md3e-yrc-word.is-sung,\nbody.md3e-glass-theme.md3e-perf-boost:not(.md3e-glass-deep-frost):not(.md3e-motion-reduced) .lyric .line[data-md3e-active=\"1\"] .md3e-yrc-word.is-sung {\n  color: #ffffff;\n  text-shadow: 0 0 7px rgba(255, 255, 255, 0.36);\n}\n\n/* Beautified Comment View, Track Pill & Similar/Wiki Sub-Tab Glass Cards inside Player Stage */\nbody.md3e-glass-theme.md3e-vinyl-glass:not(.rnp-lyric-page-open):not(.refined-now-playing) .VinylPageContainer_v1ep2mqc [class*=\"TrackInfoContainer_\"] {\n  background: rgba(255, 255, 255, 0.10) !important;\n  -webkit-backdrop-filter: blur(14px) saturate(var(--md3e-glass-saturate)) !important;\n  backdrop-filter: blur(14px) saturate(var(--md3e-glass-saturate)) !important;\n  border: none !important;\n  border-radius: var(--md3e-radius-pill) !important;\n  box-shadow: 0 8px 24px -10px rgba(0, 0, 0, 0.34) !important;\n  transition: background-color 180ms ease, transform 220ms var(--md3e-ease-spring-fast) !important;\n}\n\nbody.md3e-glass-theme.md3e-vinyl-glass:not(.rnp-lyric-page-open):not(.refined-now-playing) .VinylPageContainer_v1ep2mqc [class*=\"TrackInfoContainer_\"]:hover {\n  background: rgba(255, 255, 255, 0.16) !important;\n}\n\nbody.md3e-glass-theme.md3e-perf-boost.md3e-vinyl-glass:not(.md3e-glass-deep-frost):not(.md3e-glass-ultra-fast):not(.rnp-lyric-page-open):not(.refined-now-playing) .VinylPageContainer_v1ep2mqc [class*=\"TrackInfoContainer_\"] {\n  -webkit-backdrop-filter: none !important;\n  backdrop-filter: none !important;\n  background: rgba(255, 255, 255, 0.13) !important;\n}\n\nbody.md3e-glass-theme.md3e-vinyl-glass:not(.rnp-lyric-page-open):not(.refined-now-playing) .VinylPageContainer_v1ep2mqc [class*=\"CommentAreaContainer_\"] {\n  padding: 0 72px 156px 72px !important;\n  gap: 6px !important;\n  box-sizing: border-box !important;\n}\n\nbody.md3e-glass-theme.md3e-vinyl-glass:not(.rnp-lyric-page-open):not(.refined-now-playing) .VinylPageContainer_v1ep2mqc [class*=\"CommentAreaContainer_\"] .comment-count {\n  display: block !important;\n  color: rgba(255, 255, 255, 0.94) !important;\n  font-weight: 700 !important;\n  letter-spacing: 0.01em;\n  margin-top: 24px !important;\n  margin-bottom: 16px !important;\n  padding-top: 4px !important;\n  padding-bottom: 4px !important;\n  line-height: 1.4 !important;\n}\n\nbody.md3e-glass-theme.md3e-vinyl-glass:not(.rnp-lyric-page-open):not(.refined-now-playing) .VinylPageContainer_v1ep2mqc [class*=\"CommentAreaContainer_\"] .comment-count:first-child {\n  margin-top: 6px !important;\n}\n\nbody.md3e-glass-theme.md3e-vinyl-glass:not(.rnp-lyric-page-open):not(.refined-now-playing) .VinylPageContainer_v1ep2mqc .CommentCardWrapper_ck1ls5x,\nbody.md3e-glass-theme.md3e-vinyl-glass:not(.rnp-lyric-page-open):not(.refined-now-playing) .VinylPageContainer_v1ep2mqc .CommentCardWrapper_demo {\n  background: transparent !important;\n  background-color: transparent !important;\n  border: none !important;\n  border-bottom: 1px solid rgba(255, 255, 255, 0.09) !important;\n  border-radius: 0 !important;\n  padding: 20px 4px !important;\n  margin: 0 !important;\n  content-visibility: auto;\n  contain-intrinsic-size: 0 112px;\n  box-shadow: none !important;\n  -webkit-backdrop-filter: none !important;\n  backdrop-filter: none !important;\n  transition: none !important;\n}\n\nbody.md3e-glass-theme.md3e-vinyl-glass:not(.rnp-lyric-page-open):not(.refined-now-playing) .VinylPageContainer_v1ep2mqc .CommentCardWrapper_ck1ls5x:hover,\nbody.md3e-glass-theme.md3e-vinyl-glass:not(.rnp-lyric-page-open):not(.refined-now-playing) .VinylPageContainer_v1ep2mqc .CommentCardWrapper_demo:hover {\n  background: transparent !important;\n  background-color: transparent !important;\n  border: none !important;\n  border-bottom: 1px solid rgba(255, 255, 255, 0.09) !important;\n  box-shadow: none !important;\n}\n\nbody.md3e-glass-theme.md3e-vinyl-glass:not(.rnp-lyric-page-open):not(.refined-now-playing) .VinylPageContainer_v1ep2mqc .CommentCardWrapper_ck1ls5x > :first-child img,\nbody.md3e-glass-theme.md3e-vinyl-glass:not(.rnp-lyric-page-open):not(.refined-now-playing) .VinylPageContainer_v1ep2mqc .CommentCardWrapper_demo > :first-child img {\n  border: none !important;\n  border-radius: 50% !important;\n}\n\nbody.md3e-glass-theme.md3e-vinyl-glass:not(.rnp-lyric-page-open):not(.refined-now-playing) .VinylPageContainer_v1ep2mqc .CommentCardWrapper_ck1ls5x .typography .nickname,\nbody.md3e-glass-theme.md3e-vinyl-glass:not(.rnp-lyric-page-open):not(.refined-now-playing) .VinylPageContainer_v1ep2mqc .CommentCardWrapper_demo .typography .nickname {\n  color: rgba(255, 255, 255, 0.92) !important;\n  font-weight: 600 !important;\n}\n\nbody.md3e-glass-theme.md3e-vinyl-glass:not(.rnp-lyric-page-open):not(.refined-now-playing) .VinylPageContainer_v1ep2mqc .CommentCardWrapper_ck1ls5x .typography .nickname:hover,\nbody.md3e-glass-theme.md3e-vinyl-glass:not(.rnp-lyric-page-open):not(.refined-now-playing) .VinylPageContainer_v1ep2mqc .CommentCardWrapper_demo .typography .nickname:hover {\n  color: rgb(var(--md3e-primary-rgb)) !important;\n}\n\nbody.md3e-glass-theme.md3e-vinyl-glass:not(.rnp-lyric-page-open):not(.refined-now-playing) .VinylPageContainer_v1ep2mqc .CommentCardWrapper_ck1ls5x .typography .comment-content,\nbody.md3e-glass-theme.md3e-vinyl-glass:not(.rnp-lyric-page-open):not(.refined-now-playing) .VinylPageContainer_v1ep2mqc .CommentCardWrapper_demo .typography .comment-content {\n  color: rgba(255, 255, 255, 0.94) !important;\n  line-height: 1.65 !important;\n}\n\nbody.md3e-glass-theme.md3e-vinyl-glass:not(.rnp-lyric-page-open):not(.refined-now-playing) .VinylPageContainer_v1ep2mqc .CommentCardWrapper_ck1ls5x .typography .replay,\nbody.md3e-glass-theme.md3e-vinyl-glass:not(.rnp-lyric-page-open):not(.refined-now-playing) .VinylPageContainer_v1ep2mqc .CommentCardWrapper_demo .typography .replay {\n  background: rgba(255, 255, 255, 0.05) !important;\n  border-left: 2px solid rgba(var(--md3e-primary-rgb), 0.72) !important;\n  border-radius: 0 8px 8px 0 !important;\n  padding: 8px 12px !important;\n  margin: 10px 0 8px !important;\n  color: rgba(255, 255, 255, 0.76) !important;\n}\n\nbody.md3e-glass-theme.md3e-vinyl-glass:not(.rnp-lyric-page-open):not(.refined-now-playing) .VinylPageContainer_v1ep2mqc .CommentCardWrapper_ck1ls5x .typography .footer .text.time,\nbody.md3e-glass-theme.md3e-vinyl-glass:not(.rnp-lyric-page-open):not(.refined-now-playing) .VinylPageContainer_v1ep2mqc .CommentCardWrapper_demo .typography .footer .text.time {\n  color: rgba(255, 255, 255, 0.56) !important;\n}\n\nbody.md3e-glass-theme.md3e-vinyl-glass:not(.rnp-lyric-page-open):not(.refined-now-playing) .VinylPageContainer_v1ep2mqc .CommentCardWrapper_ck1ls5x .typography .footer .comment-operation .icon:hover,\nbody.md3e-glass-theme.md3e-vinyl-glass:not(.rnp-lyric-page-open):not(.refined-now-playing) .VinylPageContainer_v1ep2mqc .CommentCardWrapper_demo .typography .footer .comment-operation .icon:hover {\n  color: rgb(var(--md3e-primary-rgb)) !important;\n}\n\nbody.md3e-glass-theme.md3e-vinyl-glass:not(.rnp-lyric-page-open):not(.refined-now-playing) .VinylPageContainer_v1ep2mqc [class*=\"CommentAreaContainer_\"] .publish {\n  bottom: 108px !important;\n  z-index: 5 !important;\n}\n\nbody.md3e-glass-theme.md3e-vinyl-glass:not(.rnp-lyric-page-open):not(.refined-now-playing) .VinylPageContainer_v1ep2mqc [class*=\"CommentAreaContainer_\"] .publish button,\nbody.md3e-glass-theme.md3e-vinyl-glass:not(.rnp-lyric-page-open):not(.refined-now-playing) .VinylPageContainer_v1ep2mqc [data-testid=\"tid_vinyl_publish_comment_btn\"] {\n  background: rgba(255, 255, 255, 0.14) !important;\n  -webkit-backdrop-filter: blur(20px) saturate(var(--md3e-glass-saturate)) !important;\n  backdrop-filter: blur(20px) saturate(var(--md3e-glass-saturate)) !important;\n  color: rgba(255, 255, 255, 0.94) !important;\n  border: none !important;\n  border-radius: var(--md3e-radius-pill) !important;\n  box-shadow: 0 8px 24px -8px rgba(0, 0, 0, 0.36) !important;\n  transition: background-color 180ms ease, transform 220ms var(--md3e-ease-spring) !important;\n}\n\nbody.md3e-glass-theme.md3e-vinyl-glass:not(.rnp-lyric-page-open):not(.refined-now-playing) .VinylPageContainer_v1ep2mqc [class*=\"CommentAreaContainer_\"] .publish button:hover,\nbody.md3e-glass-theme.md3e-vinyl-glass:not(.rnp-lyric-page-open):not(.refined-now-playing) .VinylPageContainer_v1ep2mqc [data-testid=\"tid_vinyl_publish_comment_btn\"]:hover {\n  background: rgba(255, 255, 255, 0.22) !important;\n  transform: scale(1.03) !important;\n  filter: none !important;\n}\n\nbody.md3e-glass-theme.md3e-perf-boost.md3e-vinyl-glass:not(.md3e-glass-deep-frost):not(.rnp-lyric-page-open):not(.refined-now-playing) .VinylPageContainer_v1ep2mqc [class*=\"CommentAreaContainer_\"] .publish button,\nbody.md3e-glass-theme.md3e-perf-boost.md3e-vinyl-glass:not(.md3e-glass-deep-frost):not(.rnp-lyric-page-open):not(.refined-now-playing) .VinylPageContainer_v1ep2mqc [data-testid=\"tid_vinyl_publish_comment_btn\"] {\n  background: linear-gradient(155deg, rgba(255, 255, 255, 0.22) 0%, rgba(255, 255, 255, 0.14) 100%) !important;\n  border: 1px solid rgba(255, 255, 255, 0.20) !important;\n  -webkit-backdrop-filter: none !important;\n  backdrop-filter: none !important;\n}\n\nbody.md3e-glass-theme.md3e-vinyl-glass:not(.rnp-lyric-page-open):not(.refined-now-playing) .VinylPageContainer_v1ep2mqc [class*=\"ScrollableTabContainer_\"] {\n  padding-top: 6px !important;\n  padding-right: 26px !important;\n  box-sizing: border-box !important;\n}\n\nbody.md3e-glass-theme.md3e-vinyl-glass:not(.rnp-lyric-page-open):not(.refined-now-playing) .VinylPageContainer_v1ep2mqc [class*=\"SimilarSongsCardContainer_\"],\nbody.md3e-glass-theme.md3e-vinyl-glass:not(.rnp-lyric-page-open):not(.refined-now-playing) .VinylPageContainer_v1ep2mqc .IncludeSongCardContainer_i1ky83x,\nbody.md3e-glass-theme.md3e-vinyl-glass:not(.rnp-lyric-page-open):not(.refined-now-playing) .VinylPageContainer_v1ep2mqc [class*=\"BaiKeCardContainer_\"],\nbody.md3e-glass-theme.md3e-vinyl-glass:not(.rnp-lyric-page-open):not(.refined-now-playing) .VinylPageContainer_v1ep2mqc .CollectCardContainer_c163p56w,\nbody.md3e-glass-theme.md3e-vinyl-glass:not(.rnp-lyric-page-open):not(.refined-now-playing) .VinylPageContainer_v1ep2mqc .RcmdCardContainer_r19tcxbq,\nbody.md3e-glass-theme.md3e-vinyl-glass:not(.rnp-lyric-page-open):not(.refined-now-playing) .VinylPageContainer_v1ep2mqc .SongCardContainer_sjzhikc {\n  flex-shrink: 0 !important;\n  overflow: visible !important;\n  background: rgba(255, 255, 255, 0.07) !important;\n  border: none !important;\n  border-radius: 18px !important;\n  box-shadow: 0 8px 24px -12px rgba(0, 0, 0, 0.30) !important;\n}\n\nbody.md3e-glass-theme.md3e-vinyl-glass:not(.rnp-lyric-page-open):not(.refined-now-playing) .VinylPageContainer_v1ep2mqc [class*=\"SimilarSongsCardContainer_\"] {\n  margin-bottom: 28px !important;\n}\n\n\n/* --- 06-animations.css --- */\n/* ==========================================================================\n   06 — MD3E Expressive Keyframes, Ripple, Cursor Glare & Motion Tiers\n   ========================================================================== */\n\n@keyframes md3e-aurora-drift-1 {\n  0% { transform: translate3d(-2%, -2%, 0) scale(1); }\n  100% { transform: translate3d(3%, 2%, 0) scale(1.06); }\n}\n\n@keyframes md3e-kenburns {\n  0% { transform: scale(var(--md3e-bg-overscale)); }\n  100% { transform: translate3d(-1%, -0.8%, 0) scale(calc(var(--md3e-bg-overscale) + 0.05)); }\n}\n\n@keyframes md3e-flow-sweep {\n  0% { transform: translate3d(-120%, 0, 0); }\n  100% { transform: translate3d(260%, 0, 0); }\n}\n\n@keyframes md3e-card-enter {\n  0% {\n    opacity: 0;\n    transform: translate3d(0, 14px, 0) scale(0.96);\n  }\n  100% {\n    opacity: 1;\n    transform: translate3d(0, 0, 0) scale(1);\n  }\n}\n\n@keyframes md3e-fade-in {\n  0% { opacity: 0; }\n  100% { opacity: 1; }\n}\n\n@keyframes md3e-pop-in {\n  0% {\n    margin-top: 8px;\n  }\n  100% {\n    margin-top: 0;\n  }\n}\n\n@keyframes md3e-pop-out {\n  0% {\n    opacity: 1;\n    margin-top: 0;\n  }\n  100% {\n    opacity: 0;\n    margin-top: 4px;\n  }\n}\n\n@keyframes md3e-modal-in {\n  0% {\n    margin-top: 16px;\n  }\n  100% {\n    margin-top: 0;\n  }\n}\n\n@keyframes md3e-modal-out {\n  0% {\n    opacity: 1;\n    margin-top: 0;\n  }\n  100% {\n    opacity: 0;\n    margin-top: 8px;\n  }\n}\n\n@keyframes md3e-sheet-in-right {\n  0% {\n    transform: translate3d(100%, 0, 0);\n  }\n  100% {\n    transform: translate3d(0, 0, 0);\n  }\n}\n\n@keyframes md3e-sheet-out-right {\n  0% {\n    transform: translate3d(0, 0, 0);\n  }\n  100% {\n    transform: translate3d(100%, 0, 0);\n  }\n}\n\n@keyframes md3e-playbar-rise {\n  0% {\n    bottom: -96px;\n  }\n  100% {\n    bottom: 14px;\n  }\n}\n\n@keyframes md3e-playbar-rise-docked {\n  0% {\n    bottom: -84px;\n  }\n  100% {\n    bottom: 0;\n  }\n}\n\n@keyframes md3e-tip-in {\n  0% {\n    opacity: 0;\n    transform: scale(0.94);\n  }\n  100% {\n    opacity: 1;\n    transform: scale(1);\n  }\n}\n\n/* --------------------------------------------------------------------------\n   Unified Expressive Overlay Entrance & Exit Motion (Zero transform/opacity Backdrop Root)\n   -------------------------------------------------------------------------- */\nbody.md3e-glass-theme .cmd-popover-animation-show {\n  animation: md3e-pop-in 220ms var(--md3e-ease-spring-fast) !important;\n}\n\nbody.md3e-glass-theme .cmd-popover-animation-show .cmd-popover-content > * {\n  animation: md3e-fade-in 150ms var(--md3e-ease-effects) both;\n}\n\nbody.md3e-glass-theme .cmd-popover-animation-hide {\n  animation: md3e-pop-out 160ms var(--md3e-ease-effects) both !important;\n}\n\nbody.md3e-glass-theme .cmd-dropdown .cmd-dropdown-wrapper-show,\nbody.md3e-glass-theme div[class*=\"StyledMenu_\"],\nbody.md3e-glass-theme .MenuContainer_mofvt3d,\nbody.md3e-glass-theme [class*=\"SelectPopoverWrapper_\"] .cmd-select-option-list {\n  animation: md3e-pop-in 220ms var(--md3e-ease-spring-fast);\n}\n\nbody.md3e-glass-theme .cmd-modal-content-animate-show {\n  animation: md3e-modal-in 240ms var(--md3e-ease-spring) !important;\n}\n\nbody.md3e-glass-theme .cmd-modal-content-animate-show > * {\n  animation: md3e-fade-in 170ms var(--md3e-ease-effects) both;\n}\n\nbody.md3e-glass-theme .cmd-modal-content-animate-hide {\n  animation: md3e-modal-out 170ms var(--md3e-ease-effects) both !important;\n}\n\nbody.md3e-glass-theme .cmd-sidesheet-animation-content_show_right {\n  animation: md3e-sheet-in-right 240ms cubic-bezier(0.22, 1, 0.36, 1) both !important;\n}\n\nbody.md3e-glass-theme .cmd-sidesheet-animation-content_hide_right {\n  animation: md3e-sheet-out-right 180ms cubic-bezier(0.4, 0, 1, 1) both !important;\n}\n\nbody.md3e-glass-theme .cmd-tooltip-animation-show {\n  animation: md3e-tip-in 160ms var(--md3e-ease-effects) both !important;\n}\n\n/* --------------------------------------------------------------------------\n   Delegated MD3E Spring Ripple\n   -------------------------------------------------------------------------- */\n.md3e-ripple-host {\n  position: absolute;\n  inset: 0;\n  overflow: hidden;\n  border-radius: inherit;\n  pointer-events: none;\n  z-index: 2;\n}\n\n.md3e-ripple {\n  position: absolute;\n  border-radius: 50%;\n  pointer-events: none;\n  background: radial-gradient(\n    circle,\n    rgba(var(--md3e-primary-rgb), 0.34) 0%,\n    rgba(var(--md3e-specular-rgb), 0.20) 55%,\n    rgba(var(--md3e-specular-rgb), 0) 100%\n  );\n  transform: scale(0);\n  opacity: 0.9;\n  will-change: transform, opacity;\n}\n\n/* --------------------------------------------------------------------------\n   Cursor Specular Glare Overlay (Studio Drawer / Playbar only)\n   -------------------------------------------------------------------------- */\nbody.md3e-glare-enabled .md3e-glare-target {\n  position: relative;\n}\n\nbody.md3e-glare-enabled .md3e-glare-target::after {\n  content: \"\";\n  position: absolute;\n  inset: 0;\n  border-radius: inherit;\n  pointer-events: none;\n  z-index: 3;\n  opacity: 0;\n  background: radial-gradient(\n    240px circle at var(--md3e-mx, 50%) var(--md3e-my, 50%),\n    rgba(var(--md3e-specular-rgb), 0.22),\n    rgba(var(--md3e-primary-rgb), 0.10) 40%,\n    transparent 72%\n  );\n  transition: opacity 220ms ease;\n}\n\nbody.md3e-glare-enabled .md3e-glare-target:hover::after {\n  opacity: 1;\n}\n\n/* --------------------------------------------------------------------------\n   Motion Intensity Tiers (Balanced / Reduced)\n   -------------------------------------------------------------------------- */\nbody.md3e-motion-reduced *,\nbody.md3e-motion-reduced *::before,\nbody.md3e-motion-reduced *::after {\n  animation-duration: 0.01ms !important;\n  animation-iteration-count: 1 !important;\n  transition-duration: 120ms !important;\n}\n\nbody.md3e-motion-reduced #md3e-bg-aurora {\n  animation: none !important;\n}\n\nbody.md3e-motion-reduced .md3e-glare-target::after {\n  display: none !important;\n}\n\nbody.md3e-glass-theme.md3e-page-hidden *,\nbody.md3e-glass-theme.md3e-page-hidden *::before,\nbody.md3e-glass-theme.md3e-page-hidden *::after {\n  animation-play-state: paused !important;\n}\n\n\n/* --- 07-studio-ui.css --- */\n/* ==========================================================================\n   07 — MD3E Expressive Glass Control Center, Header Trigger & Toast\n   ========================================================================== */\n\n/* Header Trigger Button Container */\n#md3e-studio-btn-wrap {\n  display: inline-flex !important;\n  align-items: center;\n  justify-content: center;\n  width: 26px;\n  height: 26px;\n  margin: 0;\n  -webkit-app-region: no-drag;\n  flex-shrink: 0;\n  position: relative;\n  z-index: 99;\n}\n\n#md3e-studio-btn {\n  width: 26px;\n  height: 26px;\n  border-radius: 8px;\n  border: 1px solid transparent;\n  background: transparent;\n  color: var(--md3e-on-surface);\n  opacity: 0.82;\n  display: inline-flex;\n  align-items: center;\n  justify-content: center;\n  cursor: pointer;\n  padding: 0;\n  outline: none;\n  transition:\n    background-color 180ms ease,\n    border-color 180ms ease,\n    color 180ms ease,\n    opacity 180ms ease,\n    transform 200ms var(--md3e-ease-spring-fast);\n}\n\n#md3e-studio-btn:hover {\n  background: rgba(var(--md3e-specular-rgb), 0.10);\n  opacity: 1;\n}\n\n#md3e-studio-btn:active {\n  transform: scale(0.94);\n}\n\n#md3e-studio-btn.is-active {\n  background: rgba(var(--md3e-primary-rgb), 0.18);\n  border-color: rgba(var(--md3e-primary-rgb), 0.36);\n  color: rgb(var(--md3e-primary-rgb));\n  opacity: 1;\n}\n\n#md3e-studio-btn svg {\n  width: 15px;\n  height: 15px;\n  display: block;\n}\n\n/* Floating Control Center Panel */\n#md3e-studio-panel {\n  position: fixed;\n  top: 62px;\n  right: 16px;\n  width: 416px;\n  max-width: calc(100vw - 32px);\n  max-height: calc(100vh - 110px);\n  z-index: 99999;\n  display: flex;\n  flex-direction: column;\n  border-radius: 20px;\n  background: linear-gradient(\n    155deg,\n    rgba(var(--md3e-surface-high-rgb), 0.80) 0%,\n    rgba(var(--md3e-surface-rgb), 0.74) 58%,\n    rgba(var(--md3e-surface-lowest-rgb), 0.82) 100%\n  );\n  -webkit-backdrop-filter: blur(24px) saturate(1.42);\n  backdrop-filter: blur(24px) saturate(1.42);\n  border: 1px solid rgba(var(--md3e-specular-rgb), 0.14);\n  box-shadow:\n    inset 0 1px 0 rgba(var(--md3e-specular-rgb), 0.18),\n    0 20px 52px -12px rgba(0, 0, 0, 0.50);\n  color: var(--md3e-on-surface);\n  font-family: \"Segoe UI Variable Text\", \"Segoe UI\", \"Microsoft YaHei UI\", \"Microsoft JhengHei\", system-ui, sans-serif;\n  overflow: hidden;\n  contain: layout paint style;\n  -webkit-app-region: no-drag;\n  opacity: 0;\n  pointer-events: none;\n  transform: translate3d(0, -8px, 0) scale(0.97);\n  transform-origin: top right;\n  transition: opacity 200ms var(--md3e-ease-effects), transform 280ms var(--md3e-ease-spring);\n}\n\n#md3e-studio-panel:not(.is-open) {\n  -webkit-backdrop-filter: none !important;\n  backdrop-filter: none !important;\n}\n\n#md3e-studio-panel * {\n  box-sizing: border-box;\n}\n\n#md3e-studio-panel.is-open {\n  opacity: 1;\n  pointer-events: auto;\n  transform: translate3d(0, 0, 0) scale(1);\n}\n\n/* Vinyl Stage Ambient Adaptation (Dark) */\nbody:not(.md3e-light).md3e-vinyl-open #md3e-studio-panel,\nbody:not(.md3e-light).vinyl-mode #md3e-studio-panel {\n  background:\n    linear-gradient(180deg, rgba(255, 255, 255, 0.06) 0%, rgba(255, 255, 255, 0.015) 100%),\n    linear-gradient(155deg, rgba(var(--md3e-surface-high-rgb), 0.66) 0%, rgba(var(--md3e-surface-rgb), 0.58) 100%);\n  -webkit-backdrop-filter: blur(20px) saturate(1.32);\n  backdrop-filter: blur(20px) saturate(1.32);\n  border-color: rgba(255, 255, 255, 0.15);\n  box-shadow:\n    inset 0 1px 0 rgba(255, 255, 255, 0.16),\n    0 22px 54px -14px rgba(0, 0, 0, 0.44);\n}\n\n/* Header */\n.md3e-studio-header {\n  display: flex;\n  align-items: center;\n  justify-content: space-between;\n  padding: 14px 16px 12px;\n  border-bottom: 1px solid rgba(var(--md3e-specular-rgb), 0.08);\n  flex-shrink: 0;\n}\n\n.md3e-studio-brand {\n  display: flex;\n  align-items: center;\n  gap: 10px;\n}\n\n.md3e-studio-logo {\n  width: 32px;\n  height: 32px;\n  border-radius: 10px;\n  background: rgba(var(--md3e-primary-rgb), 0.14);\n  border: 1px solid rgba(var(--md3e-primary-rgb), 0.24);\n  color: rgb(var(--md3e-primary-rgb));\n  display: flex;\n  align-items: center;\n  justify-content: center;\n  flex-shrink: 0;\n}\n\n.md3e-studio-logo svg {\n  width: 17px;\n  height: 17px;\n  display: block;\n}\n\n.md3e-studio-title {\n  font-size: 15px;\n  font-weight: 600;\n  letter-spacing: 0.01em;\n  line-height: 1.25;\n}\n\n.md3e-studio-subtitle {\n  font-size: 11px;\n  color: rgba(var(--md3e-on-surface-muted-rgb), 0.72);\n  margin-top: 2px;\n}\n\n.md3e-studio-header-actions {\n  display: flex;\n  align-items: center;\n  gap: 4px;\n}\n\n.md3e-icon-btn {\n  width: 28px;\n  height: 28px;\n  border-radius: 8px;\n  border: 1px solid transparent;\n  background: transparent;\n  color: rgba(var(--md3e-on-surface-rgb), 0.82);\n  display: inline-flex;\n  align-items: center;\n  justify-content: center;\n  cursor: pointer;\n  padding: 0;\n  transition: transform 200ms var(--md3e-ease-spring-fast), background-color 160ms ease, color 160ms ease;\n}\n\n.md3e-icon-btn:hover {\n  background: rgba(var(--md3e-specular-rgb), 0.09);\n  color: var(--md3e-on-surface);\n}\n\n.md3e-icon-btn:active {\n  transform: scale(0.92);\n}\n\n/* Inset Segmented Tabs */\n.md3e-studio-tabs {\n  display: grid;\n  grid-template-columns: repeat(4, 1fr);\n  gap: 4px;\n  margin: 10px 16px 2px;\n  padding: 3px;\n  border-radius: 12px;\n  background: rgba(var(--md3e-specular-rgb), 0.06);\n  border: 1px solid rgba(var(--md3e-specular-rgb), 0.08);\n  flex-shrink: 0;\n}\n\n.md3e-tab-btn {\n  border: 1px solid transparent;\n  background: transparent;\n  color: rgba(var(--md3e-on-surface-muted-rgb), 0.84);\n  font-size: 12px;\n  font-weight: 500;\n  padding: 6px 6px;\n  border-radius: 9px;\n  cursor: pointer;\n  transition:\n    background-color 180ms ease,\n    border-color 180ms ease,\n    color 180ms ease,\n    box-shadow 180ms ease;\n}\n\n.md3e-tab-btn:hover:not(.is-active) {\n  background: rgba(var(--md3e-specular-rgb), 0.06);\n  color: var(--md3e-on-surface);\n}\n\n.md3e-tab-btn.is-active {\n  background: rgba(var(--md3e-specular-rgb), 0.14);\n  color: var(--md3e-on-surface);\n  font-weight: 600;\n  border-color: rgba(var(--md3e-specular-rgb), 0.12);\n  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.18);\n}\n\n/* Scrollable Body */\n.md3e-studio-body {\n  padding: 12px 16px 16px;\n  overflow-y: auto;\n  overflow-x: hidden;\n  flex: 1;\n}\n\n.md3e-studio-body::-webkit-scrollbar {\n  width: 6px;\n}\n\n.md3e-studio-body::-webkit-scrollbar-thumb {\n  border-radius: 999px;\n  background: rgba(var(--md3e-specular-rgb), 0.16);\n}\n\n.md3e-studio-body::-webkit-scrollbar-thumb:hover {\n  background: rgba(var(--md3e-specular-rgb), 0.28);\n}\n\n.md3e-tab-pane {\n  display: none;\n}\n\n.md3e-tab-pane.is-active {\n  display: block;\n  animation: md3e-card-enter 260ms var(--md3e-ease-spring) both;\n}\n\n/* Conflict Warning Banner */\n.md3e-banner-warn {\n  display: flex;\n  align-items: flex-start;\n  gap: 9px;\n  padding: 10px 12px;\n  margin-bottom: 10px;\n  border-radius: 12px;\n  background: rgba(245, 158, 11, 0.12);\n  border: 1px solid rgba(245, 158, 11, 0.30);\n  font-size: 12px;\n  line-height: 1.5;\n  color: var(--md3e-on-surface);\n}\n\n.md3e-banner-warn-icon {\n  flex-shrink: 0;\n  margin-top: 2px;\n  color: #f59e0b;\n}\n\n/* Section Card */\n.md3e-card {\n  background: rgba(var(--md3e-specular-rgb), 0.045);\n  border: 1px solid rgba(var(--md3e-specular-rgb), 0.09);\n  border-radius: 14px;\n  padding: 13px 14px;\n  margin-bottom: 10px;\n}\n\n.md3e-card:last-child {\n  margin-bottom: 0;\n}\n\n.md3e-card-title {\n  font-size: 12px;\n  font-weight: 600;\n  letter-spacing: 0.02em;\n  color: rgba(var(--md3e-on-surface-rgb), 0.78);\n  margin-bottom: 10px;\n  display: flex;\n  align-items: center;\n  justify-content: space-between;\n  gap: 8px;\n}\n\n.md3e-section-reset {\n  display: inline-flex;\n  align-items: center;\n  gap: 4px;\n  padding: 2px 8px;\n  border-radius: 6px;\n  border: 1px solid rgba(var(--md3e-specular-rgb), 0.10);\n  background: rgba(var(--md3e-specular-rgb), 0.04);\n  color: rgba(var(--md3e-on-surface-muted-rgb), 0.80);\n  font-size: 11px;\n  font-weight: 500;\n  line-height: 1.4;\n  cursor: pointer;\n  flex-shrink: 0;\n  transition: background-color 160ms ease, border-color 160ms ease, color 160ms ease, transform 160ms var(--md3e-ease-spring-fast);\n}\n\n.md3e-section-reset:hover {\n  background: rgba(var(--md3e-specular-rgb), 0.11);\n  border-color: rgba(var(--md3e-specular-rgb), 0.20);\n  color: var(--md3e-on-surface);\n}\n\n.md3e-section-reset:active {\n  transform: scale(0.94);\n}\n\n.md3e-slider-group {\n  margin-top: 11px;\n  transition: opacity 180ms ease;\n}\n\n.md3e-slider-group.is-disabled {\n  opacity: 0.45;\n  pointer-events: none;\n}\n\n.md3e-subpanel {\n  margin-top: 10px;\n}\n\n.md3e-subpanel.is-hidden {\n  display: none;\n}\n\n.md3e-field-block {\n  margin: 10px 0 11px;\n}\n\n.md3e-field-block:last-child {\n  margin-bottom: 0;\n}\n\n.md3e-field-label {\n  font-size: 12px;\n  color: rgba(var(--md3e-on-surface-muted-rgb), 0.82);\n  margin-bottom: 6px;\n}\n\n/* Live Wallpaper + Scrim Preview Box */\n.md3e-bg-preview-box {\n  position: relative;\n  height: 108px;\n  border-radius: 14px;\n  overflow: hidden;\n  border: 1px solid rgba(var(--md3e-specular-rgb), 0.14);\n  margin-bottom: 10px;\n  background: rgb(var(--md3e-surface-lowest-rgb));\n}\n\n.md3e-bg-preview-img {\n  position: absolute;\n  inset: 0;\n  background-size: cover;\n  background-position: center;\n  filter: blur(var(--md3e-bg-blur)) brightness(var(--md3e-bg-brightness)) saturate(var(--md3e-bg-saturate));\n  transform: scale(1.12);\n}\n\n.md3e-bg-preview-scrim {\n  position: absolute;\n  inset: 0;\n}\n\n.md3e-bg-preview-mock {\n  position: relative;\n  z-index: 2;\n  height: 100%;\n  padding: 10px;\n  display: flex;\n  align-items: flex-end;\n  justify-content: space-between;\n}\n\n.md3e-bg-preview-chip {\n  padding: 4px 10px;\n  border-radius: 999px;\n  background: rgba(var(--md3e-surface-high-rgb), 0.68);\n  -webkit-backdrop-filter: blur(12px);\n  backdrop-filter: blur(12px);\n  border: 1px solid rgba(var(--md3e-specular-rgb), 0.16);\n  font-size: 11px;\n  font-weight: 500;\n  color: var(--md3e-on-surface);\n}\n\n/* Dropzone & Gallery */\n.md3e-dropzone {\n  border: 1px dashed rgba(var(--md3e-primary-rgb), 0.38);\n  border-radius: 11px;\n  padding: 13px 12px;\n  text-align: center;\n  cursor: pointer;\n  background: rgba(var(--md3e-primary-rgb), 0.05);\n  transition: background-color 180ms ease, border-color 180ms ease;\n}\n\n.md3e-dropzone:hover,\n.md3e-dropzone.is-dragover {\n  background: rgba(var(--md3e-primary-rgb), 0.12);\n  border-color: rgba(var(--md3e-primary-rgb), 0.68);\n}\n\n.md3e-dropzone-title {\n  font-size: 12.5px;\n  font-weight: 600;\n}\n\n.md3e-dropzone-hint {\n  font-size: 11px;\n  color: rgba(var(--md3e-on-surface-muted-rgb), 0.76);\n  margin-top: 3px;\n}\n\n.md3e-gallery-grid {\n  display: grid;\n  grid-template-columns: repeat(3, 1fr);\n  gap: 8px;\n  margin-top: 8px;\n}\n\n.md3e-gallery-empty {\n  grid-column: 1 / -1;\n  font-size: 11.5px;\n  color: rgba(var(--md3e-on-surface-muted-rgb), 0.70);\n  padding: 2px 0;\n}\n\n.md3e-gallery-item {\n  position: relative;\n  height: 58px;\n  border-radius: 9px;\n  overflow: hidden;\n  border: 1.5px solid rgba(var(--md3e-specular-rgb), 0.14);\n  cursor: pointer;\n  background-size: cover;\n  background-position: center;\n  transition: transform 200ms var(--md3e-ease-spring-fast), border-color 180ms ease, box-shadow 180ms ease;\n}\n\n.md3e-gallery-item:hover {\n  transform: scale(1.03);\n}\n\n.md3e-gallery-item.is-active {\n  border-color: rgb(var(--md3e-primary-rgb));\n  box-shadow: 0 0 0 2px rgba(var(--md3e-primary-rgb), 0.28);\n}\n\n.md3e-gallery-del {\n  position: absolute;\n  top: 4px;\n  right: 4px;\n  width: 18px;\n  height: 18px;\n  border-radius: 50%;\n  border: none;\n  background: rgba(0, 0, 0, 0.64);\n  color: #fff;\n  font-size: 11px;\n  line-height: 18px;\n  text-align: center;\n  cursor: pointer;\n  opacity: 0;\n  transition: opacity 160ms ease, background-color 160ms ease;\n}\n\n.md3e-gallery-item:hover .md3e-gallery-del {\n  opacity: 1;\n}\n\n.md3e-gallery-del:hover {\n  background: #dc2626;\n}\n\n/* Compact Segmented Control */\n.md3e-seg-row {\n  display: flex;\n  gap: 3px;\n  padding: 3px;\n  border-radius: 10px;\n  background: rgba(var(--md3e-specular-rgb), 0.045);\n  border: 1px solid rgba(var(--md3e-specular-rgb), 0.07);\n}\n\n.md3e-seg-btn {\n  flex: 1;\n  min-width: 0;\n  padding: 6px 8px;\n  border-radius: 7px;\n  border: 1px solid transparent;\n  background: transparent;\n  color: rgba(var(--md3e-on-surface-muted-rgb), 0.86);\n  font-size: 12px;\n  font-weight: 500;\n  cursor: pointer;\n  text-align: center;\n  white-space: nowrap;\n  transition: background-color 160ms ease, border-color 160ms ease, color 160ms ease;\n}\n\n.md3e-seg-btn:hover:not(.is-active) {\n  background: rgba(var(--md3e-specular-rgb), 0.07);\n  color: var(--md3e-on-surface);\n}\n\n.md3e-seg-btn.is-active {\n  background: rgba(var(--md3e-primary-rgb), 0.20);\n  border-color: rgba(var(--md3e-primary-rgb), 0.38);\n  color: var(--md3e-on-surface);\n  font-weight: 600;\n}\n\n/* Sleek Range Slider */\n.md3e-slider-row {\n  margin-bottom: 11px;\n}\n\n.md3e-slider-row:last-child {\n  margin-bottom: 0;\n}\n\n.md3e-slider-head {\n  display: flex;\n  justify-content: space-between;\n  align-items: center;\n  font-size: 12.5px;\n  margin-bottom: 6px;\n}\n\n.md3e-slider-val {\n  font-size: 11px;\n  font-weight: 600;\n  padding: 2px 7px;\n  border-radius: 6px;\n  background: rgba(var(--md3e-specular-rgb), 0.08);\n  color: rgba(var(--md3e-on-surface-rgb), 0.92);\n  font-variant-numeric: tabular-nums;\n}\n\n.md3e-range {\n  -webkit-appearance: none;\n  appearance: none;\n  width: 100%;\n  height: 4px;\n  border-radius: 999px;\n  background: linear-gradient(\n    to right,\n    rgb(var(--md3e-primary-rgb)) 0%,\n    rgb(var(--md3e-primary-rgb)) var(--md3e-pct, 50%),\n    rgba(var(--md3e-specular-rgb), 0.16) var(--md3e-pct, 50%),\n    rgba(var(--md3e-specular-rgb), 0.16) 100%\n  );\n  outline: none;\n  cursor: pointer;\n}\n\n.md3e-range::-webkit-slider-thumb {\n  -webkit-appearance: none;\n  appearance: none;\n  width: 14px;\n  height: 14px;\n  border-radius: 50%;\n  background: #ffffff;\n  border: 2px solid rgb(var(--md3e-primary-rgb));\n  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.35);\n  cursor: pointer;\n  transition: transform 180ms var(--md3e-ease-spring);\n}\n\n.md3e-range::-webkit-slider-thumb:hover {\n  transform: scale(1.16);\n}\n\n/* Hairline-Divided Switch Rows */\n.md3e-switch-list {\n  display: flex;\n  flex-direction: column;\n}\n\n.md3e-switch-row {\n  display: flex;\n  align-items: center;\n  justify-content: space-between;\n  padding: 8px 0;\n  gap: 12px;\n}\n\n.md3e-switch-row + .md3e-switch-row {\n  border-top: 1px solid rgba(var(--md3e-specular-rgb), 0.07);\n}\n\n.md3e-switch-row:first-child {\n  padding-top: 2px;\n}\n\n.md3e-switch-row:last-child {\n  padding-bottom: 2px;\n}\n\n.md3e-switch-label {\n  font-size: 12.5px;\n  font-weight: 500;\n}\n\n.md3e-switch-desc {\n  font-size: 11px;\n  color: rgba(var(--md3e-on-surface-muted-rgb), 0.72);\n  margin-top: 2px;\n  line-height: 1.35;\n}\n\n.md3e-switch {\n  -webkit-appearance: none;\n  appearance: none;\n  position: relative;\n  width: 38px;\n  height: 22px;\n  border-radius: 999px;\n  background: rgba(var(--md3e-specular-rgb), 0.16);\n  border: 1px solid rgba(var(--md3e-specular-rgb), 0.18);\n  cursor: pointer;\n  flex-shrink: 0;\n  outline: none;\n  transition: background-color 180ms ease, border-color 180ms ease;\n}\n\n.md3e-switch::after {\n  content: \"\";\n  position: absolute;\n  top: 2px;\n  left: 2px;\n  width: 16px;\n  height: 16px;\n  border-radius: 50%;\n  background: rgba(var(--md3e-on-surface-rgb), 0.90);\n  transition: transform 240ms var(--md3e-ease-spring), background-color 180ms ease;\n}\n\n.md3e-switch:checked {\n  background: rgb(var(--md3e-primary-rgb));\n  border-color: rgb(var(--md3e-primary-rgb));\n}\n\n.md3e-switch:checked::after {\n  transform: translateX(16px);\n  background: var(--md3e-on-primary);\n}\n\n/* Preset Color Grid & Custom Color Row */\n.md3e-preset-grid {\n  display: grid;\n  grid-template-columns: repeat(4, 1fr);\n  gap: 7px;\n}\n\n.md3e-preset-card {\n  position: relative;\n  border-radius: 10px;\n  padding: 8px 6px;\n  border: 1px solid rgba(var(--md3e-specular-rgb), 0.10);\n  background: rgba(var(--md3e-specular-rgb), 0.04);\n  cursor: pointer;\n  display: flex;\n  flex-direction: column;\n  align-items: center;\n  gap: 6px;\n  transition: transform 200ms var(--md3e-ease-spring-fast), border-color 160ms ease, background-color 160ms ease;\n}\n\n.md3e-preset-card:hover {\n  transform: translateY(-1px);\n  background: rgba(var(--md3e-specular-rgb), 0.09);\n}\n\n.md3e-preset-card.is-active {\n  border-color: rgba(var(--md3e-primary-rgb), 0.65);\n  background: rgba(var(--md3e-primary-rgb), 0.16);\n}\n\n.md3e-preset-swatch {\n  width: 24px;\n  height: 24px;\n  border-radius: 50%;\n  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.28), inset 0 1px 0 rgba(255, 255, 255, 0.35);\n}\n\n.md3e-preset-name {\n  font-size: 11px;\n  font-weight: 500;\n  text-align: center;\n  color: var(--md3e-on-surface);\n}\n\n.md3e-color-picker-row {\n  margin-top: 10px;\n  padding: 8px 10px;\n  border-radius: 10px;\n  border: 1px solid rgba(var(--md3e-specular-rgb), 0.08);\n  background: rgba(var(--md3e-specular-rgb), 0.035);\n  display: flex;\n  align-items: center;\n  justify-content: space-between;\n  transition: border-color 180ms ease, background-color 180ms ease;\n}\n\n.md3e-color-picker-row.is-active {\n  border-color: rgba(var(--md3e-primary-rgb), 0.45);\n  background: rgba(var(--md3e-primary-rgb), 0.10);\n}\n\n.md3e-color-picker-label {\n  font-size: 12px;\n  font-weight: 500;\n}\n\n.md3e-color-picker-controls {\n  display: flex;\n  align-items: center;\n  gap: 8px;\n}\n\n.md3e-color-input {\n  width: 28px;\n  height: 22px;\n  padding: 0;\n  border: 1px solid rgba(var(--md3e-specular-rgb), 0.22);\n  border-radius: 6px;\n  background: transparent;\n  cursor: pointer;\n  overflow: hidden;\n}\n\n.md3e-color-input::-webkit-color-swatch-wrapper {\n  padding: 0;\n}\n\n.md3e-color-input::-webkit-color-swatch {\n  border: none;\n  border-radius: 5px;\n}\n\n.md3e-color-hex {\n  font-size: 11.5px;\n  color: rgba(var(--md3e-on-surface-muted-rgb), 0.82);\n  font-family: ui-monospace, SFMono-Regular, Consolas, monospace;\n}\n\n/* Text Input & Action Buttons */\n.md3e-input-row {\n  display: flex;\n  gap: 6px;\n}\n\n.md3e-action-row {\n  display: grid;\n  grid-template-columns: repeat(2, 1fr);\n  gap: 8px;\n}\n\n.md3e-input {\n  flex: 1;\n  min-width: 0;\n  padding: 7px 11px;\n  border-radius: 9px;\n  border: 1px solid rgba(var(--md3e-specular-rgb), 0.14);\n  background: rgba(var(--md3e-surface-lowest-rgb), 0.42);\n  color: var(--md3e-on-surface);\n  font-size: 12px;\n  outline: none;\n  transition: border-color 160ms ease;\n}\n\n.md3e-input:focus {\n  border-color: rgba(var(--md3e-primary-rgb), 0.72);\n}\n\n.md3e-btn {\n  padding: 7px 14px;\n  border-radius: 9px;\n  border: 1px solid rgba(var(--md3e-specular-rgb), 0.14);\n  background: rgba(var(--md3e-specular-rgb), 0.08);\n  color: var(--md3e-on-surface);\n  font-size: 12px;\n  font-weight: 500;\n  cursor: pointer;\n  text-align: center;\n  white-space: nowrap;\n  transition: transform 180ms var(--md3e-ease-spring-fast), background-color 160ms ease, border-color 160ms ease;\n}\n\n.md3e-btn:hover {\n  background: rgba(var(--md3e-specular-rgb), 0.14);\n}\n\n.md3e-btn:active {\n  transform: scale(0.96);\n}\n\n.md3e-btn-primary {\n  background: rgb(var(--md3e-primary-rgb));\n  color: var(--md3e-on-primary);\n  border-color: transparent;\n  font-weight: 600;\n}\n\n.md3e-btn-primary:hover {\n  background: rgba(var(--md3e-primary-rgb), 0.88);\n}\n\n/* Floating Glass Toast */\n#md3e-toast {\n  position: fixed;\n  left: 50%;\n  bottom: 108px;\n  transform: translate3d(-50%, 10px, 0) scale(0.96);\n  z-index: 100000;\n  padding: 9px 18px;\n  border-radius: 999px;\n  background: rgba(var(--md3e-surface-high-rgb), 0.86);\n  -webkit-backdrop-filter: blur(18px) saturate(1.4);\n  backdrop-filter: blur(18px) saturate(1.4);\n  border: 1px solid rgba(var(--md3e-specular-rgb), 0.18);\n  box-shadow: 0 10px 28px rgba(0, 0, 0, 0.36);\n  color: var(--md3e-on-surface);\n  font-size: 12.5px;\n  font-weight: 500;\n  pointer-events: none;\n  opacity: 0;\n  transition: opacity 180ms ease, transform 240ms var(--md3e-ease-spring), visibility 0ms linear 180ms;\n}\n\n#md3e-toast.is-visible {\n  visibility: visible;\n  opacity: 1;\n  transform: translate3d(-50%, 0, 0) scale(1);\n  transition: opacity 180ms ease, transform 240ms var(--md3e-ease-spring), visibility 0ms;\n}\n\n#md3e-toast:not(.is-visible) {\n  visibility: hidden;\n  -webkit-backdrop-filter: none !important;\n  backdrop-filter: none !important;\n}\n\n/* Light Mode Parity */\nbody.md3e-light #md3e-studio-panel {\n  background: linear-gradient(\n    155deg,\n    rgba(var(--md3e-surface-high-rgb), 0.88) 0%,\n    rgba(var(--md3e-surface-rgb), 0.84) 60%,\n    rgba(var(--md3e-surface-lowest-rgb), 0.90) 100%\n  );\n  border-color: rgba(15, 23, 42, 0.12);\n  box-shadow:\n    inset 0 1px 0 rgba(255, 255, 255, 0.80),\n    0 20px 48px -12px rgba(15, 23, 42, 0.22);\n}\n\nbody.md3e-light .md3e-studio-header {\n  border-bottom-color: rgba(15, 23, 42, 0.08);\n}\n\nbody.md3e-light .md3e-studio-tabs {\n  background: rgba(15, 23, 42, 0.05);\n  border-color: rgba(15, 23, 42, 0.07);\n}\n\nbody.md3e-light .md3e-tab-btn.is-active {\n  background: rgba(255, 255, 255, 0.86);\n  border-color: rgba(15, 23, 42, 0.08);\n  box-shadow: 0 1px 4px rgba(15, 23, 42, 0.10);\n}\n\nbody.md3e-light .md3e-card {\n  background: rgba(255, 255, 255, 0.44);\n  border-color: rgba(15, 23, 42, 0.08);\n}\n\nbody.md3e-light .md3e-section-reset {\n  border-color: rgba(15, 23, 42, 0.10);\n  background: rgba(15, 23, 42, 0.04);\n  color: rgba(15, 23, 42, 0.68);\n}\n\nbody.md3e-light .md3e-section-reset:hover {\n  border-color: rgba(15, 23, 42, 0.18);\n  background: rgba(15, 23, 42, 0.09);\n  color: rgba(15, 23, 42, 0.94);\n}\n\nbody.md3e-light .md3e-bg-preview-box {\n  border-color: rgba(15, 23, 42, 0.12);\n}\n\nbody.md3e-light .md3e-bg-preview-chip {\n  background: rgba(255, 255, 255, 0.78);\n  border-color: rgba(15, 23, 42, 0.10);\n}\n\nbody.md3e-light .md3e-seg-row {\n  background: rgba(15, 23, 42, 0.045);\n  border-color: rgba(15, 23, 42, 0.07);\n}\n\nbody.md3e-light .md3e-seg-btn.is-active {\n  background: rgba(var(--md3e-primary-rgb), 0.14);\n  border-color: rgba(var(--md3e-primary-rgb), 0.34);\n}\n\nbody.md3e-light .md3e-input {\n  background: rgba(255, 255, 255, 0.72);\n  border-color: rgba(15, 23, 42, 0.14);\n}\n\nbody.md3e-light .md3e-slider-val {\n  background: rgba(15, 23, 42, 0.06);\n}\n\nbody.md3e-light .md3e-range {\n  background: linear-gradient(\n    to right,\n    rgb(var(--md3e-primary-rgb)) 0%,\n    rgb(var(--md3e-primary-rgb)) var(--md3e-pct, 50%),\n    rgba(15, 23, 42, 0.14) var(--md3e-pct, 50%),\n    rgba(15, 23, 42, 0.14) 100%\n  );\n}\n\nbody.md3e-light .md3e-switch:not(:checked) {\n  background: rgba(15, 23, 42, 0.16);\n  border-color: rgba(15, 23, 42, 0.14);\n}\n\nbody.md3e-light .md3e-switch:checked {\n  background: rgb(var(--md3e-primary-rgb));\n  border-color: rgb(var(--md3e-primary-rgb));\n}\n\nbody.md3e-light .md3e-switch::after {\n  background: #ffffff;\n  box-shadow: 0 1px 3px rgba(15, 23, 42, 0.22);\n}\n\nbody.md3e-light .md3e-switch:checked::after {\n  background: var(--md3e-on-primary);\n}\n\nbody.md3e-light .md3e-preset-card:not(.is-active) {\n  background: rgba(255, 255, 255, 0.42);\n  border-color: rgba(15, 23, 42, 0.08);\n}\n\nbody.md3e-light .md3e-color-picker-row:not(.is-active) {\n  background: rgba(255, 255, 255, 0.42);\n  border-color: rgba(15, 23, 42, 0.08);\n}\n\nbody.md3e-light .md3e-btn {\n  background: rgba(15, 23, 42, 0.06);\n  border-color: rgba(15, 23, 42, 0.12);\n}\n\nbody.md3e-light .md3e-btn-primary {\n  background: rgb(var(--md3e-primary-rgb));\n  border-color: transparent;\n}\n\nbody.md3e-light #md3e-toast {\n  background: rgba(255, 255, 255, 0.90);\n  border-color: rgba(15, 23, 42, 0.12);\n  box-shadow: 0 10px 28px rgba(15, 23, 42, 0.16);\n}\n\n/* Perf-Boost (Balanced) iGPU blur tuning & strip nested header double-blur */\nbody.md3e-perf-boost:not(.md3e-glass-deep-frost):not(.md3e-glass-ultra-fast) #md3e-studio-panel {\n  -webkit-backdrop-filter: blur(12px) saturate(1.36);\n  backdrop-filter: blur(12px) saturate(1.36);\n}\n\nbody.md3e-perf-boost.md3e-vinyl-open:not(.md3e-glass-deep-frost):not(.md3e-glass-ultra-fast) #md3e-studio-panel,\nbody.md3e-perf-boost.vinyl-mode:not(.md3e-glass-deep-frost):not(.md3e-glass-ultra-fast) #md3e-studio-panel {\n  -webkit-backdrop-filter: none;\n  backdrop-filter: none;\n  background: linear-gradient(\n    160deg,\n    rgba(var(--md3e-surface-high-rgb), 0.88) 0%,\n    rgba(var(--md3e-surface-rgb), 0.82) 55%,\n    rgba(var(--md3e-surface-lowest-rgb), 0.90) 100%\n  );\n}\n\nbody.md3e-perf-boost:not(.md3e-glass-deep-frost):not(.md3e-glass-ultra-fast) .md3e-studio-header,\nbody.md3e-perf-boost:not(.md3e-glass-deep-frost):not(.md3e-glass-ultra-fast) .md3e-bg-preview-chip {\n  -webkit-backdrop-filter: none;\n  backdrop-filter: none;\n}\n\nbody.md3e-perf-boost:not(.md3e-glass-deep-frost):not(.md3e-glass-ultra-fast) #md3e-toast {\n  -webkit-backdrop-filter: blur(10px) saturate(1.32);\n  backdrop-filter: blur(10px) saturate(1.32);\n}\n\n/* Ultra-Fast Glass Mode (Zero Backdrop Blur) */\nbody.md3e-glass-ultra-fast #md3e-studio-panel {\n  -webkit-backdrop-filter: none;\n  backdrop-filter: none;\n  background: rgba(var(--md3e-surface-rgb), 0.94);\n}\n\nbody.md3e-glass-ultra-fast .md3e-bg-preview-chip,\nbody.md3e-glass-ultra-fast #md3e-toast {\n  -webkit-backdrop-filter: none;\n  backdrop-filter: none;\n  background: rgba(var(--md3e-surface-high-rgb), 0.94);\n}\n\nbody.md3e-light.md3e-glass-ultra-fast #md3e-studio-panel,\nbody.md3e-light.md3e-glass-ultra-fast #md3e-toast {\n  background: rgba(248, 250, 255, 0.96);\n}\n";
+  var cssBundle = "/* --- 00-tokens.css --- */\n/* ==========================================================================\n   MD3E Expressive Glass — Design Tokens & Physics Curves (Chromium 91 Safe)\n   ========================================================================== */\n\n@property --colorSecondary1_1 {\n  syntax: '<color>';\n  inherits: true;\n  initial-value: rgb(168, 140, 255);\n}\n\n@property --colorSecondary1_2 {\n  syntax: '<color>';\n  inherits: true;\n  initial-value: rgb(168, 140, 255);\n}\n\n:root,\nhtml.md3e-glass-active {\n  /* MD3E Expressive Spring & Effects Easing */\n  --md3e-ease-spring-fast: cubic-bezier(0.38, 1.28, 0.28, 1);\n  --md3e-ease-spring: cubic-bezier(0.34, 1.32, 0.26, 1);\n  --md3e-ease-spring-slow: cubic-bezier(0.28, 1.22, 0.22, 1);\n  --md3e-ease-effects: cubic-bezier(0.2, 0, 0, 1);\n  --md3e-ease-standard: cubic-bezier(0.2, 0, 0, 1);\n  --md3e-vinyl-motion-dur: 320ms;\n  --md3e-vinyl-motion-ease: ease;\n\n  /* Corner Radii (scaled dynamically by cornerStyle class) */\n  --md3e-radius-scale: 1;\n  --md3e-radius-xs: calc(8px * var(--md3e-radius-scale));\n  --md3e-radius-sm: calc(12px * var(--md3e-radius-scale));\n  --md3e-radius-md: calc(16px * var(--md3e-radius-scale));\n  --md3e-radius-lg: calc(22px * var(--md3e-radius-scale));\n  --md3e-radius-xl: calc(28px * var(--md3e-radius-scale));\n  --md3e-radius-pill: 9999px;\n\n  /* Dynamic MD3E Palette Defaults (overridden by color-engine.js) */\n  --md3e-primary-rgb: 168, 140, 255;\n  --md3e-primary: rgb(var(--md3e-primary-rgb));\n  --md3e-on-primary-rgb: 26, 16, 56;\n  --md3e-on-primary: rgb(var(--md3e-on-primary-rgb));\n  --md3e-primary-container-rgb: 74, 52, 138;\n  --md3e-primary-container: rgb(var(--md3e-primary-container-rgb));\n  --md3e-on-primary-container-rgb: 238, 228, 255;\n  --md3e-on-primary-container: rgb(var(--md3e-on-primary-container-rgb));\n\n  --md3e-secondary-rgb: 204, 188, 240;\n  --md3e-secondary: rgb(var(--md3e-secondary-rgb));\n  --md3e-tertiary-rgb: 247, 138, 198;\n  --md3e-tertiary: rgb(var(--md3e-tertiary-rgb));\n\n  --md3e-surface-rgb: 22, 20, 34;\n  --md3e-surface-lowest-rgb: 14, 12, 22;\n  --md3e-surface-high-rgb: 36, 33, 54;\n  --md3e-on-surface-rgb: 242, 239, 250;\n  --md3e-on-surface: rgb(var(--md3e-on-surface-rgb));\n  --md3e-on-surface-muted-rgb: 196, 190, 214;\n\n  /* Glassmorphism Parameters (live updated by config) */\n  --md3e-glass-blur: 10px;\n  --md3e-glass-blur-sm: 14px;\n  --md3e-glass-blur-md: 18px;\n  --md3e-glass-blur-lg: 24px;\n  --md3e-glass-blur-xl: 26px;\n  --md3e-glass-alpha: 0.52;\n  --md3e-glass-alpha-high: 0.68;\n  --md3e-glass-alpha-low: 0.30;\n  --md3e-glass-saturate: 1.15;\n  --md3e-glass-border-alpha: 0.032;\n  --md3e-glass-specular-alpha: 0.045;\n  --md3e-glass-tint-alpha: 0.16;\n  --md3e-specular-rgb: 255, 255, 255;\n\n  /* Background & Scrim Parameters */\n  --md3e-bg-blur: 14px;\n  --md3e-bg-brightness: 0.88;\n  --md3e-bg-saturate: 1.15;\n  --md3e-bg-overscale: 1.09;\n  --md3e-bg-fit: cover;\n  --md3e-bg-pos: center center;\n  --md3e-scrim-opacity: 0.46;\n  --md3e-scrim-rgb: 6, 8, 14;\n\n  /* Derived Glass Composite Surfaces */\n  --md3e-glass-bg: rgba(var(--md3e-surface-rgb), var(--md3e-glass-alpha));\n  --md3e-glass-bg-high: rgba(var(--md3e-surface-high-rgb), var(--md3e-glass-alpha-high));\n  --md3e-glass-bg-low: rgba(var(--md3e-surface-rgb), var(--md3e-glass-alpha-low));\n  --md3e-glass-border: 1px solid rgba(var(--md3e-specular-rgb), var(--md3e-glass-border-alpha));\n  --md3e-glass-highlight: inset 0 1px 0 rgba(var(--md3e-specular-rgb), var(--md3e-glass-specular-alpha));\n  --md3e-glass-shadow: 0 8px 22px -8px rgba(0, 0, 0, 0.30), 0 2px 8px -2px rgba(0, 0, 0, 0.16);\n  --md3e-glass-shadow-float: 0 14px 34px -10px rgba(0, 0, 0, 0.40), 0 0 24px -6px rgba(var(--md3e-primary-rgb), 0.26);\n\n  --md3e-bottombar-clearance: 108px;\n}\n\nhtml.md3e-glass-active body.md3e-corner-compact {\n  --md3e-radius-scale: 0.72;\n}\n\nhtml.md3e-glass-active body.md3e-corner-expressive {\n  --md3e-radius-scale: 1;\n}\n\nhtml.md3e-glass-active body.md3e-corner-ultra {\n  --md3e-radius-scale: 1.28;\n}\n\nhtml.md3e-glass-active body.md3e-light {\n  --md3e-specular-rgb: 255, 255, 255;\n  --md3e-glass-shadow: 0 10px 30px -8px rgba(18, 22, 36, 0.16), 0 2px 10px -2px rgba(18, 22, 36, 0.08);\n  --md3e-glass-shadow-float: 0 16px 38px -10px rgba(18, 22, 36, 0.22), 0 0 26px -6px rgba(var(--md3e-primary-rgb), 0.28);\n}\n\n\n/* --- 01-background.css --- */\n/* ==========================================================================\n   01 — Custom Wallpaper Stage, Blur, Dark Overlay Scrim & MD3E Aurora Mesh\n   ========================================================================== */\n\n#md3e-bg-stage {\n  position: fixed;\n  inset: 0;\n  z-index: 0;\n  pointer-events: none;\n  overflow: hidden;\n  contain: strict;\n  transform: translate3d(0, 0, 0);\n  background: rgb(var(--md3e-surface-lowest-rgb));\n  transition: background-color 420ms var(--md3e-ease-effects);\n}\n\n#md3e-bg-aurora {\n  position: absolute;\n  inset: -6%;\n  pointer-events: none;\n  opacity: 0.96;\n  filter: var(--md3e-aurora-filter, brightness(var(--md3e-aurora-brightness, 1)));\n  transition: filter 220ms var(--md3e-ease-effects);\n}\n\n.md3e-fluid-canvas {\n  position: absolute;\n  inset: 0;\n  width: 100%;\n  height: 100%;\n  display: block;\n  pointer-events: none;\n  z-index: 1;\n}\n\n#md3e-bg-aurora.is-webgl-fluid {\n  filter: none !important;\n}\n\n#md3e-bg-aurora.is-webgl-fluid .md3e-aurora-layer,\n#md3e-bg-aurora.is-webgl-fluid .md3e-aurora-orb {\n  display: none !important;\n}\n\n.md3e-aurora-layer {\n  position: absolute;\n  inset: 0;\n  pointer-events: none;\n  opacity: 0;\n  transition: opacity 560ms var(--md3e-ease-effects);\n}\n\n.md3e-aurora-layer.is-a {\n  background:\n    radial-gradient(ellipse 68% 58% at 18% 20%, rgba(var(--md3e-primary-rgb), 0.56) 0%, rgba(var(--md3e-primary-rgb), 0) 70%),\n    radial-gradient(ellipse 60% 54% at 86% 24%, rgba(var(--md3e-tertiary-rgb), 0.44) 0%, rgba(var(--md3e-tertiary-rgb), 0) 72%),\n    radial-gradient(ellipse 70% 56% at 52% 90%, rgba(var(--md3e-secondary-rgb), 0.36) 0%, rgba(var(--md3e-secondary-rgb), 0) 72%);\n}\n\n.md3e-aurora-layer.is-active {\n  opacity: 1;\n}\n\nbody.md3e-aurora-dynamic .md3e-aurora-layer.is-active {\n  opacity: 0;\n}\n\n.md3e-aurora-orb {\n  position: absolute;\n  pointer-events: none;\n  opacity: 0.92;\n  background-size: 100% 100% !important;\n  background-repeat: no-repeat !important;\n  transform: translate3d(0, 0, 0) scale(1);\n  transition: opacity 460ms var(--md3e-ease-effects);\n}\n\n#md3e-bg-aurora.is-orb-swapping .md3e-aurora-orb {\n  opacity: 0 !important;\n  transition: opacity 220ms ease !important;\n}\n\nbody:not(.md3e-aurora-dynamic) #md3e-bg-aurora .md3e-aurora-orb {\n  display: none !important;\n}\n\nbody.md3e-aurora-dynamic .md3e-aurora-orb {\n  will-change: transform;\n}\n\n.md3e-aurora-orb.is-1 {\n  width: 104%;\n  height: 84%;\n  top: -18%;\n  left: -20%;\n  background: radial-gradient(\n    ellipse closest-side at 50% 50%,\n    rgba(var(--md3e-primary-rgb), 0.64) 0%,\n    rgba(var(--md3e-primary-rgb), 0.32) 36%,\n    rgba(var(--md3e-primary-rgb), 0.09) 70%,\n    rgba(var(--md3e-primary-rgb), 0) 100%\n  );\n}\n\n.md3e-aurora-orb.is-2 {\n  width: 96%;\n  height: 82%;\n  top: -16%;\n  right: -20%;\n  background: radial-gradient(\n    ellipse closest-side at 50% 50%,\n    rgba(var(--md3e-tertiary-rgb), 0.56) 0%,\n    rgba(var(--md3e-tertiary-rgb), 0.26) 36%,\n    rgba(var(--md3e-tertiary-rgb), 0.07) 70%,\n    rgba(var(--md3e-tertiary-rgb), 0) 100%\n  );\n}\n\n.md3e-aurora-orb.is-3 {\n  width: 108%;\n  height: 82%;\n  bottom: -22%;\n  left: -2%;\n  background: radial-gradient(\n    ellipse closest-side at 50% 50%,\n    rgba(var(--md3e-secondary-rgb), 0.50) 0%,\n    rgba(var(--md3e-secondary-rgb), 0.22) 36%,\n    rgba(var(--md3e-secondary-rgb), 0.06) 70%,\n    rgba(var(--md3e-secondary-rgb), 0) 100%\n  );\n}\n\n.md3e-aurora-orb.is-gpu-scaled {\n  width: 160px;\n  height: 128px;\n  margin-left: -80px;\n  margin-top: -64px;\n  right: auto;\n  bottom: auto;\n  transform-origin: center center;\n  background-size: 100% 100%;\n  background-repeat: no-repeat;\n}\n\n.md3e-aurora-orb.is-1.is-gpu-scaled {\n  left: 32%;\n  top: 24%;\n}\n\n.md3e-aurora-orb.is-2.is-gpu-scaled {\n  left: 72%;\n  top: 25%;\n}\n\n.md3e-aurora-orb.is-3.is-gpu-scaled {\n  left: 52%;\n  top: 81%;\n}\n\nbody.md3e-light #md3e-bg-aurora .md3e-aurora-orb {\n  opacity: 0.58;\n}\n\n/* Stop rendering aurora mesh completely when a wallpaper image is active */\nbody.md3e-has-wallpaper #md3e-bg-aurora {\n  display: none !important;\n  animation: none !important;\n}\n\n.md3e-bg-layer {\n  position: absolute;\n  inset: 0;\n  z-index: 0;\n  background-position: var(--md3e-bg-pos);\n  background-size: var(--md3e-bg-fit);\n  background-repeat: no-repeat;\n  opacity: 0;\n  transition: opacity 540ms var(--md3e-ease-effects), filter 220ms var(--md3e-ease-effects);\n  filter: blur(var(--md3e-bg-blur)) brightness(var(--md3e-bg-brightness)) saturate(var(--md3e-bg-saturate));\n  transform: scale(var(--md3e-bg-overscale));\n}\n\n.md3e-bg-layer.is-active {\n  opacity: 1;\n}\n\n.md3e-bg-layer.is-baked {\n  filter: none !important;\n  transform: translate3d(0, 0, 0);\n  backface-visibility: hidden;\n  transition: opacity 540ms var(--md3e-ease-effects);\n  will-change: auto;\n}\n\nbody.md3e-bg-kenburns .md3e-bg-layer.is-active {\n  animation: md3e-kenburns 32s ease-in-out infinite alternate;\n}\n\nbody.md3e-glass-theme.md3e-perf-boost.md3e-bg-kenburns .md3e-bg-layer.is-active {\n  animation-timing-function: steps(384, end);\n}\n\n/* Cull underlying stage & KenBurns GPU work once full-screen Vinyl player settles (keep visible during open/close transitions) */\nbody.md3e-glass-theme.md3e-vinyl-settled.md3e-vinyl-glass:not(.md3e-vinyl-transitioning):not(.rnp-lyric-page-open) #md3e-bg-stage {\n  visibility: hidden !important;\n}\n\nbody.md3e-glass-theme.md3e-vinyl-settled.md3e-vinyl-glass:not(.md3e-vinyl-transitioning):not(.rnp-lyric-page-open) #md3e-bg-stage .md3e-bg-layer {\n  animation-play-state: paused !important;\n}\n\n/* Dark / Tonal / Vignette Overlay Mask (Scrim) */\n#md3e-bg-scrim {\n  position: absolute;\n  inset: 0;\n  z-index: 2;\n  pointer-events: none;\n  transition: background 280ms var(--md3e-ease-effects), opacity 280ms var(--md3e-ease-effects);\n}\n\n#md3e-bg-scrim.scrim-solid {\n  background: rgba(var(--md3e-scrim-rgb), var(--md3e-scrim-opacity));\n}\n\n#md3e-bg-scrim.scrim-tonal {\n  background: linear-gradient(\n    145deg,\n    rgba(var(--md3e-surface-lowest-rgb), calc(var(--md3e-scrim-opacity) * 0.88)) 0%,\n    rgba(var(--md3e-surface-rgb), var(--md3e-scrim-opacity)) 55%,\n    rgba(var(--md3e-primary-container-rgb), calc(var(--md3e-scrim-opacity) * 0.72)) 100%\n  );\n}\n\n#md3e-bg-scrim.scrim-vignette {\n  background: radial-gradient(\n    ellipse at 54% 46%,\n    rgba(var(--md3e-scrim-rgb), calc(var(--md3e-scrim-opacity) * 0.58)) 0%,\n    rgba(var(--md3e-scrim-rgb), var(--md3e-scrim-opacity)) 64%,\n    rgba(var(--md3e-scrim-rgb), calc(var(--md3e-scrim-opacity) * 1.32)) 100%\n  );\n}\n\nbody.md3e-light #md3e-bg-scrim.scrim-vignette {\n  background: radial-gradient(\n    ellipse at 52% 46%,\n    rgba(var(--md3e-scrim-rgb), calc(var(--md3e-scrim-opacity) * 0.92)) 0%,\n    rgba(var(--md3e-scrim-rgb), var(--md3e-scrim-opacity)) 64%,\n    rgba(var(--md3e-scrim-rgb), calc(var(--md3e-scrim-opacity) * 1.14)) 100%\n  );\n}\n\n/* 1:1 Screen-Pixel Interleaved Gradient Noise (IGN) Anti-Banding Dither Overlay */\n#md3e-bg-dither {\n  position: absolute;\n  inset: 0;\n  z-index: 3;\n  pointer-events: none;\n  background-repeat: repeat;\n  background-size: 128px 128px;\n}\n\nbody:not(.md3e-has-wallpaper) #md3e-bg-aurora.is-webgl-fluid ~ #md3e-bg-dither {\n  display: none !important;\n}\n\n/* Lightweight CSS Micro-Dot Grain (no SVG filter or blend-mode compositing overhead) */\n#md3e-bg-grain {\n  position: absolute;\n  inset: 0;\n  z-index: 4;\n  pointer-events: none;\n  opacity: 0;\n  transition: opacity 280ms ease;\n  background-image: radial-gradient(rgba(255, 255, 255, 0.35) 0.5px, transparent 0.5px);\n  background-size: 4px 4px;\n}\n\nbody.md3e-grain-enabled #md3e-bg-grain {\n  opacity: 0.04;\n}\n\nbody.md3e-glass-theme:not(.md3e-grain-enabled) #md3e-bg-grain {\n  display: none;\n}\n\n\n/* --- 02-glass-shell.css --- */\n/* ==========================================================================\n   02 — Glassmorphic NCM v3 App Shell, Sidebar, Header Bar & BetterNCM Mgr\n   ========================================================================== */\n\nhtml.md3e-glass-active,\nhtml.md3e-glass-active body.md3e-glass-theme {\n  background: transparent !important;\n  color: var(--md3e-on-surface) !important;\n  isolation: isolate;\n}\n\nhtml.md3e-glass-active #root {\n  position: relative;\n  z-index: 1;\n  background: transparent !important;\n}\n\n/* Strip opaque backgrounds strictly from NCM v3 root layout wrappers */\nbody.md3e-glass-theme div[class*=\"AppEle_\"],\nbody.md3e-glass-theme div[class*=\"AppEle_\"] > div:first-child,\nbody.md3e-glass-theme .RightContainer_r8p6pvv,\nbody.md3e-glass-theme .right-container-mask,\nbody.md3e-glass-theme div[class*=\"StyledComp_\"],\nbody.md3e-glass-theme div[class*=\"StyledComp_\"] > .before,\nbody.md3e-glass-theme div[class*=\"StyledBackground_\"],\nbody.md3e-glass-theme div[class*=\"StyledBackground_\"] > .before,\nbody.md3e-glass-theme .RightContainer_r8p6pvv > .scrollCss_s18cj33p,\nbody.md3e-glass-theme .RightContainer_r8p6pvv div[class*=\"ScrollContainer_\"],\nbody.md3e-glass-theme main.right-container,\nbody.md3e-glass-theme .KeepAliveWrapper_kut5be8,\nbody.md3e-glass-theme .ka-wrapper,\nbody.md3e-glass-theme .ka-content,\nbody.md3e-glass-theme .ka-content > .scrollCss_s18cj33p,\nbody.md3e-glass-theme div[class*=\"Container_c1t4g\"] {\n  background: transparent !important;\n  background-color: transparent !important;\n  background-image: none !important;\n}\n\n/* Isolate MD3E Glass from NCM built-in skin background & transparent-glass masks */\nbody.md3e-glass-theme div[class*=\"StyledBackground_\"],\nbody.md3e-glass-theme div[class*=\"StyledBackground_\"] > .before {\n  display: none !important;\n}\n\nhtml.md3e-glass-active.transparent-glass-window [class*=\"Container_c1udi5wp\"],\nhtml.md3e-glass-active.transparent-glass-window [class*=\"AppEle_\"] > div[class*=\"should-hide-under-vinyl-mode\"] {\n  background: transparent !important;\n}\n\nhtml.md3e-glass-active.transparent-glass-window.minibar-glass-blur #page_pc_main_tab,\nhtml.md3e-glass-active.transparent-glass-window.minibar-glass-blur .main-content-glass-mask {\n  -webkit-mask-image: none !important;\n  mask-image: none !important;\n}\n\n/* Clear extra bottom padding for floating playbar while keeping full-bleed scroll behind it */\nbody.md3e-glass-theme.md3e-has-minibar.md3e-floating-playbar:not(.apb-active):not(.mq-playing) .KeepAliveWrapper_kut5be8 .scrollCss_s18cj33p,\nbody.md3e-glass-theme.md3e-has-minibar.md3e-floating-playbar:not(.apb-active):not(.mq-playing) .ka-content > .scrollCss_s18cj33p {\n  padding-bottom: var(--md3e-bottombar-clearance) !important;\n  box-sizing: border-box !important;\n}\n\n/* Hint compositor scrolling layer without layout containment (avoids trapping fixed StyledStickyOper_) */\nbody.md3e-glass-theme .KeepAliveWrapper_kut5be8 .scrollCss_s18cj33p,\nbody.md3e-glass-theme .ka-content > .scrollCss_s18cj33p,\nbody.md3e-glass-theme .RightContainer_r8p6pvv > .scrollCss_s18cj33p {\n  will-change: scroll-position;\n  contain: style;\n}\n\n/* --------------------------------------------------------------------------\n   Frosted Glass Left Navigation Sidebar (Strictly scoped to left sidebar)\n   -------------------------------------------------------------------------- */\nbody.md3e-glass-theme [class*=\"AppEle_\"] > div[class*=\"should-hide-under-vinyl-mode\"][class*=\"Container_\"] {\n  min-width: 224px !important;\n}\n\nbody.md3e-glass-theme [class*=\"AppEle_\"] > div[class*=\"should-hide-under-vinyl-mode\"] > [class*=\"ContentContainer_\"],\nbody.md3e-glass-theme #page_pc_main_tab.md3e-demo-sidebar {\n  background-color: rgba(var(--md3e-surface-high-rgb), var(--md3e-sidebar-alpha, 0)) !important;\n  background-image: linear-gradient(\n    180deg,\n    var(--md3e-sidebar-lift, rgba(255, 255, 255, 0)) 0%,\n    var(--md3e-sidebar-lift, rgba(255, 255, 255, 0)) 100%\n  ) !important;\n  border-right: 1px solid rgba(var(--md3e-specular-rgb), 0.06) !important;\n  box-shadow: none !important;\n  transition: background-color 420ms var(--md3e-ease-effects) !important;\n}\n\n/* Deep-frost mode only: enable live backdrop-filter on sidebar when tinted */\nbody.md3e-glass-theme.md3e-glass-deep-frost.md3e-sidebar-tinted [class*=\"AppEle_\"] > div[class*=\"should-hide-under-vinyl-mode\"] > [class*=\"ContentContainer_\"],\nbody.md3e-glass-theme.md3e-glass-deep-frost.md3e-sidebar-tinted #page_pc_main_tab.md3e-demo-sidebar {\n  -webkit-backdrop-filter: blur(var(--md3e-glass-blur)) saturate(var(--md3e-glass-saturate)) !important;\n  backdrop-filter: blur(var(--md3e-glass-blur)) saturate(var(--md3e-glass-saturate)) !important;\n}\n\n/* Custom/image background frosted glass sidebar (enabled in Balanced & Deep-Frost when custom opacity > 0) */\nbody.md3e-glass-theme.md3e-bg-image.md3e-sidebar-glass:not(.md3e-glass-ultra-fast) [class*=\"AppEle_\"] > div[class*=\"should-hide-under-vinyl-mode\"] > [class*=\"ContentContainer_\"],\nbody.md3e-glass-theme.md3e-bg-image.md3e-sidebar-glass:not(.md3e-glass-ultra-fast) #page_pc_main_tab.md3e-demo-sidebar {\n  -webkit-backdrop-filter: blur(var(--md3e-glass-blur-md)) saturate(1.35) !important;\n  backdrop-filter: blur(var(--md3e-glass-blur-md)) saturate(1.35) !important;\n  border-right: 1px solid rgba(var(--md3e-specular-rgb), 0.10) !important;\n  box-shadow: inset -1px 0 0 rgba(var(--md3e-specular-rgb), 0.05) !important;\n}\n\nbody.md3e-glass-theme.md3e-light [class*=\"AppEle_\"] > div[class*=\"should-hide-under-vinyl-mode\"] > [class*=\"ContentContainer_\"],\nbody.md3e-glass-theme.md3e-light #page_pc_main_tab.md3e-demo-sidebar {\n  background-color: rgba(255, 255, 255, var(--md3e-sidebar-alpha, 0)) !important;\n  background-image: linear-gradient(\n    180deg,\n    var(--md3e-sidebar-lift, rgba(255, 255, 255, 0)) 0%,\n    var(--md3e-sidebar-lift, rgba(255, 255, 255, 0)) 100%\n  ) !important;\n  border-right: 1px solid rgba(15, 23, 42, 0.06) !important;\n}\n\nbody.md3e-glass-theme.md3e-light.md3e-bg-image.md3e-sidebar-glass:not(.md3e-glass-ultra-fast) [class*=\"AppEle_\"] > div[class*=\"should-hide-under-vinyl-mode\"] > [class*=\"ContentContainer_\"],\nbody.md3e-glass-theme.md3e-light.md3e-bg-image.md3e-sidebar-glass:not(.md3e-glass-ultra-fast) #page_pc_main_tab.md3e-demo-sidebar {\n  -webkit-backdrop-filter: blur(var(--md3e-glass-blur-md)) saturate(1.45) !important;\n  backdrop-filter: blur(var(--md3e-glass-blur-md)) saturate(1.45) !important;\n  border-right: 1px solid rgba(15, 23, 42, 0.08) !important;\n  box-shadow: inset -1px 0 0 rgba(255, 255, 255, 0.45) !important;\n}\n\n/* Pre-baked frosted glass sidebar for static wallpapers under Balanced + Perf-Boost (zero live backdrop-filter cost) */\nbody.md3e-glass-theme.md3e-perf-boost.md3e-bg-image.md3e-sidebar-glass.md3e-sidebar-baked:not(.md3e-glass-deep-frost):not(.md3e-glass-ultra-fast) [class*=\"AppEle_\"] > div[class*=\"should-hide-under-vinyl-mode\"] > [class*=\"ContentContainer_\"],\nbody.md3e-glass-theme.md3e-perf-boost.md3e-bg-image.md3e-sidebar-glass.md3e-sidebar-baked:not(.md3e-glass-deep-frost):not(.md3e-glass-ultra-fast) #page_pc_main_tab.md3e-demo-sidebar {\n  -webkit-backdrop-filter: none !important;\n  backdrop-filter: none !important;\n  background-color: transparent !important;\n  background-image:\n    linear-gradient(180deg, rgba(var(--md3e-surface-high-rgb), var(--md3e-sidebar-alpha, 0.24)) 0%, rgba(var(--md3e-surface-high-rgb), var(--md3e-sidebar-alpha, 0.24)) 100%),\n    linear-gradient(180deg, var(--md3e-sidebar-lift, rgba(255, 255, 255, 0)) 0%, var(--md3e-sidebar-lift, rgba(255, 255, 255, 0)) 100%),\n    var(--md3e-sidebar-frost-img) !important;\n  background-size: 100% 100%, 100% 100%, 100% 100% !important;\n  background-position: 0 0, 0 0, 0 0 !important;\n  background-repeat: no-repeat !important;\n}\n\nbody.md3e-glass-theme.md3e-light.md3e-perf-boost.md3e-bg-image.md3e-sidebar-glass.md3e-sidebar-baked:not(.md3e-glass-deep-frost):not(.md3e-glass-ultra-fast) [class*=\"AppEle_\"] > div[class*=\"should-hide-under-vinyl-mode\"] > [class*=\"ContentContainer_\"],\nbody.md3e-glass-theme.md3e-light.md3e-perf-boost.md3e-bg-image.md3e-sidebar-glass.md3e-sidebar-baked:not(.md3e-glass-deep-frost):not(.md3e-glass-ultra-fast) #page_pc_main_tab.md3e-demo-sidebar {\n  -webkit-backdrop-filter: none !important;\n  backdrop-filter: none !important;\n  background-color: transparent !important;\n  background-image:\n    linear-gradient(180deg, rgba(255, 255, 255, var(--md3e-sidebar-alpha, 0.24)) 0%, rgba(255, 255, 255, var(--md3e-sidebar-alpha, 0.24)) 100%),\n    linear-gradient(180deg, var(--md3e-sidebar-lift, rgba(255, 255, 255, 0)) 0%, var(--md3e-sidebar-lift, rgba(255, 255, 255, 0)) 100%),\n    var(--md3e-sidebar-frost-img) !important;\n  background-size: 100% 100%, 100% 100%, 100% 100% !important;\n  background-position: 0 0, 0 0, 0 0 !important;\n  background-repeat: no-repeat !important;\n}\n\nbody.md3e-glass-theme .LeftScrollContainer_lriil8u {\n  background: transparent !important;\n  position: relative;\n  overflow-x: hidden !important;\n}\n\nbody.md3e-glass-theme .LeftScrollContainer_lriil8u > .draggable {\n  padding-left: 16px !important;\n  padding-right: 16px !important;\n  box-sizing: border-box !important;\n}\n\nbody.md3e-glass-theme .LeftScrollContainer_lriil8u > .draggable > .content {\n  padding-right: 0 !important;\n  box-sizing: border-box !important;\n}\n\nbody.md3e-glass-theme [class*=\"BackContainer_\"] {\n  background: transparent !important;\n}\n\n/* Optional hide NCM Logo / Title */\nbody.md3e-glass-theme.md3e-hide-logo [class*=\"BackContainer_\"] .cmd-icon-logo,\nbody.md3e-glass-theme.md3e-hide-logo [class*=\"BackContainer_\"] .cmd-icon-title {\n  opacity: 0 !important;\n  pointer-events: none !important;\n}\n\n/* Sidebar sliding pill indicator (positioned relative to LeftScrollContainer) */\n.md3e-nav-indicator {\n  position: absolute;\n  left: 0;\n  top: 0;\n  border-radius: var(--md3e-radius-pill);\n  background-color: rgba(var(--md3e-primary-rgb), 0.24);\n  background-image: linear-gradient(\n    135deg,\n    rgba(255, 255, 255, 0.14) 0%,\n    rgba(255, 255, 255, 0) 100%\n  );\n  border: none;\n  box-shadow: 0 4px 16px -3px rgba(var(--md3e-primary-rgb), 0.48), inset 0 1px 0 rgba(255, 255, 255, 0.22);\n  pointer-events: none;\n  z-index: 0;\n  opacity: 0;\n  transition:\n    transform 380ms var(--md3e-ease-spring),\n    width 320ms var(--md3e-ease-spring),\n    height 280ms var(--md3e-ease-spring),\n    background-color 480ms var(--md3e-ease-effects),\n    box-shadow 480ms var(--md3e-ease-effects),\n    opacity 180ms var(--md3e-ease-effects);\n}\n\n/* Expressive Pill Sidebar Items (Strictly scoped to LeftScrollContainer) */\nbody.md3e-glass-theme .LeftScrollContainer_lriil8u [class*=\"ItemContainer_\"]:not([class*=\"NavItemContainer_\"]) {\n  position: relative;\n  z-index: 1;\n  contain: layout style;\n  border-radius: var(--md3e-radius-pill) !important;\n  transition:\n    transform 240ms var(--md3e-ease-spring-fast),\n    background-color 480ms var(--md3e-ease-effects),\n    box-shadow 480ms var(--md3e-ease-effects),\n    color 420ms var(--md3e-ease-effects) !important;\n}\n\nbody.md3e-glass-theme .LeftScrollContainer_lriil8u [class*=\"ItemContainer_\"]:not([class*=\"NavItemContainer_\"]):hover:not(.selected) {\n  background: rgba(var(--md3e-specular-rgb), 0.10) !important;\n  transform: none !important;\n}\n\nbody.md3e-glass-theme.md3e-light .LeftScrollContainer_lriil8u [class*=\"ItemContainer_\"]:not([class*=\"NavItemContainer_\"]):hover:not(.selected) {\n  background: rgba(18, 22, 36, 0.06) !important;\n}\n\nbody.md3e-glass-theme .LeftScrollContainer_lriil8u [class*=\"ItemContainer_\"]:not([class*=\"NavItemContainer_\"]):active {\n  transform: scale(0.97) !important;\n}\n\nbody.md3e-glass-theme .LeftScrollContainer_lriil8u [class*=\"ItemContainer_\"].selected:not([class*=\"NavItemContainer_\"]) {\n  background-color: rgba(var(--md3e-primary-rgb), 0.84) !important;\n  background-image: linear-gradient(\n    135deg,\n    rgba(255, 255, 255, 0.16) 0%,\n    rgba(255, 255, 255, 0) 100%\n  ) !important;\n  border: none !important;\n  box-shadow: 0 6px 18px -5px rgba(var(--md3e-primary-rgb), 0.54), inset 0 1px 0 rgba(255, 255, 255, 0.24) !important;\n}\n\nbody.md3e-glass-theme.md3e-sliding-pill-ready .LeftScrollContainer_lriil8u [class*=\"ItemContainer_\"].selected:not([class*=\"NavItemContainer_\"]) {\n  background-color: rgba(var(--md3e-primary-rgb), 0.72) !important;\n  background-image: linear-gradient(\n    135deg,\n    rgba(255, 255, 255, 0.14) 0%,\n    rgba(255, 255, 255, 0) 100%\n  ) !important;\n}\n\nbody.md3e-glass-theme .LeftScrollContainer_lriil8u [class*=\"ItemContainer_\"].selected:not([class*=\"NavItemContainer_\"]),\nbody.md3e-glass-theme .LeftScrollContainer_lriil8u [class*=\"ItemContainer_\"].selected:not([class*=\"NavItemContainer_\"]) [class*=\"Title_\"],\nbody.md3e-glass-theme .LeftScrollContainer_lriil8u [class*=\"ItemContainer_\"].selected:not([class*=\"NavItemContainer_\"]) [class*=\"IconWrapper_\"],\nbody.md3e-glass-theme .LeftScrollContainer_lriil8u [class*=\"ItemContainer_\"].selected:not([class*=\"NavItemContainer_\"]) svg {\n  color: var(--md3e-on-primary) !important;\n  fill: currentColor !important;\n  font-weight: 600 !important;\n}\n\nbody.md3e-glass-theme .LeftScrollContainer_lriil8u .mine-area .text,\nbody.md3e-glass-theme .LeftScrollContainer_lriil8u p[class*=\"TitleContent_\"],\nbody.md3e-glass-theme .LeftScrollContainer_lriil8u [class*=\"TitleContainer_\"] {\n  color: rgba(var(--md3e-on-surface-muted-rgb), 0.85) !important;\n  letter-spacing: 0.03em;\n}\n\nbody.md3e-glass-theme .LeftScrollContainer_lriil8u [class*=\"PlayListItemContent_\"] {\n  min-width: 0 !important;\n  contain: layout style;\n}\n\nbody.md3e-glass-theme .LeftScrollContainer_lriil8u [class*=\"PlayListItemContent_\"] .background {\n  border-radius: var(--md3e-radius-pill) !important;\n  transition:\n    background-color 480ms var(--md3e-ease-effects),\n    box-shadow 480ms var(--md3e-ease-effects),\n    color 420ms var(--md3e-ease-effects),\n    transform 220ms var(--md3e-ease-spring-fast) !important;\n}\n\nbody.md3e-glass-theme .LeftScrollContainer_lriil8u [class*=\"PlayListItemContent_\"]:hover .background {\n  background: rgba(var(--md3e-specular-rgb), 0.09) !important;\n  transform: none !important;\n}\n\nbody.md3e-glass-theme.md3e-light .LeftScrollContainer_lriil8u [class*=\"PlayListItemContent_\"]:hover .background {\n  background: rgba(18, 22, 36, 0.06) !important;\n}\n\nbody.md3e-glass-theme .LeftScrollContainer_lriil8u [class*=\"PlayListItemContent_\"].selected .background {\n  background-color: rgba(var(--md3e-primary-rgb), 0.84) !important;\n  background-image: linear-gradient(\n    135deg,\n    rgba(255, 255, 255, 0.16) 0%,\n    rgba(255, 255, 255, 0) 100%\n  ) !important;\n  border: none !important;\n  box-shadow: 0 6px 18px -5px rgba(var(--md3e-primary-rgb), 0.48), inset 0 1px 0 rgba(255, 255, 255, 0.24) !important;\n  color: var(--md3e-on-primary) !important;\n  font-weight: 600 !important;\n}\n\nbody.md3e-glass-theme .LeftScrollContainer_lriil8u [class*=\"PlayListItemContent_\"].selected .background,\nbody.md3e-glass-theme .LeftScrollContainer_lriil8u [class*=\"PlayListItemContent_\"].selected .main,\nbody.md3e-glass-theme .LeftScrollContainer_lriil8u [class*=\"PlayListItemContent_\"].selected .stick-svg,\nbody.md3e-glass-theme .LeftScrollContainer_lriil8u [class*=\"PlayListItemContent_\"].selected .stick-svg svg {\n  color: var(--md3e-on-primary) !important;\n}\n\n/* --------------------------------------------------------------------------\n   Seamless Transparent Top Navigation Bar (#page_pc_main_nav) & BetterNCM Fix\n   -------------------------------------------------------------------------- */\nbody.md3e-glass-theme #page_pc_main_nav,\nbody.md3e-glass-theme.md3e-glass-ultra-fast #page_pc_main_nav,\nbody.md3e-glass-theme.md3e-glass-deep-frost #page_pc_main_nav {\n  background: transparent !important;\n  background-color: transparent !important;\n  background-image: none !important;\n  -webkit-backdrop-filter: none !important;\n  backdrop-filter: none !important;\n  border-bottom: none !important;\n  box-shadow: none !important;\n  box-sizing: border-box !important;\n  width: 100% !important;\n  max-width: 100% !important;\n  padding-right: 26px !important;\n  overflow: visible !important;\n  z-index: 60 !important;\n}\n\n/* Override BetterNCM framework.css fixed IconBar/MiniModeIconBar widths so icons never wrap or clip */\nbody.md3e-glass-theme #page_pc_main_nav [class*=\"HeaderRow_\"] {\n  grid-template-columns: 32px 8px minmax(110px, 258px) 8px 36px minmax(8px, 1fr) auto 24px min-content !important;\n  width: 100% !important;\n  max-width: 100% !important;\n  min-width: 0 !important;\n  box-sizing: border-box !important;\n}\n\nbody.md3e-glass-theme #page_pc_main_nav [class*=\"IconBar_\"] {\n  width: auto !important;\n  min-width: 0 !important;\n  display: inline-flex !important;\n  align-items: center !important;\n  justify-content: flex-end !important;\n  gap: 12px !important;\n  flex-wrap: nowrap !important;\n  flex-shrink: 0 !important;\n  overflow: visible !important;\n  -webkit-app-region: no-drag;\n}\n\nbody.md3e-glass-theme #page_pc_main_nav [class*=\"MiniModeIconBar_\"] {\n  width: auto !important;\n  min-width: 0 !important;\n  display: inline-flex !important;\n  align-items: center !important;\n  gap: 12px !important;\n  flex-wrap: nowrap !important;\n  flex-shrink: 0 !important;\n  margin: 0 !important;\n  padding: 0 !important;\n}\n\nbody.md3e-glass-theme #page_pc_main_nav div[class*=\"BadgeWrapper_\"] {\n  display: inline-flex !important;\n  align-items: center !important;\n  flex-wrap: nowrap !important;\n  gap: 12px !important;\n  width: auto !important;\n  height: 20px !important;\n  margin: 0 !important;\n  padding: 0 !important;\n  position: relative !important;\n  flex-shrink: 0 !important;\n  overflow: visible !important;\n}\n\nbody.md3e-glass-theme #page_pc_main_nav [title=\"BetterNCM\"] {\n  position: static !important;\n  display: inline-flex !important;\n  align-items: center !important;\n  justify-content: center !important;\n  width: 20px !important;\n  height: 20px !important;\n  margin: 0 !important;\n  flex-shrink: 0 !important;\n}\n\nbody.md3e-glass-theme #page_pc_main_nav [title=\"BetterNCM\"] svg {\n  width: 20px !important;\n  height: 20px !important;\n}\n\nbody.md3e-glass-theme #page_pc_main_nav [class*=\"Divider_\"] {\n  display: block !important;\n  height: 14px !important;\n  margin: 0 2px !important;\n  flex-shrink: 0 !important;\n}\n\nbody.md3e-glass-theme #page_pc_main_nav [class*=\"WindowOpBarContainer_\"] {\n  width: auto !important;\n  display: inline-flex !important;\n  align-items: center !important;\n  gap: 12px !important;\n  flex-wrap: nowrap !important;\n  flex-shrink: 0 !important;\n  margin: 0 !important;\n  -webkit-app-region: no-drag;\n}\n\nbody.md3e-glass-theme #page_pc_main_nav [class*=\"HistoryIconBackground_\"],\nbody.md3e-glass-theme #page_pc_main_nav [class*=\"listening\"] {\n  background-color: rgba(var(--md3e-specular-rgb), 0.08) !important;\n  border: none !important;\n  border-radius: var(--md3e-radius-pill) !important;\n  color: var(--md3e-on-surface) !important;\n  flex-shrink: 0 !important;\n  box-sizing: border-box !important;\n  transition: transform 240ms var(--md3e-ease-spring-fast), background-color 180ms ease !important;\n  -webkit-app-region: no-drag;\n}\n\nbody.md3e-glass-theme.md3e-light #page_pc_main_nav [class*=\"HistoryIconBackground_\"],\nbody.md3e-glass-theme.md3e-light #page_pc_main_nav [class*=\"listening\"] {\n  background-color: rgba(255, 255, 255, 0.56) !important;\n  box-shadow: 0 2px 10px -4px rgba(18, 22, 36, 0.12) !important;\n}\n\nbody.md3e-glass-theme #page_pc_main_nav [class*=\"HistoryIconBackground_\"]:hover:not(.disable),\nbody.md3e-glass-theme #page_pc_main_nav [class*=\"listening\"]:hover {\n  background-color: rgba(var(--md3e-specular-rgb), 0.14) !important;\n  border: none !important;\n  transform: scale(1.08) !important;\n}\n\nbody.md3e-glass-theme.md3e-light #page_pc_main_nav [class*=\"HistoryIconBackground_\"]:hover:not(.disable),\nbody.md3e-glass-theme.md3e-light #page_pc_main_nav [class*=\"listening\"]:hover {\n  background-color: rgba(255, 255, 255, 0.78) !important;\n}\n\nbody.md3e-glass-theme #page_pc_main_nav [class*=\"HistoryIconBackground_\"]:active,\nbody.md3e-glass-theme #page_pc_main_nav [class*=\"listening\"]:active {\n  transform: scale(0.92) !important;\n}\n\n/* Search Pill */\nbody.md3e-glass-theme #page_pc_main_nav [class*=\"SearchWrapper_\"],\nbody.md3e-glass-theme #page_pc_main_nav [class*=\"DomWarpper_\"],\nbody.md3e-glass-theme #page_pc_main_nav .searchbox:not([class*=\"cmd-input-wrapper\"]) {\n  width: 100% !important;\n  max-width: 100% !important;\n  min-width: 0 !important;\n  box-sizing: border-box !important;\n  background: transparent !important;\n  background-image: none !important;\n  border: none !important;\n  box-shadow: none !important;\n  -webkit-app-region: no-drag;\n}\n\nbody.md3e-glass-theme #page_pc_main_nav [class*=\"SearchWrapper_\"]::before,\nbody.md3e-glass-theme #page_pc_main_nav [class*=\"SearchWrapper_\"]::after,\nbody.md3e-glass-theme #page_pc_main_nav [class*=\"DomWarpper_\"]::before,\nbody.md3e-glass-theme #page_pc_main_nav [class*=\"DomWarpper_\"]::after,\nbody.md3e-glass-theme #page_pc_main_nav .searchbox::before,\nbody.md3e-glass-theme #page_pc_main_nav .searchbox::after,\nbody.md3e-glass-theme #page_pc_main_nav [class*=\"cmd-input-wrapper\"]::before,\nbody.md3e-glass-theme #page_pc_main_nav [class*=\"cmd-input-wrapper\"]::after,\nbody.md3e-glass-theme #page_pc_main_nav [class*=\"listening\"]::before,\nbody.md3e-glass-theme #page_pc_main_nav [class*=\"listening\"]::after {\n  display: none !important;\n  content: none !important;\n  border: none !important;\n}\n\nbody.md3e-glass-theme #page_pc_main_nav [class*=\"SearchWrapper_\"] [class*=\"cmd-input-wrapper\"],\nbody.md3e-glass-theme #page_pc_main_nav [class*=\"DomWarpper_\"] [class*=\"cmd-input-wrapper\"] {\n  width: 100% !important;\n  max-width: 100% !important;\n  min-width: 0 !important;\n  box-sizing: border-box !important;\n  background-color: rgba(var(--md3e-specular-rgb), 0.08) !important;\n  background-image: none !important;\n  border: none !important;\n  border-radius: var(--md3e-radius-pill) !important;\n  box-shadow: none !important;\n  transition: background-color 200ms var(--md3e-ease-effects) !important;\n}\n\nbody.md3e-glass-theme.md3e-light #page_pc_main_nav [class*=\"SearchWrapper_\"] [class*=\"cmd-input-wrapper\"],\nbody.md3e-glass-theme.md3e-light #page_pc_main_nav [class*=\"DomWarpper_\"] [class*=\"cmd-input-wrapper\"] {\n  background-color: rgba(255, 255, 255, 0.62) !important;\n  box-shadow: 0 2px 10px -4px rgba(18, 22, 36, 0.10) !important;\n}\n\nbody.md3e-glass-theme #page_pc_main_nav [class*=\"SearchWrapper_\"] [class*=\"cmd-input-wrapper\"]:focus-within,\nbody.md3e-glass-theme #page_pc_main_nav [class*=\"DomWarpper_\"] [class*=\"cmd-input-wrapper\"]:focus-within {\n  background-color: rgba(var(--md3e-surface-high-rgb), 0.65) !important;\n  border: none !important;\n  box-shadow: 0 0 0 2px rgba(var(--md3e-primary-rgb), 0.24), 0 8px 20px -6px rgba(var(--md3e-primary-rgb), 0.28) !important;\n}\n\nbody.md3e-glass-theme.md3e-light #page_pc_main_nav [class*=\"SearchWrapper_\"] [class*=\"cmd-input-wrapper\"]:focus-within,\nbody.md3e-glass-theme.md3e-light #page_pc_main_nav [class*=\"DomWarpper_\"] [class*=\"cmd-input-wrapper\"]:focus-within {\n  background-color: rgba(255, 255, 255, 0.86) !important;\n}\n\nbody.md3e-glass-theme #page_pc_main_nav [class*=\"SearchWrapper_\"] input.cmd-input {\n  min-width: 0 !important;\n  width: 100% !important;\n  color: var(--md3e-on-surface) !important;\n}\n\nbody.md3e-glass-theme #page_pc_main_nav [class*=\"SearchWrapper_\"] input.cmd-input::placeholder {\n  color: rgba(var(--md3e-on-surface-muted-rgb), 0.55) !important;\n}\n\n/* User Profile Pill */\nbody.md3e-glass-theme #page_pc_main_nav [class^=\"Bar_\"]:not([class*=\"IconBar_\"]):not([class*=\"SearchWrapper_\"]) {\n  background-color: rgba(var(--md3e-specular-rgb), 0.08) !important;\n  border: none !important;\n  border-radius: var(--md3e-radius-pill) !important;\n  padding: 0 12px 0 6px !important;\n  white-space: nowrap !important;\n  -webkit-app-region: no-drag;\n  transition: transform 240ms var(--md3e-ease-spring-fast), background-color 180ms ease !important;\n}\n\nbody.md3e-glass-theme.md3e-light #page_pc_main_nav [class^=\"Bar_\"]:not([class*=\"IconBar_\"]):not([class*=\"SearchWrapper_\"]) {\n  background-color: rgba(255, 255, 255, 0.56) !important;\n  box-shadow: 0 2px 10px -4px rgba(18, 22, 36, 0.12) !important;\n}\n\nbody.md3e-glass-theme #page_pc_main_nav [class^=\"Bar_\"]:not([class*=\"IconBar_\"]):not([class*=\"SearchWrapper_\"]) [class*=\"Name_\"] {\n  white-space: nowrap !important;\n}\n\nbody.md3e-glass-theme #page_pc_main_nav [class^=\"Bar_\"]:not([class*=\"IconBar_\"]):not([class*=\"SearchWrapper_\"]):hover {\n  background-color: rgba(var(--md3e-specular-rgb), 0.14) !important;\n  border: none !important;\n}\n\nbody.md3e-glass-theme.md3e-light #page_pc_main_nav [class^=\"Bar_\"]:not([class*=\"IconBar_\"]):not([class*=\"SearchWrapper_\"]):hover {\n  background-color: rgba(255, 255, 255, 0.78) !important;\n}\n\nbody.md3e-glass-theme #page_pc_main_nav [class*=\"IconBar_\"] .cmd-icon,\nbody.md3e-glass-theme #page_pc_main_nav [class*=\"WindowOpBarContainer_\"] .cmd-icon {\n  color: rgba(var(--md3e-on-surface-rgb), 0.85) !important;\n  transition: transform 200ms var(--md3e-ease-spring-fast), color 160ms ease !important;\n}\n\nbody.md3e-glass-theme #page_pc_main_nav [class*=\"IconBar_\"] .cmd-icon:hover,\nbody.md3e-glass-theme #page_pc_main_nav [class*=\"WindowOpBarContainer_\"] .cmd-icon:hover {\n  color: var(--md3e-primary) !important;\n  transform: scale(1.14);\n}\n\nbody.md3e-glass-theme #page_pc_main_nav .cmd-icon-close:hover {\n  color: #ff6b81 !important;\n}\n\n/* Responsive Narrow/Minimum Window Header Compacting (prevents search/voice/avatar overlap & close-button overflow) */\n@media (max-width: 1180px) {\n  body.md3e-glass-theme #page_pc_main_nav,\n  body.md3e-glass-theme.md3e-glass-ultra-fast #page_pc_main_nav,\n  body.md3e-glass-theme.md3e-glass-deep-frost #page_pc_main_nav {\n    padding-right: 18px !important;\n  }\n\n  body.md3e-glass-theme #page_pc_main_nav [class*=\"HeaderRow_\"] {\n    grid-template-columns: 30px 6px minmax(96px, 210px) 6px 32px minmax(8px, 1fr) auto 22px min-content !important;\n  }\n\n  body.md3e-glass-theme #page_pc_main_nav [class*=\"IconBar_\"],\n  body.md3e-glass-theme #page_pc_main_nav [class*=\"MiniModeIconBar_\"],\n  body.md3e-glass-theme #page_pc_main_nav div[class*=\"BadgeWrapper_\"],\n  body.md3e-glass-theme #page_pc_main_nav [class*=\"WindowOpBarContainer_\"] {\n    gap: 8px !important;\n  }\n\n  body.md3e-glass-theme #page_pc_main_nav [class^=\"Bar_\"]:not([class*=\"IconBar_\"]):not([class*=\"SearchWrapper_\"]) {\n    padding: 0 10px 0 6px !important;\n  }\n\n  body.md3e-glass-theme #page_pc_main_nav [class*=\"listening\"] {\n    width: 32px !important;\n    height: 32px !important;\n  }\n}\n\n@media (max-width: 1120px) {\n  body.md3e-glass-theme [class*=\"AppEle_\"] > div[class*=\"should-hide-under-vinyl-mode\"][class*=\"Container_\"] {\n    min-width: 200px !important;\n  }\n}\n\n@media (max-width: 1060px) {\n  body.md3e-glass-theme #page_pc_main_nav,\n  body.md3e-glass-theme.md3e-glass-ultra-fast #page_pc_main_nav,\n  body.md3e-glass-theme.md3e-glass-deep-frost #page_pc_main_nav {\n    padding-right: 16px !important;\n  }\n\n  body.md3e-glass-theme #page_pc_main_nav [class*=\"HeaderRow_\"] {\n    grid-template-columns: 28px 6px minmax(88px, 172px) 6px 32px minmax(8px, 1fr) auto 20px min-content !important;\n  }\n\n  body.md3e-glass-theme #page_pc_main_nav [class*=\"IconBar_\"],\n  body.md3e-glass-theme #page_pc_main_nav [class*=\"MiniModeIconBar_\"],\n  body.md3e-glass-theme #page_pc_main_nav div[class*=\"BadgeWrapper_\"],\n  body.md3e-glass-theme #page_pc_main_nav [class*=\"WindowOpBarContainer_\"] {\n    gap: 7px !important;\n  }\n\n  body.md3e-glass-theme #page_pc_main_nav [class^=\"Bar_\"]:not([class*=\"IconBar_\"]):not([class*=\"SearchWrapper_\"]) {\n    padding: 0 8px 0 4px !important;\n  }\n}\n\n/* --------------------------------------------------------------------------\n   BetterNCM Manager Frosted Glass View\n   -------------------------------------------------------------------------- */\nbody.md3e-glass-theme section.better-ncm-manager.ncmm-show {\n  background: linear-gradient(\n    145deg,\n    rgba(var(--md3e-surface-rgb), calc(var(--md3e-glass-alpha) + 0.18)) 0%,\n    rgba(var(--md3e-surface-lowest-rgb), calc(var(--md3e-glass-alpha) + 0.22)) 100%\n  ) !important;\n  -webkit-backdrop-filter: blur(var(--md3e-glass-blur-sm)) saturate(var(--md3e-glass-saturate)) !important;\n  backdrop-filter: blur(var(--md3e-glass-blur-sm)) saturate(var(--md3e-glass-saturate)) !important;\n  border-radius: var(--md3e-radius-xl) !important;\n  border: var(--md3e-glass-border) !important;\n  box-shadow: var(--md3e-glass-shadow-float) !important;\n  margin: 12px 16px 0 0 !important;\n}\n\nbody.md3e-glass-theme .bncm-mgr .loaded-plugins-list {\n  border-right: 1px solid rgba(var(--md3e-specular-rgb), 0.05);\n}\n\nbody.md3e-glass-theme .bncm-mgr .plugin-btn {\n  border-radius: var(--md3e-radius-pill) !important;\n  padding: 10px 14px !important;\n  transition: transform 220ms var(--md3e-ease-spring-fast), background-color 180ms ease !important;\n}\n\nbody.md3e-glass-theme .bncm-mgr .plugin-btn:not(.plugin-btn-disabled):hover {\n  background: rgba(var(--md3e-specular-rgb), 0.12) !important;\n  transform: none !important;\n}\n\nbody.md3e-glass-theme .bncm-mgr .plugin-btn.selected {\n  background-color: rgba(var(--md3e-primary-rgb), 0.82) !important;\n  background-image: linear-gradient(135deg, rgba(255, 255, 255, 0.14) 0%, rgba(0, 0, 0, 0.10) 100%) !important;\n  color: var(--md3e-on-primary) !important;\n  font-weight: 600;\n}\n\n/* Cull occluded main-shell view, left sidebar & top nav while settled inside full-screen Music Stage (un-cull immediately on transition) */\nbody.md3e-glass-theme.md3e-vinyl-settled.md3e-vinyl-glass:not(.md3e-vinyl-transitioning):not(.rnp-lyric-page-open) .KeepAliveWrapper_kut5be8,\nbody.md3e-glass-theme.md3e-vinyl-settled.md3e-vinyl-glass:not(.md3e-vinyl-transitioning):not(.rnp-lyric-page-open) [class*=\"AppEle_\"] > div[class*=\"should-hide-under-vinyl-mode\"],\nbody.md3e-glass-theme.md3e-vinyl-settled.md3e-vinyl-glass:not(.md3e-vinyl-transitioning):not(.rnp-lyric-page-open) #page_pc_main_tab.md3e-demo-sidebar,\nbody.md3e-glass-theme.md3e-vinyl-settled.md3e-vinyl-glass:not(.md3e-vinyl-transitioning):not(.rnp-lyric-page-open) #page_pc_main_nav {\n  visibility: hidden !important;\n}\n\nbody.md3e-glass-theme.md3e-perf-boost .LeftScrollContainer_lriil8u [class*=\"ItemContainer_\"]:not([class*=\"NavItemContainer_\"]),\nbody.md3e-glass-theme.md3e-perf-boost .LeftScrollContainer_lriil8u [class*=\"PlayListItemContent_\"] .background {\n  transition: background-color 140ms ease, transform 180ms ease !important;\n}\n\n\n/* --- 03-glass-playbar.css --- */\n/* ==========================================================================\n   03 — Unified Persistent Top-Layer Floating Glass Playbar\n   ========================================================================== */\n\n/* Keep ONE single main footer floating above VinylPageContainer (990) & below Portals/Popovers (1030+) */\nhtml.md3e-glass-active body.md3e-glass-theme:not(.md3e-has-minibar):not(.rnp-lyric-page-open):not(.apb-active) footer {\n  position: fixed !important;\n  z-index: 998 !important;\n  visibility: hidden !important;\n  pointer-events: none !important;\n  background: transparent !important;\n  background-color: transparent !important;\n  background-image: none !important;\n  border: none !important;\n  box-shadow: none !important;\n  overflow: visible !important;\n  transition: color var(--md3e-vinyl-motion-dur, 320ms) var(--md3e-vinyl-motion-ease, ease);\n}\n\nhtml.md3e-glass-active body.md3e-glass-theme.md3e-floating-playbar:not(.md3e-has-minibar):not(.rnp-lyric-page-open):not(.apb-active) footer {\n  bottom: -104px;\n  left: 16px !important;\n  right: 16px !important;\n  width: auto !important;\n  border-radius: var(--md3e-radius-xl) !important;\n}\n\nhtml.md3e-glass-active body.md3e-glass-theme:not(.md3e-floating-playbar):not(.md3e-has-minibar):not(.rnp-lyric-page-open):not(.apb-active) footer {\n  bottom: -88px;\n  left: 0 !important;\n  right: 0 !important;\n  width: 100% !important;\n  border-radius: var(--md3e-radius-lg) var(--md3e-radius-lg) 0 0 !important;\n}\n\nhtml.md3e-glass-active body.md3e-glass-theme.md3e-has-minibar:not(.rnp-lyric-page-open):not(.apb-active) footer,\nhtml.md3e-glass-active body.md3e-glass-theme.md3e-has-minibar:not(.rnp-lyric-page-open):not(.apb-active) footer.should-hide-under-vinyl-mode,\nhtml.md3e-glass-active body.md3e-glass-theme.md3e-has-minibar.vinyl-mode:not(.rnp-lyric-page-open):not(.apb-active) footer,\nhtml.md3e-glass-active body.md3e-glass-theme.md3e-has-minibar.md3e-vinyl-open:not(.rnp-lyric-page-open):not(.apb-active) footer,\nhtml.md3e-glass-active body.md3e-glass-theme.md3e-has-minibar.vinyl-mode:not(.rnp-lyric-page-open):not(.apb-active) footer.should-hide-under-vinyl-mode,\nhtml.md3e-glass-active .vinyl-mode body.md3e-glass-theme.md3e-has-minibar:not(.rnp-lyric-page-open):not(.apb-active) footer.should-hide-under-vinyl-mode,\nhtml.md3e-glass-active .vinyl-mainpage-hidden body.md3e-glass-theme.md3e-has-minibar:not(.rnp-lyric-page-open):not(.apb-active) footer.should-hide-under-vinyl-mode {\n  position: fixed !important;\n  z-index: 998 !important;\n  content-visibility: visible !important;\n  display: block !important;\n  visibility: visible !important;\n  opacity: 1 !important;\n  transform: none !important;\n  pointer-events: auto !important;\n  background: transparent !important;\n  background-color: transparent !important;\n  background-image: none !important;\n  border: none !important;\n  box-shadow: none !important;\n  overflow: visible !important;\n  transition: color var(--md3e-vinyl-motion-dur, 320ms) var(--md3e-vinyl-motion-ease, ease);\n}\n\n/* Keep hidden .page-footer in layout aligned with unified footer so its anchored popovers (Sound Quality, etc.) open at exact coordinates */\nbody.md3e-glass-theme.md3e-vinyl-glass:not(.rnp-lyric-page-open):not(.apb-active) [class*=\"VinylPageContainer_\"] .page-footer {\n  display: block !important;\n  position: fixed !important;\n  bottom: 14px !important;\n  left: 16px !important;\n  right: 16px !important;\n  width: auto !important;\n  height: 76px !important;\n  z-index: 1 !important;\n  opacity: 0 !important;\n  visibility: hidden !important;\n  pointer-events: none !important;\n}\n\nbody.md3e-glass-theme.md3e-vinyl-glass:not(.md3e-floating-playbar):not(.rnp-lyric-page-open):not(.apb-active) [class*=\"VinylPageContainer_\"] .page-footer {\n  bottom: 0 !important;\n  left: 0 !important;\n  right: 0 !important;\n  width: 100% !important;\n}\n\nbody.md3e-glass-theme.md3e-vinyl-glass:not(.rnp-lyric-page-open):not(.apb-active) [class*=\"VinylPageContainer_\"] .page-footer * {\n  pointer-events: none !important;\n}\n\n/* Clipped frosted glass pill layer (eliminates square corner dark artifacts) */\nbody.md3e-glass-theme.md3e-has-minibar:not(.rnp-lyric-page-open):not(.apb-active) footer::before {\n  content: \"\";\n  position: absolute;\n  inset: 0;\n  border-radius: inherit;\n  overflow: hidden;\n  contain: layout paint style;\n  transform: translate3d(0, 0, 0);\n  backface-visibility: hidden;\n  pointer-events: none;\n  z-index: -1;\n  background-color: rgba(var(--md3e-surface-rgb), var(--md3e-glass-alpha-high));\n  background-image: linear-gradient(\n    180deg,\n    rgba(255, 255, 255, 0.06) 0%,\n    rgba(255, 255, 255, 0) 100%\n  );\n  -webkit-backdrop-filter: blur(var(--md3e-glass-blur-md)) saturate(1.45);\n  backdrop-filter: blur(var(--md3e-glass-blur-md)) saturate(1.45);\n  border: 1px solid rgba(var(--md3e-specular-rgb), var(--md3e-glass-border-alpha));\n  box-shadow: inset 0 1px 0 rgba(var(--md3e-specular-rgb), 0.16), var(--md3e-glass-shadow-float);\n  transition: background-color var(--md3e-vinyl-motion-dur, 320ms) var(--md3e-vinyl-motion-ease, ease), border-color var(--md3e-vinyl-motion-dur, 320ms) var(--md3e-vinyl-motion-ease, ease), box-shadow var(--md3e-vinyl-motion-dur, 320ms) var(--md3e-vinyl-motion-ease, ease);\n}\n\nbody.md3e-glass-theme.md3e-light.md3e-has-minibar:not(.vinyl-mode):not(.md3e-vinyl-open):not(.rnp-lyric-page-open):not(.apb-active) footer::before {\n  background-color: rgba(255, 255, 255, 0.72);\n  background-image: linear-gradient(\n    135deg,\n    rgba(255, 255, 255, 0.35) 0%,\n    rgba(255, 255, 255, 0.05) 100%\n  );\n  border: 1px solid rgba(255, 255, 255, 0.55);\n}\n\nbody.md3e-glass-theme.md3e-glass-ultra-fast.md3e-has-minibar:not(.rnp-lyric-page-open):not(.apb-active) footer::before {\n  -webkit-backdrop-filter: none;\n  backdrop-filter: none;\n  background-color: rgba(var(--md3e-surface-high-rgb), calc(var(--md3e-glass-alpha) + 0.28));\n}\n\nbody.md3e-glass-theme.md3e-light.md3e-glass-ultra-fast.md3e-has-minibar:not(.vinyl-mode):not(.md3e-vinyl-open):not(.rnp-lyric-page-open):not(.apb-active) footer::before {\n  background-color: rgba(255, 255, 255, 0.86);\n}\n\nbody.md3e-glass-theme.md3e-glass-deep-frost.md3e-has-minibar:not(.rnp-lyric-page-open):not(.apb-active) footer::before {\n  -webkit-backdrop-filter: blur(var(--md3e-glass-blur-sm)) saturate(var(--md3e-glass-saturate));\n  backdrop-filter: blur(var(--md3e-glass-blur-sm)) saturate(var(--md3e-glass-saturate));\n}\n\n/* Perf-Boost (Balanced) main-page playbar: retain live frosted blur, strip saturate() & simplify shadow */\nbody.md3e-glass-theme.md3e-perf-boost.md3e-has-minibar:not(.md3e-glass-deep-frost):not(.md3e-glass-ultra-fast):not(.md3e-vinyl-open):not(.vinyl-mode):not(.rnp-lyric-page-open):not(.apb-active) footer::before {\n  -webkit-backdrop-filter: blur(var(--md3e-glass-blur-md));\n  backdrop-filter: blur(var(--md3e-glass-blur-md));\n  box-shadow: inset 0 1px 0 rgba(var(--md3e-specular-rgb), 0.14), 0 8px 18px -6px rgba(0, 0, 0, 0.34);\n}\n\n/* Smooth ambient blend inside Player View (melts into song stage instead of darkening) */\nbody.md3e-glass-theme.md3e-has-minibar.md3e-vinyl-open:not(.rnp-lyric-page-open):not(.apb-active) footer::before,\nbody.md3e-glass-theme.md3e-has-minibar.vinyl-mode:not(.rnp-lyric-page-open):not(.apb-active) footer::before,\nbody.md3e-glass-theme.md3e-light.md3e-has-minibar.md3e-vinyl-open:not(.rnp-lyric-page-open):not(.apb-active) footer::before,\nbody.md3e-glass-theme.md3e-light.md3e-has-minibar.vinyl-mode:not(.rnp-lyric-page-open):not(.apb-active) footer::before {\n  background-color: rgba(var(--md3e-primary-rgb), 0.08);\n  background-image: linear-gradient(\n    180deg,\n    rgba(255, 255, 255, 0.06) 0%,\n    rgba(255, 255, 255, 0) 100%\n  );\n  -webkit-backdrop-filter: blur(14px) saturate(1.24);\n  backdrop-filter: blur(14px) saturate(1.24);\n  border: 1px solid rgba(255, 255, 255, 0.07);\n  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.14), 0 10px 28px -14px rgba(0, 0, 0, 0.24), 0 0 18px -8px rgba(var(--md3e-primary-rgb), 0.24);\n}\n\n/* Balanced + Perf-Boost inside Player View sits over pre-blurred ambient mesh: omit redundant live blur pass */\nbody.md3e-glass-theme.md3e-perf-boost.md3e-has-minibar.md3e-vinyl-open:not(.md3e-glass-deep-frost):not(.md3e-glass-ultra-fast):not(.rnp-lyric-page-open):not(.apb-active) footer::before,\nbody.md3e-glass-theme.md3e-perf-boost.md3e-has-minibar.vinyl-mode:not(.md3e-glass-deep-frost):not(.md3e-glass-ultra-fast):not(.rnp-lyric-page-open):not(.apb-active) footer::before,\nbody.md3e-glass-theme.md3e-light.md3e-perf-boost.md3e-has-minibar.md3e-vinyl-open:not(.md3e-glass-deep-frost):not(.md3e-glass-ultra-fast):not(.rnp-lyric-page-open):not(.apb-active) footer::before,\nbody.md3e-glass-theme.md3e-light.md3e-perf-boost.md3e-has-minibar.vinyl-mode:not(.md3e-glass-deep-frost):not(.md3e-glass-ultra-fast):not(.rnp-lyric-page-open):not(.apb-active) footer::before {\n  -webkit-backdrop-filter: none;\n  backdrop-filter: none;\n  background-color: rgba(var(--md3e-primary-rgb), 0.11);\n  background-image: linear-gradient(\n    180deg,\n    rgba(255, 255, 255, 0.10) 0%,\n    rgba(var(--md3e-surface-high-rgb), 0.14) 55%,\n    rgba(var(--md3e-surface-rgb), 0.22) 100%\n  );\n  border: 1px solid rgba(255, 255, 255, 0.09);\n  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.18), 0 10px 28px -14px rgba(0, 0, 0, 0.26), 0 0 18px -8px rgba(var(--md3e-primary-rgb), 0.24);\n}\n\nbody.md3e-glass-theme.md3e-glass-ultra-fast.md3e-has-minibar.md3e-vinyl-open:not(.rnp-lyric-page-open):not(.apb-active) footer::before,\nbody.md3e-glass-theme.md3e-glass-ultra-fast.md3e-has-minibar.vinyl-mode:not(.rnp-lyric-page-open):not(.apb-active) footer::before {\n  -webkit-backdrop-filter: none;\n  backdrop-filter: none;\n  background-color: rgba(var(--md3e-primary-container-rgb), 0.26);\n}\n\n/* Native special-bg themes run full-viewport 60FPS WebGL/Canvas; disable live footer backdrop-filter to prevent per-frame readback */\nbody.md3e-glass-theme.md3e-has-minibar.md3e-player-native-bg-yield.md3e-vinyl-open:not(.rnp-lyric-page-open):not(.apb-active) footer::before,\nbody.md3e-glass-theme.md3e-has-minibar.md3e-player-native-bg-yield.vinyl-mode:not(.rnp-lyric-page-open):not(.apb-active) footer::before,\nbody.md3e-glass-theme.md3e-light.md3e-has-minibar.md3e-player-native-bg-yield.md3e-vinyl-open:not(.rnp-lyric-page-open):not(.apb-active) footer::before,\nbody.md3e-glass-theme.md3e-light.md3e-has-minibar.md3e-player-native-bg-yield.vinyl-mode:not(.rnp-lyric-page-open):not(.apb-active) footer::before {\n  -webkit-backdrop-filter: none !important;\n  backdrop-filter: none !important;\n  background-color: rgba(16, 18, 28, 0.36) !important;\n  background-image: linear-gradient(\n    180deg,\n    rgba(255, 255, 255, 0.14) 0%,\n    rgba(255, 255, 255, 0.03) 100%\n  ) !important;\n  border: 1px solid rgba(255, 255, 255, 0.14) !important;\n  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.20), 0 8px 20px -10px rgba(0, 0, 0, 0.28) !important;\n}\n\nbody.md3e-glass-theme.md3e-has-minibar.md3e-vinyl-open:not(.rnp-lyric-page-open):not(.apb-active) footer,\nbody.md3e-glass-theme.md3e-has-minibar.vinyl-mode:not(.rnp-lyric-page-open):not(.apb-active) footer,\nbody.md3e-glass-theme.md3e-light.md3e-has-minibar.md3e-vinyl-open:not(.rnp-lyric-page-open):not(.apb-active) footer,\nbody.md3e-glass-theme.md3e-light.md3e-has-minibar.vinyl-mode:not(.rnp-lyric-page-open):not(.apb-active) footer {\n  --colorBlack1: rgba(255, 255, 255, 0.96) !important;\n  --colorBlack2: rgba(255, 255, 255, 0.88) !important;\n  --colorBlack3: rgba(255, 255, 255, 0.78) !important;\n  --colorBlack4: rgba(255, 255, 255, 0.68) !important;\n  --colorBlack5: rgba(255, 255, 255, 0.56) !important;\n  --colorBlack6: rgba(255, 255, 255, 0.44) !important;\n  --colorBlack7: rgba(255, 255, 255, 0.34) !important;\n  --colorBlack8: rgba(255, 255, 255, 0.22) !important;\n  --colorBlack9: rgba(255, 255, 255, 0.14) !important;\n  --colorBlack10: rgba(255, 255, 255, 0.08) !important;\n  --colorBlack11: rgba(255, 255, 255, 0.05) !important;\n  --colorBlack12: rgba(255, 255, 255, 0.06) !important;\n  --colorFunction1: rgba(255, 255, 255, 0.68) !important;\n  --colorFunction7: rgba(255, 255, 255, 0.86) !important;\n  --colorFunction8: rgba(255, 255, 255, 0.96) !important;\n  --md3e-on-surface-rgb: 255, 255, 255;\n  --md3e-on-surface: rgba(255, 255, 255, 0.95);\n  --md3e-on-surface-muted-rgb: 226, 230, 244;\n  color: rgba(255, 255, 255, 0.94) !important;\n}\n\nbody.md3e-glass-theme.md3e-has-minibar.md3e-vinyl-open:not(.rnp-lyric-page-open):not(.apb-active) footer button:not(#btn_pc_minibar_play):not([data-testid=\"tid_playbar_play_btn\"]):not(.md3e-play-fab) .cmd-icon,\nbody.md3e-glass-theme.md3e-has-minibar.vinyl-mode:not(.rnp-lyric-page-open):not(.apb-active) footer button:not(#btn_pc_minibar_play):not([data-testid=\"tid_playbar_play_btn\"]):not(.md3e-play-fab) .cmd-icon {\n  color: rgba(255, 255, 255, 0.90) !important;\n}\n\n/* Strip opaque backgrounds from ALL NCM v3 inner playbar wrappers */\nbody.md3e-glass-theme:not(.apb-active) footer > div,\nbody.md3e-glass-theme:not(.apb-active) footer > div > div,\nbody.md3e-glass-theme:not(.apb-active) footer [class*=\"DefaultBarWrapper_\"],\nbody.md3e-glass-theme:not(.apb-active) footer .default-bar-wrapper,\nbody.md3e-glass-theme:not(.apb-active) footer [class*=\"RowGap_\"],\nbody.md3e-glass-theme:not(.apb-active) footer [class*=\"ColumnGap_\"],\nbody.md3e-glass-theme:not(.apb-active) footer [class*=\"Container_\"]:not([class*=\"StyledSliderContainer_\"]):not([class*=\"SpaceContainer_\"]),\nbody.md3e-glass-theme:not(.apb-active) footer #page_pc_mini_bar,\nbody.md3e-glass-theme:not(.apb-active) footer .side,\nbody.md3e-glass-theme:not(.apb-active) footer .left,\nbody.md3e-glass-theme:not(.apb-active) footer .middle,\nbody.md3e-glass-theme:not(.apb-active) footer .right {\n  background: transparent !important;\n  background-color: transparent !important;\n  background-image: none !important;\n  box-shadow: none !important;\n  border: none !important;\n}\n\n/* Floating Detached Pill Mode */\nbody.md3e-glass-theme.md3e-has-minibar.md3e-floating-playbar:not(.rnp-lyric-page-open):not(.apb-active) footer,\nbody.md3e-glass-theme.md3e-has-minibar.md3e-floating-playbar:not(.rnp-lyric-page-open):not(.apb-active) footer.should-hide-under-vinyl-mode,\n.vinyl-mode body.md3e-glass-theme.md3e-has-minibar.md3e-floating-playbar:not(.rnp-lyric-page-open):not(.apb-active) footer.should-hide-under-vinyl-mode,\n.vinyl-mainpage-hidden body.md3e-glass-theme.md3e-has-minibar.md3e-floating-playbar:not(.rnp-lyric-page-open):not(.apb-active) footer.should-hide-under-vinyl-mode {\n  bottom: 14px;\n  left: 16px !important;\n  right: 16px !important;\n  width: auto !important;\n  height: 76px !important;\n  border-radius: var(--md3e-radius-xl) !important;\n}\n\n/* Docked Glass Mode */\nbody.md3e-glass-theme.md3e-has-minibar:not(.md3e-floating-playbar):not(.rnp-lyric-page-open):not(.apb-active) footer,\nbody.md3e-glass-theme.md3e-has-minibar:not(.md3e-floating-playbar):not(.rnp-lyric-page-open):not(.apb-active) footer.should-hide-under-vinyl-mode,\n.vinyl-mode body.md3e-glass-theme.md3e-has-minibar:not(.md3e-floating-playbar):not(.rnp-lyric-page-open):not(.apb-active) footer.should-hide-under-vinyl-mode,\n.vinyl-mainpage-hidden body.md3e-glass-theme.md3e-has-minibar:not(.md3e-floating-playbar):not(.rnp-lyric-page-open):not(.apb-active) footer.should-hide-under-vinyl-mode {\n  bottom: 0;\n  left: 0 !important;\n  right: 0 !important;\n  width: 100% !important;\n  border-radius: var(--md3e-radius-lg) var(--md3e-radius-lg) 0 0 !important;\n}\n\n/* First-Play Smooth Entrance (uses bottom + child fade-in; zero transform/opacity on footer backdrop root) */\nbody.md3e-glass-theme.md3e-has-minibar.md3e-floating-playbar:not(.rnp-lyric-page-open):not(.apb-active) footer.md3e-playbar-entering {\n  animation: md3e-playbar-rise 520ms cubic-bezier(0.22, 1, 0.36, 1) both;\n}\n\nbody.md3e-glass-theme.md3e-has-minibar:not(.md3e-floating-playbar):not(.rnp-lyric-page-open):not(.apb-active) footer.md3e-playbar-entering {\n  animation: md3e-playbar-rise-docked 460ms cubic-bezier(0.22, 1, 0.36, 1) both;\n}\n\nbody.md3e-glass-theme.md3e-has-minibar:not(.rnp-lyric-page-open):not(.apb-active) footer.md3e-playbar-entering #page_pc_mini_bar {\n  animation: md3e-fade-in 300ms 40ms var(--md3e-ease-effects) both;\n}\n\n/* Circular placeholder & smooth cover image fade-in (prevents broken-icon / empty-box flash on first play) */\nbody.md3e-glass-theme:not(.apb-active) footer .miniVinylWrapper,\nbody.md3e-glass-theme:not(.apb-active) footer [class*=\"vinylImgCls_\"] {\n  background-color: rgba(var(--md3e-surface-high-rgb), 0.55) !important;\n  border-radius: 50% !important;\n  overflow: hidden !important;\n  contain: layout paint style;\n}\n\nbody.md3e-glass-theme footer #page_pc_mini_bar img {\n  transition: opacity 220ms ease;\n}\n\nbody.md3e-glass-theme footer #page_pc_mini_bar img.md3e-img-pending {\n  opacity: 0 !important;\n}\n\n/* Preserve NCM's circular spinning vinyl disc inside playbar */\nbody.md3e-glass-theme.md3e-is-playing #page_pc_mini_bar img {\n  box-shadow: 0 4px 14px -2px rgba(var(--md3e-primary-rgb), 0.45);\n}\n\n/* Strip invisible clipped shadow on spinning disc inside overflow:hidden wrapper under perf-boost */\nbody.md3e-glass-theme.md3e-perf-boost.md3e-is-playing #page_pc_mini_bar img {\n  box-shadow: none !important;\n}\n\n/* Keep playbar CD disc spinning while playing inside Vinyl Stage (overrides NCM's hidden-minibar pause) */\nbody.md3e-glass-theme.md3e-is-playing.md3e-vinyl-open:not(.md3e-page-hidden) footer .miniVinylWrapper,\nbody.md3e-glass-theme.md3e-is-playing.md3e-vinyl-open:not(.md3e-page-hidden) footer [class*=\"vinylImgCls_\"],\nbody.md3e-glass-theme.md3e-is-playing.md3e-vinyl-open:not(.md3e-page-hidden) footer .miniVinylWrapper *,\nbody.md3e-glass-theme.md3e-is-playing.vinyl-mode:not(.md3e-page-hidden) footer .miniVinylWrapper,\nbody.md3e-glass-theme.md3e-is-playing.vinyl-mode:not(.md3e-page-hidden) footer [class*=\"vinylImgCls_\"],\nbody.md3e-glass-theme.md3e-is-playing.vinyl-mode:not(.md3e-page-hidden) footer .miniVinylWrapper * {\n  animation-play-state: running !important;\n}\n\n/* Classic Transparent Flanking Controls (Prev / Next / Mode / Heart) */\nbody.md3e-glass-theme footer .middle .btns button:not(#btn_pc_minibar_play):not([data-testid=\"tid_playbar_play_btn\"]):not(.md3e-play-fab) {\n  background: transparent !important;\n  background-image: none !important;\n  box-shadow: none !important;\n  border: none !important;\n}\n\n/* Classic Clean Circular Play / Pause Button (Strictly center button only, crisp white icon) */\nbody.md3e-glass-theme footer #btn_pc_minibar_play,\nbody.md3e-glass-theme footer [data-testid=\"tid_playbar_play_btn\"],\nbody.md3e-glass-theme footer .md3e-play-fab,\nbody.md3e-glass-theme.md3e-is-playing footer #btn_pc_minibar_play,\nbody.md3e-glass-theme.md3e-is-playing footer [data-testid=\"tid_playbar_play_btn\"],\nbody.md3e-glass-theme.md3e-is-playing footer .md3e-play-fab {\n  background-color: rgba(var(--md3e-primary-rgb), 0.90) !important;\n  background-image: linear-gradient(\n    135deg,\n    rgba(255, 255, 255, 0.16) 0%,\n    rgba(0, 0, 0, 0.10) 100%\n  ) !important;\n  color: #ffffff !important;\n  border: none !important;\n  border-radius: 50% !important;\n  box-shadow: 0 5px 16px -3px rgba(var(--md3e-primary-rgb), 0.58), 0 0 12px -2px rgba(var(--md3e-primary-rgb), 0.34), inset 0 1px 0 rgba(255, 255, 255, 0.28) !important;\n  transition:\n    background-color 480ms var(--md3e-ease-effects),\n    box-shadow 480ms var(--md3e-ease-effects) !important;\n}\n\nbody.md3e-glass-theme:not(.apb-active) footer #btn_pc_minibar_play,\nbody.md3e-glass-theme:not(.apb-active) footer [data-testid=\"tid_playbar_play_btn\"],\nbody.md3e-glass-theme:not(.apb-active) footer .md3e-play-fab {\n  transition:\n    background-color 480ms var(--md3e-ease-effects),\n    box-shadow 480ms var(--md3e-ease-effects),\n    transform 240ms var(--md3e-ease-spring) !important;\n}\n\nbody.md3e-glass-theme footer #btn_pc_minibar_play:hover,\nbody.md3e-glass-theme footer [data-testid=\"tid_playbar_play_btn\"]:hover,\nbody.md3e-glass-theme footer .md3e-play-fab:hover {\n  background-color: rgba(var(--md3e-primary-rgb), 0.98) !important;\n  background-image: linear-gradient(\n    135deg,\n    rgba(255, 255, 255, 0.24) 0%,\n    rgba(0, 0, 0, 0.06) 100%\n  ) !important;\n  color: #ffffff !important;\n}\n\nbody.md3e-glass-theme:not(.apb-active) footer #btn_pc_minibar_play:hover,\nbody.md3e-glass-theme:not(.apb-active) footer [data-testid=\"tid_playbar_play_btn\"]:hover,\nbody.md3e-glass-theme:not(.apb-active) footer .md3e-play-fab:hover {\n  transform: scale(1.07) !important;\n}\n\nbody.md3e-glass-theme footer #btn_pc_minibar_play,\nbody.md3e-glass-theme footer #btn_pc_minibar_play:hover,\nbody.md3e-glass-theme footer #btn_pc_minibar_play .cmd-icon,\nbody.md3e-glass-theme footer #btn_pc_minibar_play:hover .cmd-icon,\nbody.md3e-glass-theme footer #btn_pc_minibar_play .cmd-assignedColor-icon,\nbody.md3e-glass-theme footer #btn_pc_minibar_play:hover .cmd-assignedColor-icon,\nbody.md3e-glass-theme footer #btn_pc_minibar_play .icon,\nbody.md3e-glass-theme footer #btn_pc_minibar_play:hover .icon,\nbody.md3e-glass-theme footer #btn_pc_minibar_play svg,\nbody.md3e-glass-theme footer #btn_pc_minibar_play:hover svg,\nbody.md3e-glass-theme footer [data-testid=\"tid_playbar_play_btn\"],\nbody.md3e-glass-theme footer [data-testid=\"tid_playbar_play_btn\"]:hover,\nbody.md3e-glass-theme footer [data-testid=\"tid_playbar_play_btn\"] .cmd-icon,\nbody.md3e-glass-theme footer [data-testid=\"tid_playbar_play_btn\"]:hover .cmd-icon,\nbody.md3e-glass-theme footer [data-testid=\"tid_playbar_play_btn\"] svg,\nbody.md3e-glass-theme footer [data-testid=\"tid_playbar_play_btn\"]:hover svg,\nbody.md3e-glass-theme footer .md3e-play-fab,\nbody.md3e-glass-theme footer .md3e-play-fab:hover,\nbody.md3e-glass-theme footer .md3e-play-fab .cmd-icon,\nbody.md3e-glass-theme footer .md3e-play-fab:hover .cmd-icon,\nbody.md3e-glass-theme footer .md3e-play-fab .cmd-assignedColor-icon,\nbody.md3e-glass-theme footer .md3e-play-fab:hover .cmd-assignedColor-icon,\nbody.md3e-glass-theme footer .md3e-play-fab .icon,\nbody.md3e-glass-theme footer .md3e-play-fab:hover .icon,\nbody.md3e-glass-theme footer .md3e-play-fab svg,\nbody.md3e-glass-theme footer .md3e-play-fab:hover svg {\n  --ic272p3-2: #ffffff !important;\n  color: #ffffff !important;\n  opacity: 1 !important;\n  visibility: visible !important;\n}\n\nbody.md3e-glass-theme:not(.apb-active) footer #btn_pc_minibar_play:active,\nbody.md3e-glass-theme:not(.apb-active) footer [data-testid=\"tid_playbar_play_btn\"]:active,\nbody.md3e-glass-theme:not(.apb-active) footer .md3e-play-fab:active {\n  transform: scale(0.92) !important;\n}\n\n/* Secondary Playbar Control Icons */\nbody.md3e-glass-theme:not(.apb-active) footer .cmd-icon {\n  transition: transform 200ms var(--md3e-ease-spring-fast), color 160ms ease !important;\n}\n\nbody.md3e-glass-theme:not(.apb-active) footer button:not(.md3e-play-fab):not(#btn_pc_minibar_play):not([data-testid=\"tid_playbar_play_btn\"]):hover .cmd-icon {\n  transform: scale(1.12);\n  color: var(--md3e-primary) !important;\n}\n\nbody.md3e-glass-theme.apb-active footer .cmd-icon {\n  transition: color 160ms ease !important;\n}\n\nbody.md3e-glass-theme.apb-active footer button:not(.md3e-play-fab):not(#btn_pc_minibar_play):not([data-testid=\"tid_playbar_play_btn\"]):hover .cmd-icon {\n  color: var(--md3e-primary) !important;\n}\n\nbody.md3e-glass-theme.apb-active footer .cmd-button:active {\n  transform: none !important;\n}\n\n/* --------------------------------------------------------------------------\n   Progress Slider & Glowing Flowing-Light Track\n   -------------------------------------------------------------------------- */\nbody.md3e-glass-theme.md3e-floating-playbar:not(.apb-active) footer [class*=\"SpaceContainer_\"] {\n  position: absolute !important;\n  top: 0 !important;\n  left: calc(var(--md3e-radius-xl) + 4px) !important;\n  right: calc(var(--md3e-radius-xl) + 4px) !important;\n  width: auto !important;\n  height: 0 !important;\n  padding: 0 !important;\n  margin: 0 !important;\n  z-index: 12 !important;\n}\n\nbody.md3e-glass-theme:not(.md3e-floating-playbar):not(.apb-active) footer [class*=\"SpaceContainer_\"] {\n  position: absolute !important;\n  top: 0 !important;\n  left: 0 !important;\n  right: 0 !important;\n  width: 100% !important;\n  height: 0 !important;\n  padding: 0 !important;\n  margin: 0 !important;\n  z-index: 12 !important;\n}\n\nbody.md3e-glass-theme:not(.apb-active) footer [class*=\"StyledSliderContainer_\"],\nbody.md3e-glass-theme:not(.apb-active) footer .slider-default {\n  position: absolute !important;\n  left: 0 !important;\n  right: 0 !important;\n  width: 100% !important;\n  margin: 0 !important;\n  padding: 0 !important;\n  background: transparent !important;\n  background-color: transparent !important;\n  border-radius: var(--md3e-radius-pill) !important;\n  cursor: pointer !important;\n  z-index: 12 !important;\n  transition: height 180ms var(--md3e-ease-spring-fast), top 180ms var(--md3e-ease-spring-fast) !important;\n}\n\nbody.md3e-glass-theme:not(.apb-active) footer [class*=\"StyledSliderContainer_\"]:not(:hover):not(.dragging),\nbody.md3e-glass-theme:not(.apb-active) footer .slider-default:not(:hover):not(.dragging) {\n  height: 3px !important;\n  top: 0 !important;\n}\n\nbody.md3e-glass-theme:not(.apb-active) footer [class*=\"StyledSliderContainer_\"]:hover,\nbody.md3e-glass-theme:not(.apb-active) footer .slider-default:hover,\nbody.md3e-glass-theme:not(.apb-active) footer [class*=\"StyledSliderContainer_\"].dragging,\nbody.md3e-glass-theme:not(.apb-active) footer .slider-default.dragging {\n  height: 6px !important;\n  top: -1px !important;\n}\n\nbody.md3e-glass-theme:not(.apb-active) footer [class*=\"StyledSliderContainer_\"]::before,\nbody.md3e-glass-theme:not(.apb-active) footer .slider-default::before {\n  height: 100% !important;\n  background: rgba(var(--md3e-specular-rgb), 0.16) !important;\n  border-radius: var(--md3e-radius-pill) !important;\n}\n\nbody.md3e-glass-theme.md3e-light:not(.vinyl-mode):not(.md3e-vinyl-open):not(.apb-active) footer [class*=\"StyledSliderContainer_\"]::before,\nbody.md3e-glass-theme.md3e-light:not(.vinyl-mode):not(.md3e-vinyl-open):not(.apb-active) footer .slider-default::before {\n  background: rgba(18, 22, 36, 0.12) !important;\n}\n\nbody.md3e-glass-theme.md3e-vinyl-open:not(.apb-active) footer [class*=\"StyledSliderContainer_\"]::before,\nbody.md3e-glass-theme.vinyl-mode:not(.apb-active) footer [class*=\"StyledSliderContainer_\"]::before,\nbody.md3e-glass-theme.md3e-vinyl-open:not(.apb-active) footer .slider-default::before,\nbody.md3e-glass-theme.vinyl-mode:not(.apb-active) footer .slider-default::before {\n  background: rgba(255, 255, 255, 0.18) !important;\n}\n\nbody.md3e-glass-theme:not(.apb-active) footer [class*=\"StyledSliderContainer_\"] .cache,\nbody.md3e-glass-theme:not(.apb-active) footer .slider-default .cache {\n  display: none !important;\n}\n\nbody.md3e-glass-theme:not(.apb-active) footer [class*=\"StyledSliderContainer_\"] .track,\nbody.md3e-glass-theme:not(.apb-active) footer .slider-default .track {\n  position: relative;\n  height: 100% !important;\n  overflow: hidden !important;\n  contain: strict;\n  border-radius: var(--md3e-radius-pill) !important;\n  background-color: rgb(var(--md3e-primary-rgb)) !important;\n  background-image: linear-gradient(\n    90deg,\n    rgba(255, 255, 255, 0.06) 0%,\n    rgba(255, 255, 255, 0.34) 100%\n  ) !important;\n  box-shadow: 0 0 10px rgba(var(--md3e-primary-rgb), 0.85), 0 0 22px rgba(var(--md3e-primary-rgb), 0.44) !important;\n  transition: background-color 480ms var(--md3e-ease-effects), box-shadow 480ms var(--md3e-ease-effects) !important;\n}\n\n/* Flowing-Light Beam sweeping smoothly inside the glowing track */\n.md3e-flow-beam {\n  position: absolute;\n  top: 0;\n  bottom: 0;\n  left: 0;\n  width: 54%;\n  border-radius: var(--md3e-radius-pill);\n  background: linear-gradient(\n    90deg,\n    rgba(255, 255, 255, 0) 0%,\n    rgba(255, 255, 255, 0.38) 24%,\n    rgba(255, 255, 255, 1) 50%,\n    rgba(255, 255, 255, 0.38) 76%,\n    rgba(255, 255, 255, 0) 100%\n  );\n  opacity: 0;\n  pointer-events: none;\n  transition: opacity 240ms ease;\n}\n\nbody.md3e-glass-theme.md3e-flow-enabled.md3e-is-playing:not(.apb-active) .md3e-flow-beam {\n  opacity: 1;\n  animation: md3e-flow-sweep 2.0s linear infinite;\n}\n\nbody.md3e-glass-theme.md3e-flow-enabled.md3e-is-playing:not(.md3e-page-hidden):not(.apb-active) .md3e-flow-beam {\n  will-change: transform;\n}\n\nbody.md3e-glass-theme.apb-active .md3e-flow-beam {\n  display: none !important;\n  animation: none !important;\n  will-change: auto !important;\n}\n\n/* Leading-edge luminous spark at progress head while playing */\nbody.md3e-glass-theme.md3e-flow-enabled.md3e-is-playing:not(.apb-active) [class*=\"StyledSliderContainer_\"] .track::after,\nbody.md3e-glass-theme.md3e-flow-enabled.md3e-is-playing:not(.apb-active) .slider-default .track::after {\n  content: \"\";\n  position: absolute;\n  right: 0;\n  top: 0;\n  bottom: 0;\n  width: 7px;\n  border-radius: 50%;\n  background: #ffffff;\n  box-shadow: 0 0 10px 2px rgba(255, 255, 255, 0.96), 0 0 18px 3px rgba(var(--md3e-primary-rgb), 0.94);\n  pointer-events: none;\n}\n\nbody.md3e-glass-theme:not(.apb-active) footer [class*=\"StyledSliderContainer_\"] .thumb,\nbody.md3e-glass-theme:not(.apb-active) footer .slider-default .thumb {\n  background: #ffffff !important;\n  border: 2.5px solid rgb(var(--md3e-primary-rgb)) !important;\n  box-shadow: 0 0 10px rgba(var(--md3e-primary-rgb), 0.72) !important;\n  transition:\n    border-color 480ms var(--md3e-ease-effects),\n    box-shadow 480ms var(--md3e-ease-effects),\n    transform 180ms var(--md3e-ease-spring),\n    opacity 140ms ease !important;\n}\n\nbody.md3e-glass-theme:not(.apb-active) footer [class*=\"StyledSliderContainer_\"]:not(:hover):not(.dragging) .thumb,\nbody.md3e-glass-theme:not(.apb-active) footer .slider-default:not(:hover):not(.dragging) .thumb {\n  opacity: 0 !important;\n  transform: translate(-50%, -50%) scale(0.2) !important;\n}\n\nbody.md3e-glass-theme:not(.apb-active) footer [class*=\"StyledSliderContainer_\"]:hover .thumb,\nbody.md3e-glass-theme:not(.apb-active) footer .slider-default:hover .thumb,\nbody.md3e-glass-theme:not(.apb-active) footer [class*=\"StyledSliderContainer_\"].dragging .thumb,\nbody.md3e-glass-theme:not(.apb-active) footer .slider-default.dragging .thumb {\n  display: block !important;\n  opacity: 1 !important;\n  width: 15px !important;\n  height: 15px !important;\n  top: 50% !important;\n  transform: translate(-50%, -50%) scale(1) !important;\n}\n\nbody.md3e-glass-theme:not(.apb-active) .curtime-thumb .cmd-button {\n  background: rgba(var(--md3e-surface-high-rgb), 0.92) !important;\n  -webkit-backdrop-filter: blur(10px) !important;\n  backdrop-filter: blur(10px) !important;\n  color: var(--md3e-on-surface) !important;\n  border: var(--md3e-glass-border) !important;\n  border-radius: var(--md3e-radius-pill) !important;\n  padding: 4px 12px !important;\n  box-shadow: var(--md3e-glass-shadow) !important;\n}\n\nbody.md3e-glass-theme:not(.apb-active) [class*=\"MinibarHoverMask_\"] {\n  display: none !important;\n  opacity: 0 !important;\n  pointer-events: none !important;\n}\n\n/* Volume Glass Tooltip */\nbody.md3e-glass-theme [class*=\"volumnTooltipCss_\"] {\n  z-index: 1090 !important;\n  background: rgba(var(--md3e-surface-high-rgb), 0.90) !important;\n  -webkit-backdrop-filter: blur(var(--md3e-glass-blur)) !important;\n  backdrop-filter: blur(var(--md3e-glass-blur)) !important;\n  border: var(--md3e-glass-border) !important;\n  border-radius: var(--md3e-radius-md) !important;\n  box-shadow: var(--md3e-glass-highlight), var(--md3e-glass-shadow-float) !important;\n}\n\nbody.md3e-glass-theme .cmd-popover-wrapper [class*=\"volumnTooltipCss_\"] {\n  background: transparent !important;\n  background-color: transparent !important;\n  -webkit-backdrop-filter: none !important;\n  backdrop-filter: none !important;\n  border: none !important;\n  box-shadow: none !important;\n}\n\nbody.md3e-glass-theme.md3e-perf-boost:not(.apb-active) footer [class*=\"StyledSliderContainer_\"] .track,\nbody.md3e-glass-theme.md3e-perf-boost:not(.apb-active) footer .slider-default .track {\n  box-shadow: 0 0 8px rgba(var(--md3e-primary-rgb), 0.78) !important;\n}\n\nbody.md3e-glass-theme.md3e-perf-boost.md3e-flow-enabled.md3e-is-playing:not(.apb-active) [class*=\"StyledSliderContainer_\"] .track::after,\nbody.md3e-glass-theme.md3e-perf-boost.md3e-flow-enabled.md3e-is-playing:not(.apb-active) .slider-default .track::after {\n  box-shadow: 0 0 8px 1px rgba(255, 255, 255, 0.90) !important;\n}\n\nbody.md3e-glass-theme.md3e-perf-boost.md3e-flow-enabled.md3e-is-playing:not(.apb-active) .md3e-flow-beam {\n  animation: md3e-flow-sweep 3.6s steps(36, end) infinite;\n}\n\nbody.md3e-glass-theme.md3e-perf-boost.md3e-window-unfocused.md3e-flow-enabled.md3e-is-playing .md3e-flow-beam {\n  animation-play-state: paused !important;\n}\n\nbody.md3e-glass-theme.md3e-page-hidden .md3e-flow-beam {\n  animation-play-state: paused !important;\n}\n\n/* Pause redundant playbar mini-disc spin & flow beam over full-viewport 60FPS native special themes */\nbody.md3e-glass-theme.md3e-player-native-bg-yield.md3e-vinyl-open:not(.rnp-lyric-page-open) footer .miniVinylWrapper,\nbody.md3e-glass-theme.md3e-player-native-bg-yield.md3e-vinyl-open:not(.rnp-lyric-page-open) footer [class*=\"vinylImgCls_\"],\nbody.md3e-glass-theme.md3e-player-native-bg-yield.md3e-vinyl-open:not(.rnp-lyric-page-open) footer .miniVinylWrapper *,\nbody.md3e-glass-theme.md3e-player-native-bg-yield.vinyl-mode:not(.rnp-lyric-page-open) footer .miniVinylWrapper,\nbody.md3e-glass-theme.md3e-player-native-bg-yield.vinyl-mode:not(.rnp-lyric-page-open) footer [class*=\"vinylImgCls_\"],\nbody.md3e-glass-theme.md3e-player-native-bg-yield.vinyl-mode:not(.rnp-lyric-page-open) footer .miniVinylWrapper *,\nbody.md3e-glass-theme.md3e-player-native-bg-yield.md3e-vinyl-open:not(.rnp-lyric-page-open) footer .md3e-flow-beam,\nbody.md3e-glass-theme.md3e-player-native-bg-yield.vinyl-mode:not(.rnp-lyric-page-open) footer .md3e-flow-beam {\n  animation-play-state: paused !important;\n  will-change: auto !important;\n}\n\n\n/* --- 04-glass-content.css --- */\n/* ==========================================================================\n   04 — Glass Cards, Track Tables, Comment Grid, Modals, Chips & Scrollbars\n   (Zero backdrop-filter on repeating scroll items for rock-solid 60 FPS)\n   ========================================================================== */\n\n/* Buttons & Interactive Pills */\nbody.md3e-glass-theme .cmd-button {\n  border-radius: var(--md3e-radius-pill) !important;\n  transition:\n    transform 220ms var(--md3e-ease-spring-fast),\n    background-color 480ms var(--md3e-ease-effects),\n    border-color 420ms var(--md3e-ease-effects),\n    color 420ms var(--md3e-ease-effects),\n    box-shadow 480ms var(--md3e-ease-effects) !important;\n}\n\nbody.md3e-glass-theme .cmd-button:not([data-testid*=\"searchbox\"]):not(.prefix-icon):active {\n  transform: scale(0.95) !important;\n}\n\n/* Smooth Color Transition for NCM Native Primary Gradient Buttons (No background override so transparent icon buttons stay untouched) */\nbody.md3e-glass-theme .ButtonWrapper_b9k7ons.cmd-button-surface-pri {\n  transition:\n    --colorSecondary1_1 480ms var(--md3e-ease-effects),\n    --colorSecondary1_2 480ms var(--md3e-ease-effects),\n    transform 220ms var(--md3e-ease-spring-fast),\n    background-color 480ms var(--md3e-ease-effects),\n    border-color 420ms var(--md3e-ease-effects),\n    color 420ms var(--md3e-ease-effects),\n    box-shadow 480ms var(--md3e-ease-effects) !important;\n}\n\n/* --------------------------------------------------------------------------\n   Translucent Borderless Glass Cards (Exact O(1) NCM v3 selectors, clean clip)\n   -------------------------------------------------------------------------- */\nbody.md3e-glass-theme .containerCls_c1ii1sfs,\nbody.md3e-glass-theme .containerCls_c1l5x0a1 {\n  background: transparent !important;\n  border: none !important;\n  border-radius: 0 !important;\n  box-shadow: none !important;\n  transform: none !important;\n}\n\nbody.md3e-glass-theme .StyledRankCard_sb4p4u0,\nbody.md3e-glass-theme .StyledRankCard_s1spz76m,\nbody.md3e-glass-theme .containerCls_c1t4iqps,\nbody.md3e-glass-theme .CardWrapper_c1b16vo,\nbody.md3e-glass-theme .CardWrapper_cd5xsai,\nbody.md3e-glass-theme .CardWrapper_c1uukv92.cmd-card:not(.playlist-card):not(.frcard):not(.simplecard),\nbody.md3e-glass-theme .CardWrapper_c106x6oq,\nbody.md3e-glass-theme .md3e-demo-card {\n  position: relative;\n  background: linear-gradient(\n    145deg,\n    rgba(var(--md3e-surface-high-rgb), calc(var(--md3e-glass-alpha) * 0.44)) 0%,\n    rgba(var(--md3e-surface-rgb), calc(var(--md3e-glass-alpha) * 0.28)) 100%\n  ) !important;\n  border: none !important;\n  border-radius: 12px !important;\n  box-shadow: 0 5px 16px -4px rgba(0, 0, 0, 0.26), inset 0 1px 0 rgba(var(--md3e-specular-rgb), 0.035) !important;\n  overflow: hidden !important;\n  box-sizing: border-box !important;\n  contain: layout paint style;\n  transition:\n    transform 260ms var(--md3e-ease-spring),\n    background 180ms var(--md3e-ease-effects) !important;\n}\n\nbody.md3e-glass-theme .StyledRankCard_sb4p4u0:hover,\nbody.md3e-glass-theme .StyledRankCard_s1spz76m:hover,\nbody.md3e-glass-theme .containerCls_c1t4iqps:hover,\nbody.md3e-glass-theme .CardWrapper_c1b16vo:hover,\nbody.md3e-glass-theme .CardWrapper_cd5xsai:hover,\nbody.md3e-glass-theme .CardWrapper_c1uukv92.cmd-card:not(.playlist-card):not(.frcard):not(.simplecard):hover,\nbody.md3e-glass-theme .md3e-demo-card:hover {\n  background: linear-gradient(\n    145deg,\n    rgba(var(--md3e-surface-high-rgb), calc(var(--md3e-glass-alpha) * 0.62)) 0%,\n    rgba(var(--md3e-surface-rgb), calc(var(--md3e-glass-alpha) * 0.42)) 100%\n  ) !important;\n  transform: translateY(-2px) !important;\n  box-shadow: var(--md3e-glass-shadow-float) !important;\n}\n\nbody.md3e-glass-theme .CardWrapper_c106x6oq:hover {\n  background: linear-gradient(\n    145deg,\n    rgba(var(--md3e-surface-high-rgb), calc(var(--md3e-glass-alpha) * 0.60)) 0%,\n    rgba(var(--md3e-surface-rgb), calc(var(--md3e-glass-alpha) * 0.40)) 100%\n  ) !important;\n}\n\n/* Featured Discover Hero Cards & Native Playlist Cards (Preserve colored strip + clean 12px outer clip, zero double shadows) */\nbody.md3e-glass-theme [class*=\"GridCarouselWrapper_\"] {\n  padding-top: 6px !important;\n  padding-bottom: 6px !important;\n}\n\nbody.md3e-glass-theme [class*=\"GridCarouselWrapper_\"] .content {\n  padding-top: 4px !important;\n  padding-bottom: 6px !important;\n  margin-top: 0 !important;\n  margin-bottom: 0 !important;\n}\n\nbody.md3e-glass-theme [class*=\"StyledScrollContainer_\"],\nbody.md3e-glass-theme [class*=\"InnerScrollContainer_\"] {\n  padding-top: 6px !important;\n}\n\nbody.md3e-glass-theme .CardWrapper_c9y033y,\nbody.md3e-glass-theme .CardWrapper_c1joonit {\n  border-radius: 12px !important;\n  overflow: hidden !important;\n  background: transparent !important;\n  border: none !important;\n  box-shadow: none !important;\n  contain: layout paint style;\n  transition: transform 260ms var(--md3e-ease-spring) !important;\n}\n\nbody.md3e-glass-theme .CardWrapper_c9y033y:hover,\nbody.md3e-glass-theme .CardWrapper_c1joonit:hover {\n  transform: translateY(-2px) !important;\n}\n\nbody.md3e-glass-theme .CardWrapper_c9y033y .playlist-card.frcard,\nbody.md3e-glass-theme .CardWrapper_c1joonit .playlist-card.frcard {\n  border-radius: 12px !important;\n  overflow: hidden !important;\n  border: none !important;\n  box-shadow: none !important;\n}\n\nbody.md3e-glass-theme .CardWrapper_c9y033y .playlist-card.frcard .cmd-card-body .name,\nbody.md3e-glass-theme .CardWrapper_c9y033y .playlist-card.frcard .cmd-card-body .footer .name,\nbody.md3e-glass-theme .CardWrapper_c1joonit .playlist-card.frcard .cmd-card-body .name,\nbody.md3e-glass-theme .CardWrapper_c1joonit .playlist-card.frcard .cmd-card-body .footer .name {\n  color: rgba(255, 255, 255, 0.96) !important;\n}\n\nbody.md3e-glass-theme .CardWrapper_c9y033y .playlist-card.simplecard,\nbody.md3e-glass-theme .CardWrapper_c1joonit .playlist-card.simplecard {\n  background: transparent !important;\n  border: none !important;\n  box-shadow: none !important;\n}\n\nbody.md3e-glass-theme .CardWrapper_c9y033y .playlist-card.simplecard:hover,\nbody.md3e-glass-theme .CardWrapper_c1joonit .playlist-card.simplecard:hover {\n  background: transparent !important;\n  box-shadow: none !important;\n}\n\nbody.md3e-glass-theme .CardWrapper_c9y033y .playlist-card.simplecard .cover-wrapper,\nbody.md3e-glass-theme .CardWrapper_c9y033y .playlist-card.simplecard .cover-img,\nbody.md3e-glass-theme .CardWrapper_c1joonit .playlist-card.simplecard .cover-wrapper,\nbody.md3e-glass-theme .CardWrapper_c1joonit .playlist-card.simplecard .cover-img {\n  border-radius: 10px !important;\n  overflow: hidden !important;\n}\n\nbody.md3e-glass-theme .CardWrapper_c1uukv92.cmd-card.playlist-card .cover-wrapper,\nbody.md3e-glass-theme .CardWrapper_c9y033y .playlist-card .cover-wrapper,\nbody.md3e-glass-theme .CardWrapper_c1joonit .playlist-card .cover-wrapper {\n  overflow: hidden !important;\n}\n\nbody.md3e-glass-theme .CardWrapper_c1uukv92.cmd-card.playlist-card.frcard .cover-wrapper img {\n  border-radius: 0 !important;\n}\n\n/* Cover Art Smooth Zoom inside Standalone Cards (Exclude playlist/frcard/simplecard so hover masks stay 100% aligned) */\nbody.md3e-glass-theme .CardWrapper_c1b16vo img,\nbody.md3e-glass-theme .CardWrapper_cd5xsai img,\nbody.md3e-glass-theme .CardWrapper_c1uukv92.cmd-card:not(.playlist-card):not(.frcard):not(.simplecard) img,\nbody.md3e-glass-theme .CoverImg_demo img {\n  border-radius: 10px !important;\n  overflow: hidden;\n  transition: transform 300ms var(--md3e-ease-spring) !important;\n}\n\nbody.md3e-glass-theme .CardWrapper_c1b16vo:hover img,\nbody.md3e-glass-theme .CardWrapper_cd5xsai:hover img,\nbody.md3e-glass-theme .CardWrapper_c1uukv92.cmd-card:not(.playlist-card):not(.frcard):not(.simplecard):hover img,\nbody.md3e-glass-theme .md3e-demo-card:hover .CoverImg_demo img {\n  transform: scale(1.05) !important;\n}\n\n/* --------------------------------------------------------------------------\n   Track Table Rows (Crisp Tonal Glass, O(1) selectors, no layout jitter)\n   -------------------------------------------------------------------------- */\nbody.md3e-glass-theme .tbody .tr {\n  position: relative;\n  border-radius: var(--md3e-radius-sm) !important;\n  margin: 0 !important;\n  padding: 0 6px !important;\n  box-sizing: border-box !important;\n  contain: paint style;\n  border: none !important;\n  transition: background-color 180ms var(--md3e-ease-effects) !important;\n}\n\nbody.md3e-glass-theme .tbody .tr td,\nbody.md3e-glass-theme .tbody .tr .MetaCardWrapper_m5gg9e7 {\n  background: transparent !important;\n  box-shadow: none !important;\n  border-radius: 0 !important;\n}\n\nbody.md3e-glass-theme .tbody .tr:hover {\n  background: rgba(var(--md3e-specular-rgb), 0.08) !important;\n  border: none !important;\n}\n\nbody.md3e-glass-theme .tbody .tr.selected {\n  background: rgba(var(--md3e-primary-rgb), 0.16) !important;\n  border: none !important;\n  box-shadow: none !important;\n}\n\nbody.md3e-glass-theme.md3e-light .tbody .tr.selected {\n  background: rgba(var(--md3e-primary-rgb), 0.14) !important;\n}\n\n/* --------------------------------------------------------------------------\n   Cross-Page Glass Adaptation (Harmonious Floating Sticky Headers, Feed, Comments)\n   -------------------------------------------------------------------------- */\nbody.md3e-glass-theme .Mask_mp3nchl,\nbody.md3e-glass-theme div[class*=\"StyledStickyMask_\"] {\n  display: none !important;\n  background: transparent !important;\n  background-color: transparent !important;\n  pointer-events: none !important;\n}\n\nbody.md3e-glass-theme div[class*=\"StyledStickyOper_\"] {\n  left: max(calc(var(--svzrh3b-1, 224px) + 18px), 242px) !important;\n  right: 26px !important;\n  margin-top: 4px !important;\n  padding: 14px 22px !important;\n  contain: layout paint style;\n  border-radius: 18px !important;\n  background: linear-gradient(\n    135deg,\n    rgba(var(--md3e-surface-high-rgb), 0.36) 0%,\n    rgba(var(--md3e-surface-rgb), 0.24) 55%,\n    rgba(var(--md3e-primary-container-rgb), 0.22) 100%\n  ) !important;\n  -webkit-backdrop-filter: blur(var(--md3e-glass-blur-md)) saturate(1.45) !important;\n  backdrop-filter: blur(var(--md3e-glass-blur-md)) saturate(1.45) !important;\n  border: 1px solid rgba(var(--md3e-specular-rgb), 0.11) !important;\n  box-shadow:\n    inset 0 1px 0 rgba(var(--md3e-specular-rgb), 0.12),\n    0 10px 28px -12px rgba(0, 0, 0, 0.26) !important;\n}\n\nbody.md3e-glass-theme div[class*=\"SortHeader_\"] {\n  border-radius: 14px !important;\n  background: linear-gradient(\n    135deg,\n    rgba(var(--md3e-surface-high-rgb), 0.36) 0%,\n    rgba(var(--md3e-surface-rgb), 0.24) 55%,\n    rgba(var(--md3e-primary-container-rgb), 0.22) 100%\n  ) !important;\n  -webkit-backdrop-filter: blur(var(--md3e-glass-blur-md)) saturate(1.45) !important;\n  backdrop-filter: blur(var(--md3e-glass-blur-md)) saturate(1.45) !important;\n  border: 1px solid rgba(var(--md3e-specular-rgb), 0.11) !important;\n  box-shadow:\n    inset 0 1px 0 rgba(var(--md3e-specular-rgb), 0.12),\n    0 8px 22px -12px rgba(0, 0, 0, 0.24) !important;\n}\n\nbody.md3e-glass-theme.md3e-light div[class*=\"StyledStickyOper_\"],\nbody.md3e-glass-theme.md3e-light div[class*=\"SortHeader_\"] {\n  background: linear-gradient(\n    135deg,\n    rgba(255, 255, 255, 0.56) 0%,\n    rgba(248, 250, 255, 0.42) 100%\n  ) !important;\n  border: 1px solid rgba(255, 255, 255, 0.62) !important;\n  box-shadow:\n    inset 0 1px 0 rgba(255, 255, 255, 0.80),\n    0 8px 24px -10px rgba(18, 22, 36, 0.10) !important;\n}\n\nbody.md3e-glass-theme.md3e-glass-ultra-fast div[class*=\"StyledStickyOper_\"],\nbody.md3e-glass-theme.md3e-glass-ultra-fast div[class*=\"SortHeader_\"] {\n  -webkit-backdrop-filter: none !important;\n  backdrop-filter: none !important;\n  background: rgba(var(--md3e-surface-high-rgb), 0.86) !important;\n}\n\nbody.md3e-glass-theme.md3e-light.md3e-glass-ultra-fast div[class*=\"StyledStickyOper_\"],\nbody.md3e-glass-theme.md3e-light.md3e-glass-ultra-fast div[class*=\"SortHeader_\"] {\n  background: rgba(255, 255, 255, 0.90) !important;\n}\n\nbody.md3e-glass-theme div[class*=\"StyledStickyOper_\"]::after {\n  display: none !important;\n}\n\nbody.md3e-glass-theme .StyledDescription_s1ie3m3c {\n  background: rgba(var(--md3e-surface-high-rgb), calc(var(--md3e-glass-alpha) * 0.48)) !important;\n  border: 1px solid rgba(var(--md3e-specular-rgb), 0.08) !important;\n  box-shadow: 0 8px 24px -10px rgba(0, 0, 0, 0.28) !important;\n}\n\nbody.md3e-glass-theme .EventCardWrapper_e11gtqbl:not([style*=\"--e11gtqbl-2: none\"]):not([style*=\"--e11gtqbl-2:none\"]),\nbody.md3e-glass-theme .EventCardWrapper_ehko6um,\nbody.md3e-glass-theme .AdvertisementCardWrapper_a1feapy3,\nbody.md3e-glass-theme .DraftsEnterWrapper_dwsr2gh,\nbody.md3e-glass-theme .EventCardWrapper_demo {\n  background: rgba(var(--md3e-surface-high-rgb), calc(var(--md3e-glass-alpha) * 0.42)) !important;\n  border: none !important;\n  border-radius: 14px !important;\n  overflow: hidden !important;\n  box-sizing: border-box !important;\n  contain: layout paint style;\n  box-shadow: 0 6px 20px -10px rgba(0, 0, 0, 0.28) !important;\n  transition: background-color 180ms ease !important;\n}\n\nbody.md3e-glass-theme .EventCardWrapper_e11gtqbl[style*=\"--e11gtqbl-2: none\"],\nbody.md3e-glass-theme .EventCardWrapper_e11gtqbl[style*=\"--e11gtqbl-2:none\"] {\n  background: transparent !important;\n  box-shadow: none !important;\n  border-radius: 0 !important;\n}\n\nbody.md3e-glass-theme .RelayEventCardWrapper_r1jtmjqg,\nbody.md3e-glass-theme .RelayEventCardWrapper_rherx5l {\n  background: rgba(var(--md3e-specular-rgb), 0.06) !important;\n  border: none !important;\n  border-radius: 12px !important;\n  overflow: hidden !important;\n  box-sizing: border-box !important;\n  contain: layout paint style;\n  box-shadow: none !important;\n}\n\nbody.md3e-glass-theme .StyledHeader_skpxc05,\nbody.md3e-glass-theme .StyledHeader_s1all3kk,\nbody.md3e-glass-theme .StyledHeader_s1tajyra,\nbody.md3e-glass-theme .StyledHeader_s1n04k7d {\n  background: rgba(var(--md3e-surface-high-rgb), calc(var(--md3e-glass-alpha) * 0.42)) !important;\n  border: none !important;\n  border-radius: 12px 12px 0 0 !important;\n  overflow: hidden !important;\n  box-shadow: none !important;\n}\n\nbody.md3e-glass-theme .RecentListenContainer_r1w1uh6y,\nbody.md3e-glass-theme [class*=\"AlbumWrapper_\"] .item-content,\nbody.md3e-glass-theme .SongCardContainer_sjzhikc,\nbody.md3e-glass-theme .IncludeSongCardContainer_i1ky83x,\nbody.md3e-glass-theme .RcmdCardContainer_r19tcxbq,\nbody.md3e-glass-theme .CollectCardContainer_c163p56w {\n  background: rgba(var(--md3e-surface-high-rgb), calc(var(--md3e-glass-alpha) * 0.42)) !important;\n  border: none !important;\n  border-radius: 14px !important;\n  box-sizing: border-box !important;\n  box-shadow: 0 6px 20px -10px rgba(0, 0, 0, 0.28) !important;\n  transition: background-color 180ms ease !important;\n}\n\nbody.md3e-glass-theme .RelayEventCardWrapper_r1jtmjqg .relay-card,\nbody.md3e-glass-theme .EnlargeWrapper_et246xs {\n  background: rgba(var(--md3e-specular-rgb), 0.05) !important;\n  border: none !important;\n  border-radius: 12px !important;\n}\n\nbody.md3e-glass-theme [class*=\"PictureListWrapper_\"] .border,\nbody.md3e-glass-theme [class*=\"SingleImage_\"] .border,\nbody.md3e-glass-theme [class*=\"EnlargeWrapper_\"] .border {\n  box-shadow: none !important;\n}\n\nbody.md3e-glass-theme [class*=\"TabsWrapper_\"] .cmd-tabs-bar {\n  border-bottom: none !important;\n}\n\nbody.md3e-glass-theme [class*=\"TabsWrapper_\"] .cmd-tabs-tab {\n  border-radius: var(--md3e-radius-pill) !important;\n  border: none !important;\n}\n\nbody.md3e-glass-theme div[class*=\"CommentTextAreaWrapper_\"] {\n  background: linear-gradient(\n    155deg,\n    rgba(var(--md3e-surface-high-rgb), 0.72) 0%,\n    rgba(var(--md3e-surface-rgb), 0.64) 100%\n  ) !important;\n  -webkit-backdrop-filter: blur(var(--md3e-glass-blur-md)) saturate(1.65) !important;\n  backdrop-filter: blur(var(--md3e-glass-blur-md)) saturate(1.65) !important;\n  border: 1px solid rgba(var(--md3e-specular-rgb), 0.14) !important;\n  border-radius: 16px !important;\n  box-shadow:\n    inset 0 1px 0 rgba(var(--md3e-specular-rgb), 0.12),\n    0 10px 28px -10px rgba(0, 0, 0, 0.36) !important;\n  z-index: 10 !important;\n}\n\nbody.md3e-glass-theme.md3e-light div[class*=\"CommentTextAreaWrapper_\"] {\n  background: rgba(250, 252, 255, 0.78) !important;\n  border: 1px solid rgba(18, 22, 36, 0.10) !important;\n  box-shadow: 0 8px 24px -10px rgba(18, 22, 36, 0.16) !important;\n}\n\nbody.md3e-glass-theme.md3e-glass-ultra-fast div[class*=\"CommentTextAreaWrapper_\"] {\n  -webkit-backdrop-filter: none !important;\n  backdrop-filter: none !important;\n  background: rgba(var(--md3e-surface-high-rgb), 0.92) !important;\n}\n\nbody.md3e-glass-theme.md3e-light.md3e-glass-ultra-fast div[class*=\"CommentTextAreaWrapper_\"] {\n  background: rgba(255, 255, 255, 0.94) !important;\n}\n\nbody.md3e-glass-theme [class*=\"TextAreaWrapper_\"].cmd-input-textarea-wrapper {\n  background: rgba(var(--md3e-surface-high-rgb), calc(var(--md3e-glass-alpha) * 0.56)) !important;\n  -webkit-backdrop-filter: blur(var(--md3e-glass-blur-sm)) saturate(1.4);\n  backdrop-filter: blur(var(--md3e-glass-blur-sm)) saturate(1.4);\n  border: none !important;\n  border-radius: 14px !important;\n  box-shadow: inset 0 0 0 1px rgba(var(--md3e-specular-rgb), 0.14) !important;\n}\n\nbody.md3e-glass-theme .cmd-modal [class*=\"TextAreaWrapper_\"].cmd-input-textarea-wrapper,\nbody.md3e-glass-theme .cmd-modal-content [class*=\"TextAreaWrapper_\"].cmd-input-textarea-wrapper {\n  -webkit-backdrop-filter: none !important;\n  backdrop-filter: none !important;\n}\n\nbody.md3e-glass-theme div[class*=\"CommentTextAreaWrapper_\"] [class*=\"TextAreaWrapper_\"].cmd-input-textarea-wrapper {\n  background: transparent !important;\n  -webkit-backdrop-filter: none !important;\n  backdrop-filter: none !important;\n  box-shadow: none !important;\n}\n\nbody.md3e-glass-theme [class*=\"TextAreaWrapper_\"].cmd-input-textarea-wrapper:focus-within,\nbody.md3e-glass-theme [class*=\"TextAreaWrapper_\"].cmd-input-textarea-wrapper-focus {\n  background: rgba(var(--md3e-surface-high-rgb), calc(var(--md3e-glass-alpha) * 0.64)) !important;\n  border: none !important;\n  box-shadow: inset 0 0 0 1.5px rgba(var(--md3e-primary-rgb), 0.50) !important;\n}\n\nbody.md3e-glass-theme div[class*=\"CommentTextAreaWrapper_\"] [class*=\"TextAreaWrapper_\"].cmd-input-textarea-wrapper:focus-within,\nbody.md3e-glass-theme div[class*=\"CommentTextAreaWrapper_\"] [class*=\"TextAreaWrapper_\"].cmd-input-textarea-wrapper-focus {\n  background: transparent !important;\n}\n\n/* Comment Section Headings & Transparent Divider Rows (Global: covers Main-View, Playlist/Album & CommentAreaContainer) */\nbody.md3e-glass-theme [class*=\"CommentAreaContainer_\"] .comment-count,\nbody.md3e-glass-theme [class*=\"CommentList\"] .comment-count,\nbody.md3e-glass-theme [class*=\"CommentTabContainer_\"] .comment-count,\nbody.md3e-glass-theme .RightContainer_r8p6pvv .comment-count:not(.def) {\n  display: block !important;\n  margin-top: 24px !important;\n  margin-bottom: 14px !important;\n  padding-top: 4px !important;\n  padding-bottom: 4px !important;\n  line-height: 1.4 !important;\n}\n\nbody.md3e-glass-theme [class*=\"CommentAreaContainer_\"] .comment-count:first-child,\nbody.md3e-glass-theme [class*=\"CommentList\"] .comment-count:first-child,\nbody.md3e-glass-theme [class*=\"CommentTabContainer_\"] .comment-count:first-child,\nbody.md3e-glass-theme .RightContainer_r8p6pvv .comment-count:not(.def):first-child {\n  margin-top: 8px !important;\n}\n\nbody.md3e-glass-theme .RightContainer_r8p6pvv [class*=\"ButtonWrapper_\"] .comment-count,\nbody.md3e-glass-theme [class*=\"CommentAreaContainer_\"] [class*=\"ButtonWrapper_\"] .comment-count,\nbody.md3e-glass-theme [class*=\"CommentList\"] [class*=\"ButtonWrapper_\"] .comment-count,\nbody.md3e-glass-theme [class*=\"CommentTabContainer_\"] [class*=\"ButtonWrapper_\"] .comment-count {\n  display: inline !important;\n  margin: 0 !important;\n  padding-top: 0 !important;\n  padding-bottom: 0 !important;\n}\n\nbody.md3e-glass-theme .CommentCardWrapper_ck1ls5x,\nbody.md3e-glass-theme .CommentCardWrapper_demo {\n  background: transparent !important;\n  background-color: transparent !important;\n  border: none !important;\n  border-bottom: 1px solid rgba(var(--md3e-specular-rgb), 0.08) !important;\n  border-radius: 0 !important;\n  margin: 0 !important;\n  padding: 20px 4px !important;\n  contain: layout style;\n  content-visibility: auto;\n  contain-intrinsic-size: 0 112px;\n  box-shadow: none !important;\n  -webkit-backdrop-filter: none !important;\n  backdrop-filter: none !important;\n  transition: none !important;\n}\n\nbody.md3e-glass-theme .CommentCardWrapper_ck1ls5x:hover,\nbody.md3e-glass-theme .CommentCardWrapper_demo:hover {\n  background: transparent !important;\n  background-color: transparent !important;\n  border: none !important;\n  border-bottom: 1px solid rgba(var(--md3e-specular-rgb), 0.08) !important;\n  box-shadow: none !important;\n}\n\nbody.md3e-glass-theme .CommentCardWrapper_ck1ls5x > :first-child img,\nbody.md3e-glass-theme .CommentCardWrapper_demo > :first-child img {\n  border: none !important;\n  border-radius: 50% !important;\n}\n\nbody.md3e-glass-theme .CommentCardWrapper_ck1ls5x .typography .nickname,\nbody.md3e-glass-theme .CommentCardWrapper_demo .typography .nickname {\n  color: rgb(var(--md3e-primary-rgb)) !important;\n  font-weight: 600 !important;\n}\n\nbody.md3e-glass-theme .CommentCardWrapper_ck1ls5x .typography .comment-content,\nbody.md3e-glass-theme .CommentCardWrapper_demo .typography .comment-content {\n  color: var(--md3e-on-surface) !important;\n  line-height: 1.65 !important;\n}\n\nbody.md3e-glass-theme .CommentCardWrapper_ck1ls5x .typography .replay,\nbody.md3e-glass-theme .CommentCardWrapper_demo .typography .replay {\n  background: rgba(var(--md3e-specular-rgb), 0.05) !important;\n  border-left: 2px solid rgba(var(--md3e-primary-rgb), 0.65) !important;\n  border-radius: 0 10px 10px 0 !important;\n  padding: 8px 12px !important;\n  margin: 10px 0 8px !important;\n  color: rgba(var(--md3e-on-surface-muted-rgb), 0.90) !important;\n}\n\n/* Category Chips */\nbody.md3e-glass-theme [class*=\"StyledCategorysEntrance_\"] .item {\n  border-radius: var(--md3e-radius-pill) !important;\n  background: rgba(var(--md3e-surface-high-rgb), calc(var(--md3e-glass-alpha) * 0.55)) !important;\n  border: none !important;\n  color: var(--md3e-on-surface) !important;\n  transition:\n    transform 240ms var(--md3e-ease-spring-fast),\n    background-color 180ms ease,\n    color 180ms ease !important;\n}\n\nbody.md3e-glass-theme [class*=\"StyledCategorysEntrance_\"] .item:hover {\n  background: rgba(var(--md3e-primary-rgb), 0.24) !important;\n  border: none !important;\n  color: var(--md3e-primary) !important;\n  transform: translateY(-2px);\n}\n\nbody.md3e-glass-theme [class*=\"StyledCategorysEntrance_\"] .item:active {\n  transform: scale(0.95) !important;\n}\n\n/* --------------------------------------------------------------------------\n   Floating Modals, Popovers, Dropdowns & Scrollbars (Macro Backdrop Blur OK)\n   -------------------------------------------------------------------------- */\nbody.md3e-glass-theme .cmd-portal,\nbody.md3e-glass-theme [class*=\"PortalWrapper_\"] {\n  z-index: 1080 !important;\n}\n\nbody.md3e-glass-theme .cmd-popover,\nbody.md3e-glass-theme .cmd-popover-content,\nbody.md3e-glass-theme .cmd-tooltip,\nbody.md3e-glass-theme .cmd-modal,\nbody.md3e-glass-theme [class*=\"PopoverContainer_\"],\nbody.md3e-glass-theme [class*=\"TooltipWrapper_\"],\nbody.md3e-glass-theme [class*=\"Container_c1d7bo6p\"],\nbody.md3e-glass-theme [class*=\"TrackSoundQualityContainer_t1dpsd2w\"] {\n  background: transparent !important;\n  background-color: transparent !important;\n  background-image: none !important;\n  border: none !important;\n  box-shadow: none !important;\n}\n\nbody.md3e-glass-theme [class*=\"PopoverWrapper_\"].cmd-popover-wrapper,\nbody.md3e-glass-theme [class*=\"DropdownWrapper_\"] .cmd-dropdown,\nbody.md3e-glass-theme .cmd-popover-wrapper,\nbody.md3e-glass-theme .cmd-tooltip-wrapper {\n  z-index: 1090 !important;\n}\n\nbody.md3e-glass-theme .cmd-modal-mask,\nbody.md3e-glass-theme .cmd-modal-wrap,\nbody.md3e-glass-theme [class*=\"ModalWrapper_\"] .cmd-modal-mask,\nbody.md3e-glass-theme [class*=\"ModalWrapper_\"] .cmd-modal-wrap {\n  z-index: 1085 !important;\n}\n\n/* Direct Chromium-91-safe frosted blur directly on popup/modal/dropdown surface */\nbody.md3e-glass-theme [class*=\"StyledOverlayDescription_\"],\nbody.md3e-glass-theme .cmd-modal-content,\nbody.md3e-glass-theme .cmd-popover-wrapper,\nbody.md3e-glass-theme [class*=\"PopoverWrapper_\"].cmd-popover-wrapper,\nbody.md3e-glass-theme .cmd-dropdown-menu,\nbody.md3e-glass-theme [class*=\"DropdownWrapper_\"] .cmd-dropdown,\nbody.md3e-glass-theme div[class*=\"StyledMenu_\"],\nbody.md3e-glass-theme .MenuContainer_mofvt3d,\nbody.md3e-glass-theme [class*=\"SelectPopoverWrapper_\"] .cmd-select-option-list {\n  background: linear-gradient(\n    155deg,\n    rgba(var(--md3e-surface-high-rgb), 0.68) 0%,\n    rgba(var(--md3e-surface-rgb), 0.60) 45%,\n    rgba(var(--md3e-surface-lowest-rgb), 0.72) 100%\n  ) !important;\n  -webkit-backdrop-filter: blur(var(--md3e-glass-blur-lg)) saturate(1.75) !important;\n  backdrop-filter: blur(var(--md3e-glass-blur-lg)) saturate(1.75) !important;\n  border: 1px solid rgba(var(--md3e-specular-rgb), 0.16) !important;\n  border-radius: 14px !important;\n  overflow: hidden !important;\n  contain: layout paint style;\n  box-shadow:\n    inset 0 1px 0 rgba(var(--md3e-specular-rgb), 0.14),\n    var(--md3e-glass-shadow-float) !important;\n  color: var(--md3e-on-surface) !important;\n}\n\nbody.md3e-glass-theme .cmd-tooltip-inner {\n  background: linear-gradient(\n    155deg,\n    rgba(var(--md3e-surface-high-rgb), 0.94) 0%,\n    rgba(var(--md3e-surface-rgb), 0.92) 100%\n  ) !important;\n  -webkit-backdrop-filter: none !important;\n  backdrop-filter: none !important;\n  border: 1px solid rgba(var(--md3e-specular-rgb), 0.16) !important;\n  border-radius: 10px !important;\n  contain: layout paint style;\n  box-shadow:\n    inset 0 1px 0 rgba(var(--md3e-specular-rgb), 0.14),\n    var(--md3e-glass-shadow-float) !important;\n  color: var(--md3e-on-surface) !important;\n}\n\nbody.md3e-glass-theme.md3e-glass-ultra-fast [class*=\"StyledOverlayDescription_\"],\nbody.md3e-glass-theme.md3e-glass-ultra-fast .cmd-modal-content,\nbody.md3e-glass-theme.md3e-glass-ultra-fast .cmd-popover-wrapper,\nbody.md3e-glass-theme.md3e-glass-ultra-fast [class*=\"PopoverWrapper_\"].cmd-popover-wrapper,\nbody.md3e-glass-theme.md3e-glass-ultra-fast .cmd-dropdown-menu,\nbody.md3e-glass-theme.md3e-glass-ultra-fast [class*=\"DropdownWrapper_\"] .cmd-dropdown,\nbody.md3e-glass-theme.md3e-glass-ultra-fast div[class*=\"StyledMenu_\"],\nbody.md3e-glass-theme.md3e-glass-ultra-fast .MenuContainer_mofvt3d,\nbody.md3e-glass-theme.md3e-glass-ultra-fast [class*=\"SelectPopoverWrapper_\"] .cmd-select-option-list {\n  -webkit-backdrop-filter: none !important;\n  backdrop-filter: none !important;\n  background: rgba(var(--md3e-surface-high-rgb), 0.92) !important;\n}\n\n/* Avoid double glass stacking when .cmd-dropdown-menu or select option list sits inside an outer blurred host */\nbody.md3e-glass-theme div[class*=\"StyledMenu_\"] .cmd-dropdown-menu,\nbody.md3e-glass-theme [class*=\"DropdownWrapper_\"] .cmd-dropdown .cmd-dropdown-menu,\nbody.md3e-glass-theme .cmd-popover-wrapper .cmd-dropdown-menu,\nbody.md3e-glass-theme [class*=\"PopoverWrapper_\"].cmd-popover-wrapper .cmd-select-option-list,\nbody.md3e-glass-theme.md3e-light div[class*=\"StyledMenu_\"] .cmd-dropdown-menu,\nbody.md3e-glass-theme.md3e-light [class*=\"DropdownWrapper_\"] .cmd-dropdown .cmd-dropdown-menu,\nbody.md3e-glass-theme.md3e-light .cmd-popover-wrapper .cmd-dropdown-menu,\nbody.md3e-glass-theme.md3e-light [class*=\"PopoverWrapper_\"].cmd-popover-wrapper .cmd-select-option-list {\n  background: transparent !important;\n  background-color: transparent !important;\n  background-image: none !important;\n  -webkit-backdrop-filter: none !important;\n  backdrop-filter: none !important;\n  border: none !important;\n  box-shadow: none !important;\n}\n\nbody.md3e-glass-theme .cmd-popover-icon-arrow,\nbody.md3e-glass-theme .cmd-tooltip-icon-arrow {\n  display: none !important;\n}\n\nbody.md3e-glass-theme .cmd-dropdown-item,\nbody.md3e-glass-theme .cmd-select-option,\nbody.md3e-glass-theme .MenuContainer_mofvt3d .container {\n  margin: 2px 6px !important;\n  padding: 6px 10px !important;\n  border-radius: 10px !important;\n  color: var(--md3e-on-surface) !important;\n  transition: background-color 140ms ease, color 140ms ease !important;\n}\n\nbody.md3e-glass-theme .cmd-dropdown-item:hover:not(.cmd-dropdown-item-disabled),\nbody.md3e-glass-theme .cmd-select-option:hover,\nbody.md3e-glass-theme .cmd-select-option-selected,\nbody.md3e-glass-theme .MenuContainer_mofvt3d .container:hover {\n  background: rgba(var(--md3e-primary-rgb), 0.18) !important;\n  color: var(--md3e-on-surface) !important;\n}\n\nbody.md3e-glass-theme .cmd-dropdown-divider {\n  background: rgba(var(--md3e-specular-rgb), 0.10) !important;\n  margin: 5px 10px !important;\n}\n\nbody.md3e-glass-theme .CardWrapper_c1ml921j {\n  background: rgba(255, 255, 255, 0.06) !important;\n  border: none !important;\n  border-radius: 10px !important;\n  box-shadow: none !important;\n}\n\nbody.md3e-glass-theme .cmd-popover-content > div,\nbody.md3e-glass-theme .cmd-modal-body {\n  background: transparent !important;\n  background-color: transparent !important;\n}\n\n/* --------------------------------------------------------------------------\n   Right-Side Slide-Out Drawers (SideSheet: Play Queue, Private Messages, Player Mode)\n   -------------------------------------------------------------------------- */\nbody.md3e-glass-theme [class*=\"SideSheetWrapper_\"] .cmd-sidesheet {\n  z-index: 1088 !important;\n}\n\nbody.md3e-glass-theme [class*=\"SideSheetWrapper_\"] .cmd-sidesheet-inner {\n  z-index: 1 !important;\n  overflow: hidden !important;\n  contain: layout paint style;\n  transform: translate3d(0, 0, 0);\n  backface-visibility: hidden;\n  border-radius: var(--md3e-radius-xl) !important;\n  background: linear-gradient(\n    165deg,\n    rgba(var(--md3e-surface-high-rgb), 0.66) 0%,\n    rgba(var(--md3e-surface-rgb), 0.56) 48%,\n    rgba(var(--md3e-surface-lowest-rgb), 0.70) 100%\n  ) !important;\n  -webkit-backdrop-filter: blur(var(--md3e-glass-blur-sm)) saturate(1.38) !important;\n  backdrop-filter: blur(var(--md3e-glass-blur-sm)) saturate(1.38) !important;\n  border-top: 1px solid rgba(var(--md3e-specular-rgb), 0.16) !important;\n  border-left: 1px solid rgba(var(--md3e-specular-rgb), 0.20) !important;\n  border-bottom: 1px solid rgba(var(--md3e-specular-rgb), 0.10) !important;\n  border-right: none !important;\n  box-shadow:\n    inset 1px 1px 0 rgba(var(--md3e-specular-rgb), 0.14),\n    -10px 0 24px -12px rgba(0, 0, 0, 0.34) !important;\n  --colorFunction17: transparent !important;\n}\n\nbody.md3e-glass-theme [class*=\"SideSheetWrapper_\"] .cmd-sidesheet-right .cmd-sidesheet-inner {\n  border-radius: 22px 0 0 22px !important;\n  right: 0;\n}\n\nbody.md3e-glass-theme.md3e-light [class*=\"SideSheetWrapper_\"] .cmd-sidesheet-inner {\n  background: linear-gradient(\n    165deg,\n    rgba(255, 255, 255, 0.78) 0%,\n    rgba(246, 248, 255, 0.70) 100%\n  ) !important;\n  border-top: 1px solid rgba(18, 22, 36, 0.08) !important;\n  border-left: 1px solid rgba(18, 22, 36, 0.12) !important;\n  border-bottom: 1px solid rgba(18, 22, 36, 0.06) !important;\n  border-right: none !important;\n  box-shadow:\n    inset 1px 1px 0 rgba(255, 255, 255, 0.8),\n    -16px 0 42px -12px rgba(18, 22, 36, 0.18) !important;\n}\n\nbody.md3e-glass-theme.md3e-glass-ultra-fast [class*=\"SideSheetWrapper_\"] .cmd-sidesheet-inner {\n  -webkit-backdrop-filter: none !important;\n  backdrop-filter: none !important;\n  background: rgba(var(--md3e-surface-high-rgb), 0.92) !important;\n}\n\nbody.md3e-glass-theme.md3e-light.md3e-glass-ultra-fast [class*=\"SideSheetWrapper_\"] .cmd-sidesheet-inner {\n  background: rgba(255, 255, 255, 0.94) !important;\n}\n\n/* Vinyl Music Stage: Flush-Docked Luminous Ambient Glass SideSheet (Dark & Light Mode Unified) */\nbody.md3e-glass-theme.md3e-vinyl-open:not(.rnp-lyric-page-open) [class*=\"SideSheetWrapper_\"] .cmd-sidesheet-inner,\nbody.md3e-glass-theme.vinyl-mode:not(.rnp-lyric-page-open) [class*=\"SideSheetWrapper_\"] .cmd-sidesheet-inner,\nbody.md3e-glass-theme.md3e-light.md3e-vinyl-open:not(.rnp-lyric-page-open) [class*=\"SideSheetWrapper_\"] .cmd-sidesheet-inner,\nbody.md3e-glass-theme.md3e-light.vinyl-mode:not(.rnp-lyric-page-open) [class*=\"SideSheetWrapper_\"] .cmd-sidesheet-inner {\n  background-color: rgba(var(--md3e-primary-rgb), 0.08) !important;\n  background-image: linear-gradient(\n    180deg,\n    rgba(255, 255, 255, 0.06) 0%,\n    rgba(255, 255, 255, 0.01) 100%\n  ) !important;\n  -webkit-backdrop-filter: blur(14px) saturate(1.24) !important;\n  backdrop-filter: blur(14px) saturate(1.24) !important;\n  border-top: 1px solid rgba(255, 255, 255, 0.08) !important;\n  border-left: 1px solid rgba(255, 255, 255, 0.08) !important;\n  border-bottom: 1px solid rgba(255, 255, 255, 0.07) !important;\n  border-right: none !important;\n  box-shadow: -8px 0 22px -14px rgba(0, 0, 0, 0.18) !important;\n  --colorFunction17: transparent !important;\n  --colorBlack1: rgba(255, 255, 255, 0.96) !important;\n  --colorBlack2: rgba(255, 255, 255, 0.88) !important;\n  --colorBlack3: rgba(255, 255, 255, 0.78) !important;\n  --colorBlack4: rgba(255, 255, 255, 0.68) !important;\n  --colorBlack5: rgba(255, 255, 255, 0.56) !important;\n  --colorBlack6: rgba(255, 255, 255, 0.44) !important;\n  --colorBlack7: rgba(255, 255, 255, 0.34) !important;\n  --colorBlack8: rgba(255, 255, 255, 0.22) !important;\n  --colorBlack9: rgba(255, 255, 255, 0.14) !important;\n  --colorBlack10: rgba(255, 255, 255, 0.08) !important;\n  --colorBlack11: rgba(255, 255, 255, 0.05) !important;\n  --colorBlack12: rgba(255, 255, 255, 0.06) !important;\n  --colorFunction1: rgba(255, 255, 255, 0.68) !important;\n  --colorFunction7: rgba(255, 255, 255, 0.86) !important;\n  --colorFunction8: rgba(255, 255, 255, 0.96) !important;\n  --md3e-on-surface-rgb: 255, 255, 255;\n  --md3e-on-surface: rgba(255, 255, 255, 0.95);\n  --md3e-on-surface-muted-rgb: 226, 230, 244;\n  color: rgba(255, 255, 255, 0.94) !important;\n}\n\nbody.md3e-glass-theme.md3e-glass-ultra-fast.md3e-vinyl-open:not(.rnp-lyric-page-open) [class*=\"SideSheetWrapper_\"] .cmd-sidesheet-inner,\nbody.md3e-glass-theme.md3e-glass-ultra-fast.vinyl-mode:not(.rnp-lyric-page-open) [class*=\"SideSheetWrapper_\"] .cmd-sidesheet-inner,\nbody.md3e-glass-theme.md3e-light.md3e-glass-ultra-fast.md3e-vinyl-open:not(.rnp-lyric-page-open) [class*=\"SideSheetWrapper_\"] .cmd-sidesheet-inner,\nbody.md3e-glass-theme.md3e-light.md3e-glass-ultra-fast.vinyl-mode:not(.rnp-lyric-page-open) [class*=\"SideSheetWrapper_\"] .cmd-sidesheet-inner {\n  -webkit-backdrop-filter: none !important;\n  backdrop-filter: none !important;\n  background-color: rgba(var(--md3e-surface-rgb), 0.82) !important;\n  background-image: linear-gradient(\n    165deg,\n    rgba(var(--md3e-primary-container-rgb), 0.42) 0%,\n    rgba(var(--md3e-surface-rgb), 0.82) 100%\n  ) !important;\n}\n\n/* Vinyl Stage (Balanced + Perf-Boost): Pseudo-frosted translucent glass over pre-blurred Vinyl bg */\nbody.md3e-glass-theme.md3e-perf-boost.md3e-vinyl-open:not(.md3e-glass-deep-frost):not(.md3e-glass-ultra-fast):not(.rnp-lyric-page-open) [class*=\"SideSheetWrapper_\"] .cmd-sidesheet-inner,\nbody.md3e-glass-theme.md3e-perf-boost.vinyl-mode:not(.md3e-glass-deep-frost):not(.md3e-glass-ultra-fast):not(.rnp-lyric-page-open) [class*=\"SideSheetWrapper_\"] .cmd-sidesheet-inner,\nbody.md3e-glass-theme.md3e-perf-boost.md3e-light.md3e-vinyl-open:not(.md3e-glass-deep-frost):not(.md3e-glass-ultra-fast):not(.rnp-lyric-page-open) [class*=\"SideSheetWrapper_\"] .cmd-sidesheet-inner,\nbody.md3e-glass-theme.md3e-perf-boost.md3e-light.vinyl-mode:not(.md3e-glass-deep-frost):not(.md3e-glass-ultra-fast):not(.rnp-lyric-page-open) [class*=\"SideSheetWrapper_\"] .cmd-sidesheet-inner {\n  -webkit-backdrop-filter: none !important;\n  backdrop-filter: none !important;\n  background-color: rgba(var(--md3e-surface-lowest-rgb), 0.68) !important;\n  background-image: linear-gradient(\n    165deg,\n    rgba(var(--md3e-primary-rgb), 0.14) 0%,\n    rgba(255, 255, 255, 0.05) 38%,\n    rgba(var(--md3e-surface-lowest-rgb), 0.78) 100%\n  ) !important;\n  border-left: 1px solid rgba(255, 255, 255, 0.14) !important;\n}\n\n/* Native special-bg themes: disable live SideSheet backdrop-filter over 60FPS WebGL/Canvas regardless of deep-frost/perfBoost */\nbody.md3e-glass-theme.md3e-player-native-bg-yield.md3e-vinyl-open:not(.rnp-lyric-page-open) [class*=\"SideSheetWrapper_\"] .cmd-sidesheet-inner,\nbody.md3e-glass-theme.md3e-player-native-bg-yield.vinyl-mode:not(.rnp-lyric-page-open) [class*=\"SideSheetWrapper_\"] .cmd-sidesheet-inner,\nbody.md3e-glass-theme.md3e-light.md3e-player-native-bg-yield.md3e-vinyl-open:not(.rnp-lyric-page-open) [class*=\"SideSheetWrapper_\"] .cmd-sidesheet-inner,\nbody.md3e-glass-theme.md3e-light.md3e-player-native-bg-yield.vinyl-mode:not(.rnp-lyric-page-open) [class*=\"SideSheetWrapper_\"] .cmd-sidesheet-inner {\n  -webkit-backdrop-filter: none !important;\n  backdrop-filter: none !important;\n  background-color: rgba(16, 18, 28, 0.72) !important;\n  background-image: linear-gradient(\n    165deg,\n    rgba(255, 255, 255, 0.12) 0%,\n    rgba(255, 255, 255, 0.04) 38%,\n    rgba(16, 18, 28, 0.82) 100%\n  ) !important;\n  border-left: 1px solid rgba(255, 255, 255, 0.14) !important;\n}\n\nbody.md3e-glass-theme [class*=\"SideSheetWrapper_\"] .cmd-sidesheet-content {\n  border-radius: inherit !important;\n  overflow: hidden !important;\n}\n\nbody.md3e-glass-theme [class*=\"SideSheetWrapper_\"] .cmd-sidesheet-content,\nbody.md3e-glass-theme [class*=\"SideSheetWrapper_\"] .cmd-sidesheet-body,\nbody.md3e-glass-theme [class*=\"SideSheetWrapper_\"] .cmd-sidesheet-body > div,\nbody.md3e-glass-theme [class*=\"SideSheetWrapper_\"] .cmd-sidesheet-header,\nbody.md3e-glass-theme [class*=\"SideSheetWrapper_\"] .cmd-sidesheet-footer,\nbody.md3e-glass-theme #page_pc_playlist,\nbody.md3e-glass-theme .CurPlayingListTrackWrapper_cnkt7y4,\nbody.md3e-glass-theme .CurPlayingListTrackWrapper_cnkt7y4 .ReactVirtualized__Grid,\nbody.md3e-glass-theme .CurPlayingListTrackWrapper_cnkt7y4 .tbody {\n  background: transparent !important;\n  background-color: transparent !important;\n  background-image: none !important;\n}\n\n/* Play Queue Drawer */\nbody.md3e-glass-theme .HeaderWrapper_h35th7g {\n  padding-bottom: 4px !important;\n  border-bottom: 1px solid rgba(var(--md3e-specular-rgb), 0.10) !important;\n}\n\nbody.md3e-glass-theme .HeaderWrapper_h35th7g .right .icon {\n  padding: 4px 10px !important;\n  border-radius: var(--md3e-radius-pill) !important;\n  transition: background-color 180ms ease !important;\n}\n\nbody.md3e-glass-theme .HeaderWrapper_h35th7g .right .icon:hover {\n  background: rgba(var(--md3e-specular-rgb), 0.10) !important;\n}\n\nbody.md3e-glass-theme [class*=\"RcmdWrapper_rm1har6\"] .sep {\n  display: none !important;\n}\n\nbody.md3e-glass-theme [class*=\"RcmdWrapper_rm1har6\"] .content {\n  margin: 10px 14px 8px !important;\n  padding: 10px 14px !important;\n  border-radius: 14px !important;\n  background: rgba(var(--md3e-specular-rgb), 0.07) !important;\n  border: 1px solid rgba(var(--md3e-specular-rgb), 0.08) !important;\n}\n\nbody.md3e-glass-theme .CurPlayingListTrackWrapper_cnkt7y4 {\n  overflow-y: overlay !important;\n  contain: layout style;\n}\n\nbody.md3e-glass-theme .CurPlayingListTrackWrapper_cnkt7y4 .tbody .tr {\n  left: 10px !important;\n  width: calc(100% - 10px) !important;\n  border-radius: 14px 0 0 14px !important;\n  padding-right: 16px !important;\n  box-sizing: border-box !important;\n  transition: background-color 160ms ease !important;\n}\n\nbody.md3e-glass-theme .CurPlayingListTrackWrapper_cnkt7y4 .tbody .tr:hover {\n  background: rgba(var(--md3e-specular-rgb), 0.11) !important;\n}\n\nbody.md3e-glass-theme.md3e-light .CurPlayingListTrackWrapper_cnkt7y4 .tbody .tr:hover {\n  background: rgba(18, 22, 36, 0.06) !important;\n}\n\nbody.md3e-glass-theme .CurPlayingListTrackWrapper_cnkt7y4 .tbody .tr.selected,\nbody.md3e-glass-theme .CurPlayingListTrackWrapper_cnkt7y4 .tbody .tr.playing,\nbody.md3e-glass-theme .CurPlayingListTrackWrapper_cnkt7y4 .tbody .tr.active {\n  background: linear-gradient(\n    90deg,\n    rgba(var(--md3e-primary-rgb), 0.26) 0%,\n    rgba(var(--md3e-primary-rgb), 0.10) 100%\n  ) !important;\n  box-shadow: none !important;\n}\n\nbody.md3e-glass-theme .CurPlayingListTrackWrapper_cnkt7y4 .tbody .tr img {\n  border-radius: 8px !important;\n}\n\n/* Vinyl Stage Internal Refinements for Play Queue Drawer */\nbody.md3e-glass-theme.md3e-vinyl-open:not(.rnp-lyric-page-open) .HeaderWrapper_h35th7g,\nbody.md3e-glass-theme.vinyl-mode:not(.rnp-lyric-page-open) .HeaderWrapper_h35th7g {\n  border-bottom: 1px solid rgba(255, 255, 255, 0.08) !important;\n}\n\nbody.md3e-glass-theme.md3e-vinyl-open:not(.rnp-lyric-page-open) .HeaderWrapper_h35th7g .right .icon:hover,\nbody.md3e-glass-theme.vinyl-mode:not(.rnp-lyric-page-open) .HeaderWrapper_h35th7g .right .icon:hover {\n  background: rgba(255, 255, 255, 0.12) !important;\n}\n\nbody.md3e-glass-theme.md3e-vinyl-open:not(.rnp-lyric-page-open) [class*=\"RcmdWrapper_rm1har6\"] .content,\nbody.md3e-glass-theme.vinyl-mode:not(.rnp-lyric-page-open) [class*=\"RcmdWrapper_rm1har6\"] .content {\n  background: rgba(255, 255, 255, 0.08) !important;\n  border: 1px solid rgba(255, 255, 255, 0.10) !important;\n}\n\nbody.md3e-glass-theme.md3e-vinyl-open:not(.rnp-lyric-page-open) .CurPlayingListTrackWrapper_cnkt7y4::-webkit-scrollbar-thumb,\nbody.md3e-glass-theme.vinyl-mode:not(.rnp-lyric-page-open) .CurPlayingListTrackWrapper_cnkt7y4::-webkit-scrollbar-thumb {\n  background: rgba(255, 255, 255, 0.22);\n}\n\nbody.md3e-glass-theme.md3e-vinyl-open:not(.rnp-lyric-page-open) .CurPlayingListTrackWrapper_cnkt7y4::-webkit-scrollbar-thumb:hover,\nbody.md3e-glass-theme.vinyl-mode:not(.rnp-lyric-page-open) .CurPlayingListTrackWrapper_cnkt7y4::-webkit-scrollbar-thumb:hover {\n  background: rgba(255, 255, 255, 0.42);\n}\n\nbody.md3e-glass-theme.md3e-vinyl-open:not(.rnp-lyric-page-open) .CurPlayingListTrackWrapper_cnkt7y4 .tbody .tr:hover,\nbody.md3e-glass-theme.vinyl-mode:not(.rnp-lyric-page-open) .CurPlayingListTrackWrapper_cnkt7y4 .tbody .tr:hover,\nbody.md3e-glass-theme.md3e-light.md3e-vinyl-open:not(.rnp-lyric-page-open) .CurPlayingListTrackWrapper_cnkt7y4 .tbody .tr:hover,\nbody.md3e-glass-theme.md3e-light.vinyl-mode:not(.rnp-lyric-page-open) .CurPlayingListTrackWrapper_cnkt7y4 .tbody .tr:hover {\n  background: rgba(255, 255, 255, 0.12) !important;\n}\n\nbody.md3e-glass-theme.md3e-vinyl-open:not(.rnp-lyric-page-open) .CurPlayingListTrackWrapper_cnkt7y4 .tbody .tr.selected,\nbody.md3e-glass-theme.md3e-vinyl-open:not(.rnp-lyric-page-open) .CurPlayingListTrackWrapper_cnkt7y4 .tbody .tr.playing,\nbody.md3e-glass-theme.md3e-vinyl-open:not(.rnp-lyric-page-open) .CurPlayingListTrackWrapper_cnkt7y4 .tbody .tr.active,\nbody.md3e-glass-theme.md3e-vinyl-open:not(.rnp-lyric-page-open) .CurPlayingListTrackWrapper_cnkt7y4 .tbody .tr[class*=\"playing\"],\nbody.md3e-glass-theme.vinyl-mode:not(.rnp-lyric-page-open) .CurPlayingListTrackWrapper_cnkt7y4 .tbody .tr.selected,\nbody.md3e-glass-theme.vinyl-mode:not(.rnp-lyric-page-open) .CurPlayingListTrackWrapper_cnkt7y4 .tbody .tr.playing,\nbody.md3e-glass-theme.vinyl-mode:not(.rnp-lyric-page-open) .CurPlayingListTrackWrapper_cnkt7y4 .tbody .tr.active,\nbody.md3e-glass-theme.vinyl-mode:not(.rnp-lyric-page-open) .CurPlayingListTrackWrapper_cnkt7y4 .tbody .tr[class*=\"playing\"] {\n  background: linear-gradient(\n    90deg,\n    rgba(var(--md3e-primary-rgb), 0.26) 0%,\n    rgba(255, 255, 255, 0.06) 100%\n  ) !important;\n  box-shadow: inset 1px 0 0 rgba(255, 255, 255, 0.10), inset 0 1px 0 rgba(255, 255, 255, 0.08), inset 0 -1px 0 rgba(255, 255, 255, 0.08) !important;\n}\n\n/* Message Center Drawer */\nbody.md3e-glass-theme [class*=\"MessageWrapper_\"],\nbody.md3e-glass-theme.transparent-glass-window [class*=\"MessageWrapper_\"],\n.transparent-glass-window body.md3e-glass-theme [class*=\"MessageWrapper_\"] {\n  background: transparent !important;\n  background-color: transparent !important;\n}\n\nbody.md3e-glass-theme [class*=\"MessageWrapper_\"] .sroll-container {\n  overflow-y: overlay !important;\n  contain: layout style;\n}\n\nbody.md3e-glass-theme [class*=\"MessageWrapper_\"] .header {\n  border-bottom: 1px solid rgba(var(--md3e-specular-rgb), 0.08) !important;\n  padding-bottom: 8px !important;\n}\n\nbody.md3e-glass-theme [class*=\"MessageWrapper_\"] .header .cmd-tabs-tab-active {\n  color: rgb(var(--md3e-primary-rgb)) !important;\n  font-weight: 600 !important;\n}\n\nbody.md3e-glass-theme [class*=\"MessageWrapper_\"] .header .cmd-tabs-ink-bar {\n  background: rgb(var(--md3e-primary-rgb)) !important;\n  border-radius: 999px !important;\n}\n\nbody.md3e-glass-theme [class*=\"MessageWrapper_\"] .header .read-all {\n  padding: 4px 10px !important;\n  border-radius: var(--md3e-radius-pill) !important;\n  transition: background-color 180ms ease, color 180ms ease !important;\n}\n\nbody.md3e-glass-theme [class*=\"MessageWrapper_\"] .header .read-all:hover {\n  background: rgba(var(--md3e-specular-rgb), 0.10) !important;\n  color: var(--md3e-on-surface) !important;\n}\n\nbody.md3e-glass-theme [class*=\"PrivateItemWrapper_\"],\nbody.md3e-glass-theme [class*=\"CommentItemWrapper_\"],\nbody.md3e-glass-theme [class*=\"ForwardItemWrapper_\"],\nbody.md3e-glass-theme [class*=\"NoticeItemWrapper_\"] {\n  margin: 4px 0 4px 10px !important;\n  padding: 10px 16px 10px 12px !important;\n  border-radius: 14px 0 0 14px !important;\n  border-bottom: none !important;\n  background: rgba(var(--md3e-specular-rgb), 0.03) !important;\n  transition: background-color 180ms ease !important;\n}\n\nbody.md3e-glass-theme [class*=\"PrivateItemWrapper_\"]:hover,\nbody.md3e-glass-theme [class*=\"CommentItemWrapper_\"]:hover,\nbody.md3e-glass-theme [class*=\"ForwardItemWrapper_\"]:hover,\nbody.md3e-glass-theme [class*=\"NoticeItemWrapper_\"]:hover {\n  background: rgba(var(--md3e-specular-rgb), 0.09) !important;\n}\n\nbody.md3e-glass-theme [class*=\"TalkWrapper_\"] {\n  background: transparent !important;\n}\n\n/* Player Mode Switcher Drawer & MD3E Shield Banner */\nbody.md3e-glass-theme [class*=\"ModeSwitcherSideContainer_\"] {\n  background: transparent !important;\n  background-color: transparent !important;\n}\n\nbody.md3e-glass-theme [class*=\"ModeSwitcherSideContainer_\"] .line {\n  background: rgba(var(--md3e-specular-rgb), 0.10) !important;\n}\n\nbody.md3e-glass-theme [class*=\"ModeSwitcherSideContainer_\"] .modes .mode {\n  padding: 8px 10px !important;\n  border-radius: 14px !important;\n  transition: background-color 180ms ease !important;\n}\n\nbody.md3e-glass-theme [class*=\"ModeSwitcherSideContainer_\"] .modes .mode:hover {\n  background: rgba(var(--md3e-specular-rgb), 0.09) !important;\n}\n\nbody.md3e-glass-theme.md3e-vinyl-open:not(.rnp-lyric-page-open) [class*=\"ModeSwitcherSideContainer_\"] .line,\nbody.md3e-glass-theme.vinyl-mode:not(.rnp-lyric-page-open) [class*=\"ModeSwitcherSideContainer_\"] .line {\n  background: rgba(255, 255, 255, 0.10) !important;\n}\n\nbody.md3e-glass-theme.md3e-vinyl-open:not(.rnp-lyric-page-open) [class*=\"ModeSwitcherSideContainer_\"] .modes .mode:hover,\nbody.md3e-glass-theme.vinyl-mode:not(.rnp-lyric-page-open) [class*=\"ModeSwitcherSideContainer_\"] .modes .mode:hover {\n  background: rgba(255, 255, 255, 0.11) !important;\n}\n\nbody.md3e-glass-theme [class*=\"ModeSwitcherSideContainer_\"] [class*=\"Header_h1ftwja3\"] a,\nbody.md3e-glass-theme [class*=\"ModeSwitcherSideContainer_\"] .anchor .cmd-anchor-link {\n  border-radius: var(--md3e-radius-pill) !important;\n}\n\nbody.md3e-glass-theme [class*=\"EffectCardContainer_\"] .cover {\n  border-radius: 12px !important;\n  overflow: hidden !important;\n}\n\nbody.md3e-glass-theme [class*=\"EffectCardContainer_\"] .cover .selected {\n  border-color: rgb(var(--md3e-primary-rgb)) !important;\n  box-shadow: 0 0 0 2px rgba(var(--md3e-primary-rgb), 0.35) !important;\n}\n\n/* Native-blended MD3E Stage & Backdrop Section inside Player Mode Drawer */\nbody.md3e-glass-theme [class*=\"ModeSwitcherSideContainer_\"] .md3e-drawer-stage,\nbody.md3e-glass-theme #page_pc_songplay_style_card_choose .md3e-drawer-stage {\n  grid-column: 1 / -1;\n  width: 100%;\n  flex-shrink: 0;\n  box-sizing: border-box;\n  padding: 2px 0 14px;\n  margin: 0 0 14px;\n  border-bottom: 1px solid rgba(255, 255, 255, 0.09);\n  color: rgba(255, 255, 255, 0.88);\n  font-size: 12px;\n}\n\nbody.md3e-glass-theme [class*=\"ModeSwitcherSideContainer_\"] .md3e-drawer-stage.is-panel-direct,\nbody.md3e-glass-theme #page_pc_songplay_style_card_choose .md3e-drawer-stage.is-panel-direct {\n  padding-left: 18px;\n  padding-right: 18px;\n}\n\nbody.md3e-glass-theme [class*=\"ModeSwitcherSideContainer_\"] .md3e-drawer-stage.is-collapsed,\nbody.md3e-glass-theme #page_pc_songplay_style_card_choose .md3e-drawer-stage.is-collapsed {\n  padding-bottom: 10px;\n}\n\nbody.md3e-glass-theme [class*=\"ModeSwitcherSideContainer_\"] .md3e-drawer-stage-head {\n  display: flex;\n  align-items: center;\n  justify-content: space-between;\n  gap: 8px;\n  margin-bottom: 10px;\n}\n\nbody.md3e-glass-theme [class*=\"ModeSwitcherSideContainer_\"] .md3e-drawer-stage.is-collapsed .md3e-drawer-stage-head {\n  margin-bottom: 0;\n}\n\nbody.md3e-glass-theme [class*=\"ModeSwitcherSideContainer_\"] .md3e-drawer-stage-title-wrap {\n  display: flex;\n  align-items: center;\n  gap: 6px;\n  min-width: 0;\n}\n\nbody.md3e-glass-theme [class*=\"ModeSwitcherSideContainer_\"] .md3e-drawer-stage-title {\n  font-size: 13px;\n  font-weight: 600;\n  color: rgba(255, 255, 255, 0.92);\n  white-space: nowrap;\n}\n\nbody.md3e-glass-theme [class*=\"ModeSwitcherSideContainer_\"] .md3e-drawer-stage-badge {\n  display: none;\n  font-size: 10.5px;\n  line-height: 1.2;\n  padding: 2px 7px;\n  border-radius: 999px;\n  background: rgba(var(--md3e-primary-rgb), 0.20);\n  color: rgba(255, 255, 255, 0.88);\n  white-space: nowrap;\n}\n\nbody.md3e-glass-theme [class*=\"ModeSwitcherSideContainer_\"] .md3e-drawer-stage-badge.is-visible {\n  display: inline-flex;\n  align-items: center;\n}\n\nbody.md3e-glass-theme [class*=\"ModeSwitcherSideContainer_\"] .md3e-drawer-stage-fold {\n  height: 24px;\n  padding: 0 9px;\n  border-radius: 999px;\n  border: 1px solid rgba(255, 255, 255, 0.12);\n  background: rgba(255, 255, 255, 0.05);\n  color: rgba(255, 255, 255, 0.72);\n  font-size: 11px;\n  cursor: pointer;\n  transition: background-color 160ms ease, color 160ms ease, border-color 160ms ease;\n}\n\nbody.md3e-glass-theme [class*=\"ModeSwitcherSideContainer_\"] .md3e-drawer-stage-fold:hover {\n  background: rgba(255, 255, 255, 0.12);\n  color: #ffffff;\n}\n\nbody.md3e-glass-theme [class*=\"ModeSwitcherSideContainer_\"] .md3e-drawer-stage.is-collapsed .md3e-drawer-stage-body {\n  display: none;\n}\n\nbody.md3e-glass-theme [class*=\"ModeSwitcherSideContainer_\"] .md3e-drawer-group.is-separated,\nbody.md3e-glass-theme #page_pc_songplay_style_card_choose .md3e-drawer-group.is-separated {\n  margin-top: 10px;\n  padding-top: 10px;\n  border-top: 1px solid rgba(255, 255, 255, 0.08);\n}\n\nbody.md3e-glass-theme [class*=\"ModeSwitcherSideContainer_\"] .md3e-drawer-row-label {\n  font-size: 11px;\n  color: rgba(255, 255, 255, 0.56);\n  margin: 0 0 6px;\n}\n\nbody.md3e-glass-theme [class*=\"ModeSwitcherSideContainer_\"] .md3e-drawer-seg {\n  display: flex;\n  align-items: center;\n  gap: 6px;\n  margin-bottom: 0;\n}\n\nbody.md3e-glass-theme [class*=\"ModeSwitcherSideContainer_\"] .md3e-drawer-seg .md3e-drawer-pill {\n  flex: 1 1 0;\n  min-width: 0;\n}\n\nbody.md3e-glass-theme [class*=\"ModeSwitcherSideContainer_\"] .md3e-drawer-chips {\n  display: flex;\n  flex-wrap: wrap;\n  gap: 6px;\n}\n\nbody.md3e-glass-theme [class*=\"ModeSwitcherSideContainer_\"] .md3e-drawer-pill {\n  height: 28px;\n  padding: 0 10px;\n  border-radius: 999px;\n  border: 1px solid rgba(255, 255, 255, 0.13);\n  background: rgba(255, 255, 255, 0.06);\n  color: rgba(255, 255, 255, 0.76);\n  font-size: 12px;\n  line-height: 1;\n  cursor: pointer;\n  display: inline-flex;\n  align-items: center;\n  justify-content: center;\n  gap: 4px;\n  white-space: nowrap;\n  transition: background-color 160ms ease, border-color 160ms ease, color 160ms ease;\n}\n\nbody.md3e-glass-theme [class*=\"ModeSwitcherSideContainer_\"] .md3e-drawer-pill:hover {\n  background: rgba(255, 255, 255, 0.12);\n  color: #ffffff;\n}\n\nbody.md3e-glass-theme [class*=\"ModeSwitcherSideContainer_\"] .md3e-drawer-pill.is-active {\n  background: rgba(var(--md3e-primary-rgb), 0.26);\n  border-color: rgba(var(--md3e-primary-rgb), 0.68);\n  color: #ffffff;\n  font-weight: 600;\n}\n\nbody.md3e-glass-theme [class*=\"ModeSwitcherSideContainer_\"] .md3e-drawer-pill.is-yield {\n  border-style: dashed;\n  border-color: rgba(var(--md3e-primary-rgb), 0.56);\n}\n\nbody.md3e-glass-theme [class*=\"ModeSwitcherSideContainer_\"] .md3e-drawer-slider-row {\n  display: none;\n  align-items: center;\n  gap: 8px;\n  margin-top: 10px;\n}\n\nbody.md3e-glass-theme [class*=\"ModeSwitcherSideContainer_\"] .md3e-drawer-slider-row.is-visible {\n  display: flex;\n}\n\nbody.md3e-glass-theme [class*=\"ModeSwitcherSideContainer_\"] .md3e-drawer-slider-label {\n  font-size: 11px;\n  color: rgba(255, 255, 255, 0.64);\n  white-space: nowrap;\n}\n\nbody.md3e-glass-theme [class*=\"ModeSwitcherSideContainer_\"] .md3e-drawer-range {\n  flex: 1 1 auto;\n  height: 4px;\n  -webkit-appearance: none;\n  appearance: none;\n  border-radius: 999px;\n  background: rgba(255, 255, 255, 0.18);\n  outline: none;\n  cursor: pointer;\n}\n\nbody.md3e-glass-theme [class*=\"ModeSwitcherSideContainer_\"] .md3e-drawer-range::-webkit-slider-thumb {\n  -webkit-appearance: none;\n  appearance: none;\n  width: 12px;\n  height: 12px;\n  border-radius: 50%;\n  background: #ffffff;\n  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.45);\n  cursor: pointer;\n}\n\nbody.md3e-glass-theme [class*=\"ModeSwitcherSideContainer_\"] .md3e-drawer-slider-val {\n  font-size: 11px;\n  color: rgba(255, 255, 255, 0.82);\n  min-width: 34px;\n  text-align: right;\n  font-variant-numeric: tabular-nums;\n}\n\n/* --------------------------------------------------------------------------\n   MD3E Expressive Glass Context Menu (Replaces Opaque Win32 winhelper.popupMenu)\n   -------------------------------------------------------------------------- */\n.md3e-ctx-root {\n  position: fixed;\n  inset: 0;\n  z-index: 2147483000;\n  pointer-events: none;\n}\n\n.md3e-ctx-menu,\n.md3e-ctx-submenu {\n  position: fixed;\n  z-index: 1;\n  pointer-events: auto;\n  min-width: 188px;\n  max-width: 268px;\n  border-radius: 14px;\n  overflow: hidden;\n  contain: layout paint style;\n  color: var(--md3e-on-surface);\n  background: linear-gradient(\n    155deg,\n    rgba(var(--md3e-surface-high-rgb), 0.68) 0%,\n    rgba(var(--md3e-surface-rgb), 0.58) 45%,\n    rgba(var(--md3e-surface-lowest-rgb), 0.72) 100%\n  );\n  -webkit-backdrop-filter: blur(var(--md3e-glass-blur-lg)) saturate(1.75);\n  backdrop-filter: blur(var(--md3e-glass-blur-lg)) saturate(1.75);\n  border: 1px solid rgba(var(--md3e-specular-rgb), 0.16);\n  box-shadow:\n    inset 0 1px 0 rgba(var(--md3e-specular-rgb), 0.15),\n    var(--md3e-glass-shadow-float);\n  margin-top: 8px;\n  transition: margin-top 200ms var(--md3e-ease-spring-fast), opacity 130ms ease;\n}\n\n.md3e-ctx-menu.is-open,\n.md3e-ctx-submenu.is-open {\n  margin-top: 0;\n}\n\n.md3e-ctx-menu.is-closing,\n.md3e-ctx-submenu.is-closing {\n  opacity: 0;\n  margin-top: 4px;\n  transition: opacity 130ms ease, margin-top 130ms ease;\n  pointer-events: none;\n}\n\nbody.md3e-glass-theme.md3e-light .md3e-ctx-menu,\nbody.md3e-glass-theme.md3e-light .md3e-ctx-submenu {\n  background: rgba(248, 250, 255, 0.78);\n  border: 1px solid rgba(18, 22, 36, 0.10);\n  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.75), 0 16px 38px -12px rgba(18, 22, 36, 0.20);\n}\n\nbody.md3e-glass-theme.md3e-glass-ultra-fast .md3e-ctx-menu,\nbody.md3e-glass-theme.md3e-glass-ultra-fast .md3e-ctx-submenu {\n  -webkit-backdrop-filter: none;\n  backdrop-filter: none;\n  background: rgba(var(--md3e-surface-high-rgb), 0.92);\n}\n\nbody.md3e-glass-theme.md3e-light.md3e-glass-ultra-fast .md3e-ctx-menu,\nbody.md3e-glass-theme.md3e-light.md3e-glass-ultra-fast .md3e-ctx-submenu {\n  background: rgba(255, 255, 255, 0.94);\n}\n\n.md3e-ctx-scroll {\n  max-height: calc(100vh - 28px);\n  overflow-y: auto;\n  overflow-x: hidden;\n  padding: 6px;\n  box-sizing: border-box;\n  opacity: 0;\n  transition: opacity 140ms var(--md3e-ease-effects);\n}\n\n.md3e-ctx-menu.is-open > .md3e-ctx-scroll,\n.md3e-ctx-submenu.is-open > .md3e-ctx-scroll {\n  opacity: 1;\n}\n\n.md3e-ctx-menu.is-closing > .md3e-ctx-scroll,\n.md3e-ctx-submenu.is-closing > .md3e-ctx-scroll {\n  opacity: 0;\n  transition: opacity 120ms ease;\n}\n\n.md3e-ctx-item {\n  display: flex;\n  align-items: center;\n  gap: 10px;\n  min-height: 34px;\n  padding: 6px 10px;\n  border-radius: 10px;\n  font-size: 13.5px;\n  line-height: 1.35;\n  cursor: pointer;\n  user-select: none;\n  color: var(--md3e-on-surface);\n  transition:\n    background-color 140ms ease,\n    color 140ms ease,\n    transform 180ms var(--md3e-ease-spring-fast);\n}\n\n.md3e-ctx-item:hover:not(.is-disabled),\n.md3e-ctx-item.is-active:not(.is-disabled) {\n  background: rgba(var(--md3e-primary-rgb), 0.18);\n  color: var(--md3e-on-surface);\n}\n\n.md3e-ctx-item:active:not(.is-disabled) {\n  transform: scale(0.98);\n}\n\n.md3e-ctx-item.is-disabled {\n  opacity: 0.36;\n  cursor: not-allowed;\n  pointer-events: none;\n}\n\n.md3e-ctx-icon {\n  width: 18px;\n  height: 18px;\n  flex-shrink: 0;\n  display: inline-flex;\n  align-items: center;\n  justify-content: center;\n  opacity: 0.84;\n}\n\n.md3e-ctx-icon-mask {\n  width: 17px;\n  height: 17px;\n  display: block;\n  background-color: currentColor;\n  -webkit-mask-size: contain;\n  mask-size: contain;\n  -webkit-mask-repeat: no-repeat;\n  mask-repeat: no-repeat;\n  -webkit-mask-position: center;\n  mask-position: center;\n}\n\n.md3e-ctx-label {\n  flex: 1;\n  min-width: 0;\n  white-space: nowrap;\n  overflow: hidden;\n  text-overflow: ellipsis;\n}\n\n.md3e-ctx-arrow {\n  flex-shrink: 0;\n  font-size: 14px;\n  opacity: 0.56;\n  margin-left: 6px;\n}\n\n.md3e-ctx-divider {\n  height: 1px;\n  margin: 5px 10px;\n  background: rgba(var(--md3e-specular-rgb), 0.10);\n}\n\nbody.md3e-glass-theme.md3e-light .md3e-ctx-divider {\n  background: rgba(18, 22, 36, 0.08);\n}\n\n/* Expressive Pill Scrollbars */\nbody.md3e-glass-theme ::-webkit-scrollbar {\n  width: 7px;\n  height: 7px;\n}\n\nbody.md3e-glass-theme ::-webkit-scrollbar-track {\n  background: transparent;\n}\n\nbody.md3e-glass-theme ::-webkit-scrollbar-thumb {\n  background: rgba(var(--md3e-on-surface-muted-rgb), 0.28);\n  border-radius: var(--md3e-radius-pill);\n  transition: background-color 180ms ease;\n}\n\nbody.md3e-glass-theme ::-webkit-scrollbar-thumb:hover {\n  background: rgba(var(--md3e-primary-rgb), 0.65);\n}\n\n/* --------------------------------------------------------------------------\n   Light Mode Luminous White Glass Surfaces (Prevents dark blocks & faint hovers)\n   -------------------------------------------------------------------------- */\nbody.md3e-glass-theme.md3e-light .StyledRankCard_sb4p4u0,\nbody.md3e-glass-theme.md3e-light .StyledRankCard_s1spz76m,\nbody.md3e-glass-theme.md3e-light .containerCls_c1t4iqps,\nbody.md3e-glass-theme.md3e-light .CardWrapper_c1b16vo,\nbody.md3e-glass-theme.md3e-light .CardWrapper_cd5xsai,\nbody.md3e-glass-theme.md3e-light .CardWrapper_c1uukv92.cmd-card:not(.playlist-card):not(.frcard):not(.simplecard),\nbody.md3e-glass-theme.md3e-light .CardWrapper_c106x6oq,\nbody.md3e-glass-theme.md3e-light .md3e-demo-card,\nbody.md3e-glass-theme.md3e-light .EventCardWrapper_e11gtqbl:not([style*=\"--e11gtqbl-2: none\"]):not([style*=\"--e11gtqbl-2:none\"]),\nbody.md3e-glass-theme.md3e-light .EventCardWrapper_ehko6um,\nbody.md3e-glass-theme.md3e-light .AdvertisementCardWrapper_a1feapy3,\nbody.md3e-glass-theme.md3e-light .DraftsEnterWrapper_dwsr2gh,\nbody.md3e-glass-theme.md3e-light .EventCardWrapper_demo,\nbody.md3e-glass-theme.md3e-light .StyledHeader_skpxc05,\nbody.md3e-glass-theme.md3e-light .StyledHeader_s1all3kk,\nbody.md3e-glass-theme.md3e-light .StyledHeader_s1tajyra,\nbody.md3e-glass-theme.md3e-light .StyledHeader_s1n04k7d,\nbody.md3e-glass-theme.md3e-light .RecentListenContainer_r1w1uh6y,\nbody.md3e-glass-theme.md3e-light [class*=\"AlbumWrapper_\"] .item-content,\nbody.md3e-glass-theme.md3e-light .SongCardContainer_sjzhikc,\nbody.md3e-glass-theme.md3e-light .IncludeSongCardContainer_i1ky83x,\nbody.md3e-glass-theme.md3e-light .RcmdCardContainer_r19tcxbq,\nbody.md3e-glass-theme.md3e-light .CollectCardContainer_c163p56w,\nbody.md3e-glass-theme.md3e-light [class*=\"TextAreaWrapper_\"].cmd-input-textarea-wrapper,\nbody.md3e-glass-theme.md3e-light [class*=\"StyledCategorysEntrance_\"] .item {\n  background: rgba(255, 255, 255, 0.54) !important;\n  box-shadow: 0 4px 16px -6px rgba(18, 22, 36, 0.10) !important;\n}\n\nbody.md3e-glass-theme.md3e-light .CommentCardWrapper_ck1ls5x,\nbody.md3e-glass-theme.md3e-light .CommentCardWrapper_demo,\nbody.md3e-glass-theme.md3e-light .CommentCardWrapper_ck1ls5x:hover,\nbody.md3e-glass-theme.md3e-light .CommentCardWrapper_demo:hover {\n  background: transparent !important;\n  background-color: transparent !important;\n  border-bottom: 1px solid rgba(18, 22, 36, 0.09) !important;\n  box-shadow: none !important;\n}\n\nbody.md3e-glass-theme.md3e-light .RelayEventCardWrapper_r1jtmjqg,\nbody.md3e-glass-theme.md3e-light .RelayEventCardWrapper_rherx5l {\n  background: rgba(18, 22, 36, 0.045) !important;\n  box-shadow: none !important;\n}\n\nbody.md3e-glass-theme.md3e-light .StyledRankCard_sb4p4u0:hover,\nbody.md3e-glass-theme.md3e-light .StyledRankCard_s1spz76m:hover,\nbody.md3e-glass-theme.md3e-light .containerCls_c1t4iqps:hover,\nbody.md3e-glass-theme.md3e-light .CardWrapper_c1b16vo:hover,\nbody.md3e-glass-theme.md3e-light .CardWrapper_cd5xsai:hover,\nbody.md3e-glass-theme.md3e-light .CardWrapper_c1uukv92.cmd-card:not(.playlist-card):not(.frcard):not(.simplecard):hover,\nbody.md3e-glass-theme.md3e-light .CardWrapper_c106x6oq:hover,\nbody.md3e-glass-theme.md3e-light .md3e-demo-card:hover {\n  background: rgba(255, 255, 255, 0.74) !important;\n}\n\nbody.md3e-glass-theme.md3e-light .tbody .tr:hover {\n  background: rgba(18, 22, 36, 0.05) !important;\n}\n\nbody.md3e-glass-theme.md3e-light [class*=\"StyledOverlayDescription_\"],\nbody.md3e-glass-theme.md3e-light .cmd-modal-content,\nbody.md3e-glass-theme.md3e-light .cmd-popover-wrapper,\nbody.md3e-glass-theme.md3e-light [class*=\"PopoverWrapper_\"].cmd-popover-wrapper,\nbody.md3e-glass-theme.md3e-light .cmd-dropdown-menu,\nbody.md3e-glass-theme.md3e-light [class*=\"DropdownWrapper_\"] .cmd-dropdown,\nbody.md3e-glass-theme.md3e-light div[class*=\"StyledMenu_\"],\nbody.md3e-glass-theme.md3e-light .MenuContainer_mofvt3d,\nbody.md3e-glass-theme.md3e-light [class*=\"SelectPopoverWrapper_\"] .cmd-select-option-list {\n  background: rgba(248, 250, 255, 0.78) !important;\n  border: 1px solid rgba(18, 22, 36, 0.10) !important;\n  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.75), 0 16px 38px -12px rgba(18, 22, 36, 0.20) !important;\n}\n\nbody.md3e-glass-theme.md3e-light .cmd-tooltip-inner {\n  background: rgba(250, 252, 255, 0.94) !important;\n  border: 1px solid rgba(18, 22, 36, 0.10) !important;\n  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.75), 0 12px 28px -10px rgba(18, 22, 36, 0.18) !important;\n}\n\nbody.md3e-glass-theme.md3e-light.md3e-glass-ultra-fast [class*=\"StyledOverlayDescription_\"],\nbody.md3e-glass-theme.md3e-light.md3e-glass-ultra-fast .cmd-modal-content,\nbody.md3e-glass-theme.md3e-light.md3e-glass-ultra-fast .cmd-popover-wrapper,\nbody.md3e-glass-theme.md3e-light.md3e-glass-ultra-fast [class*=\"PopoverWrapper_\"].cmd-popover-wrapper,\nbody.md3e-glass-theme.md3e-light.md3e-glass-ultra-fast .cmd-dropdown-menu,\nbody.md3e-glass-theme.md3e-light.md3e-glass-ultra-fast .cmd-tooltip-inner,\nbody.md3e-glass-theme.md3e-light.md3e-glass-ultra-fast [class*=\"DropdownWrapper_\"] .cmd-dropdown,\nbody.md3e-glass-theme.md3e-light.md3e-glass-ultra-fast div[class*=\"StyledMenu_\"],\nbody.md3e-glass-theme.md3e-light.md3e-glass-ultra-fast .MenuContainer_mofvt3d,\nbody.md3e-glass-theme.md3e-light.md3e-glass-ultra-fast [class*=\"SelectPopoverWrapper_\"] .cmd-select-option-list {\n  background: rgba(255, 255, 255, 0.94) !important;\n}\n\nbody.md3e-glass-theme.md3e-light .StyledDescription_s1ie3m3c {\n  background: rgba(255, 255, 255, 0.62) !important;\n}\n\nbody.md3e-glass-theme.md3e-light .CardWrapper_c1ml921j {\n  background: rgba(18, 22, 36, 0.05) !important;\n}\n\n/* --------------------------------------------------------------------------\n   Performance Boost (md3e-perf-boost): Strip NCM Native Blur Badges & Offscreen Culling\n   -------------------------------------------------------------------------- */\nbody.md3e-glass-theme.md3e-perf-boost .TagWrapper_tjhc9wr,\nbody.md3e-glass-theme.md3e-perf-boost .DurationContainer_d14gg4u7 .duration-count,\nbody.md3e-glass-theme.md3e-perf-boost .StyledPlaylistCardTag_s1j7ajwe .free,\nbody.md3e-glass-theme.md3e-perf-boost .RecentListenCardContainer_r1b6smzd .tag,\nbody.md3e-glass-theme.md3e-perf-boost .HoverMask_h179ovi1,\nbody.md3e-glass-theme.md3e-perf-boost .tagTypeStyle_t1j6qcc8,\nbody.md3e-glass-theme.md3e-perf-boost .ButtonWrapper_b9k7ons.cmd-button-surface-dark,\nbody.md3e-glass-theme.md3e-perf-boost .MvBox_mlda33c .bottom,\nbody.md3e-glass-theme.md3e-perf-boost .CardContainer_c1whb5ih .circle1 .circle2 .circle3::before {\n  -webkit-backdrop-filter: none !important;\n  backdrop-filter: none !important;\n}\n\nbody.md3e-glass-theme.md3e-perf-boost .StyledRankCard_sb4p4u0,\nbody.md3e-glass-theme.md3e-perf-boost .StyledRankCard_s1spz76m,\nbody.md3e-glass-theme.md3e-perf-boost .containerCls_c1t4iqps,\nbody.md3e-glass-theme.md3e-perf-boost .CardWrapper_c1b16vo,\nbody.md3e-glass-theme.md3e-perf-boost .CardWrapper_cd5xsai,\nbody.md3e-glass-theme.md3e-perf-boost .CardWrapper_c1uukv92.cmd-card:not(.playlist-card):not(.frcard):not(.simplecard),\nbody.md3e-glass-theme.md3e-perf-boost .CardWrapper_c106x6oq,\nbody.md3e-glass-theme.md3e-perf-boost .EventCardWrapper_e11gtqbl:not([style*=\"--e11gtqbl-2: none\"]):not([style*=\"--e11gtqbl-2:none\"]),\nbody.md3e-glass-theme.md3e-perf-boost .EventCardWrapper_ehko6um,\nbody.md3e-glass-theme.md3e-perf-boost .SongCardContainer_sjzhikc,\nbody.md3e-glass-theme.md3e-perf-boost .IncludeSongCardContainer_i1ky83x,\nbody.md3e-glass-theme.md3e-perf-boost .RecentListenContainer_r1w1uh6y,\nbody.md3e-glass-theme.md3e-perf-boost .md3e-demo-card {\n  background: rgba(var(--md3e-surface-high-rgb), calc(var(--md3e-glass-alpha) * 0.38)) !important;\n  border: 1px solid rgba(var(--md3e-specular-rgb), 0.06) !important;\n  box-shadow: none !important;\n}\n\nbody.md3e-glass-theme.md3e-perf-boost.md3e-light .StyledRankCard_sb4p4u0,\nbody.md3e-glass-theme.md3e-perf-boost.md3e-light .StyledRankCard_s1spz76m,\nbody.md3e-glass-theme.md3e-perf-boost.md3e-light .containerCls_c1t4iqps,\nbody.md3e-glass-theme.md3e-perf-boost.md3e-light .CardWrapper_c1b16vo,\nbody.md3e-glass-theme.md3e-perf-boost.md3e-light .CardWrapper_cd5xsai,\nbody.md3e-glass-theme.md3e-perf-boost.md3e-light .CardWrapper_c1uukv92.cmd-card:not(.playlist-card):not(.frcard):not(.simplecard),\nbody.md3e-glass-theme.md3e-perf-boost.md3e-light .CardWrapper_c106x6oq,\nbody.md3e-glass-theme.md3e-perf-boost.md3e-light .EventCardWrapper_e11gtqbl:not([style*=\"--e11gtqbl-2: none\"]):not([style*=\"--e11gtqbl-2:none\"]),\nbody.md3e-glass-theme.md3e-perf-boost.md3e-light .EventCardWrapper_ehko6um,\nbody.md3e-glass-theme.md3e-perf-boost.md3e-light .SongCardContainer_sjzhikc,\nbody.md3e-glass-theme.md3e-perf-boost.md3e-light .IncludeSongCardContainer_i1ky83x,\nbody.md3e-glass-theme.md3e-perf-boost.md3e-light .RecentListenContainer_r1w1uh6y,\nbody.md3e-glass-theme.md3e-perf-boost.md3e-light .md3e-demo-card {\n  background: rgba(255, 255, 255, 0.56) !important;\n  border: 1px solid rgba(18, 22, 36, 0.07) !important;\n  box-shadow: none !important;\n}\n\nbody.md3e-glass-theme.md3e-perf-boost .StyledRankCard_sb4p4u0:hover,\nbody.md3e-glass-theme.md3e-perf-boost .StyledRankCard_s1spz76m:hover,\nbody.md3e-glass-theme.md3e-perf-boost .containerCls_c1t4iqps:hover,\nbody.md3e-glass-theme.md3e-perf-boost .CardWrapper_c1b16vo:hover,\nbody.md3e-glass-theme.md3e-perf-boost .CardWrapper_cd5xsai:hover,\nbody.md3e-glass-theme.md3e-perf-boost .CardWrapper_c1uukv92.cmd-card:not(.playlist-card):not(.frcard):not(.simplecard):hover,\nbody.md3e-glass-theme.md3e-perf-boost .md3e-demo-card:hover {\n  background: rgba(var(--md3e-surface-high-rgb), calc(var(--md3e-glass-alpha) * 0.56)) !important;\n  box-shadow:\n    0 10px 22px -6px rgba(0, 0, 0, 0.36),\n    0 0 16px -4px rgba(var(--md3e-primary-rgb), 0.26),\n    inset 0 1px 0 rgba(var(--md3e-specular-rgb), 0.08) !important;\n}\n\nbody.md3e-glass-theme.md3e-perf-boost .CardWrapper_c106x6oq:hover {\n  background: rgba(var(--md3e-surface-high-rgb), calc(var(--md3e-glass-alpha) * 0.54)) !important;\n}\n\nbody.md3e-glass-theme.md3e-perf-boost.md3e-light .StyledRankCard_sb4p4u0:hover,\nbody.md3e-glass-theme.md3e-perf-boost.md3e-light .StyledRankCard_s1spz76m:hover,\nbody.md3e-glass-theme.md3e-perf-boost.md3e-light .containerCls_c1t4iqps:hover,\nbody.md3e-glass-theme.md3e-perf-boost.md3e-light .CardWrapper_c1b16vo:hover,\nbody.md3e-glass-theme.md3e-perf-boost.md3e-light .CardWrapper_cd5xsai:hover,\nbody.md3e-glass-theme.md3e-perf-boost.md3e-light .CardWrapper_c1uukv92.cmd-card:not(.playlist-card):not(.frcard):not(.simplecard):hover,\nbody.md3e-glass-theme.md3e-perf-boost.md3e-light .CardWrapper_c106x6oq:hover,\nbody.md3e-glass-theme.md3e-perf-boost.md3e-light .md3e-demo-card:hover {\n  background: rgba(255, 255, 255, 0.74) !important;\n}\n\nbody.md3e-glass-theme.md3e-perf-boost:not(.md3e-glass-ultra-fast) div[class*=\"SortHeader_\"],\nbody.md3e-glass-theme.md3e-perf-boost:not(.md3e-glass-ultra-fast) div[class*=\"CommentTextAreaWrapper_\"],\nbody.md3e-glass-theme.md3e-perf-boost:not(.md3e-glass-ultra-fast) [class*=\"TextAreaWrapper_\"].cmd-input-textarea-wrapper {\n  -webkit-backdrop-filter: none !important;\n  backdrop-filter: none !important;\n}\n\nbody.md3e-glass-theme.md3e-perf-boost:not(.md3e-glass-deep-frost):not(.md3e-glass-ultra-fast) div[class*=\"StyledStickyOper_\"] {\n  -webkit-backdrop-filter: blur(var(--md3e-glass-blur-md)) !important;\n  backdrop-filter: blur(var(--md3e-glass-blur-md)) !important;\n}\n\nbody.md3e-glass-theme.md3e-perf-boost.md3e-scrolling .tbody .tr,\nbody.md3e-glass-theme.md3e-perf-boost.md3e-scrolling .StyledRankCard_sb4p4u0,\nbody.md3e-glass-theme.md3e-perf-boost.md3e-scrolling .StyledRankCard_s1spz76m,\nbody.md3e-glass-theme.md3e-perf-boost.md3e-scrolling .containerCls_c1t4iqps,\nbody.md3e-glass-theme.md3e-perf-boost.md3e-scrolling .CardWrapper_c1b16vo,\nbody.md3e-glass-theme.md3e-perf-boost.md3e-scrolling .CardWrapper_cd5xsai,\nbody.md3e-glass-theme.md3e-perf-boost.md3e-scrolling .CardWrapper_c1uukv92.cmd-card:not(.playlist-card):not(.frcard):not(.simplecard),\nbody.md3e-glass-theme.md3e-perf-boost.md3e-scrolling .CardWrapper_c9y033y,\nbody.md3e-glass-theme.md3e-perf-boost.md3e-scrolling .CardWrapper_c1joonit {\n  pointer-events: none !important;\n  transition: none !important;\n}\n\nbody.md3e-glass-theme.md3e-perf-boost:not(.md3e-light) div[class*=\"CommentTextAreaWrapper_\"],\nbody.md3e-glass-theme.md3e-perf-boost:not(.md3e-light) div[class*=\"SortHeader_\"] {\n  background: linear-gradient(\n    155deg,\n    rgba(var(--md3e-surface-high-rgb), 0.86) 0%,\n    rgba(var(--md3e-surface-rgb), 0.80) 100%\n  ) !important;\n}\n\nbody.md3e-glass-theme.md3e-perf-boost.md3e-light div[class*=\"CommentTextAreaWrapper_\"],\nbody.md3e-glass-theme.md3e-perf-boost.md3e-light div[class*=\"SortHeader_\"] {\n  background: rgba(250, 252, 255, 0.88) !important;\n}\n\nbody.md3e-glass-theme .cmd-sidesheet.cmd-sidesheet-hidden .cmd-sidesheet-inner,\nbody.md3e-glass-theme .cmd-popover-wrapper:not(.cmd-popover-wrapper-show) {\n  -webkit-backdrop-filter: none !important;\n  backdrop-filter: none !important;\n}\n\nbody.md3e-glass-theme.md3e-perf-boost .tbody .tr {\n  transition: background-color 120ms ease !important;\n}\n\nbody.md3e-glass-theme.md3e-perf-boost .cmd-button:not(.ButtonWrapper_b9k7ons) {\n  transition: transform 180ms ease, background-color 160ms ease !important;\n}\n\n/* Strip card/slab styling from SortHeader_ inside modals (e.g. 收藏到歌单 默认排序 | 常用优先 bar) */\nbody.md3e-glass-theme .cmd-modal [class*=\"SortHeader_\"],\nbody.md3e-glass-theme .cmd-modal-content [class*=\"SortHeader_\"],\nbody.md3e-glass-theme.md3e-light .cmd-modal [class*=\"SortHeader_\"],\nbody.md3e-glass-theme.md3e-light .cmd-modal-content [class*=\"SortHeader_\"],\nbody.md3e-glass-theme.md3e-perf-boost .cmd-modal [class*=\"SortHeader_\"],\nbody.md3e-glass-theme.md3e-perf-boost .cmd-modal-content [class*=\"SortHeader_\"],\nbody.md3e-glass-theme.md3e-perf-boost.md3e-light .cmd-modal [class*=\"SortHeader_\"],\nbody.md3e-glass-theme.md3e-perf-boost.md3e-light .cmd-modal-content [class*=\"SortHeader_\"],\nbody.md3e-glass-theme.md3e-glass-ultra-fast .cmd-modal [class*=\"SortHeader_\"],\nbody.md3e-glass-theme.md3e-glass-ultra-fast .cmd-modal-content [class*=\"SortHeader_\"] {\n  background: transparent !important;\n  background-color: transparent !important;\n  background-image: none !important;\n  -webkit-backdrop-filter: none !important;\n  backdrop-filter: none !important;\n  border: none !important;\n  border-radius: 0 !important;\n  box-shadow: none !important;\n}\n\n\n/* --- 05-vinyl-stage.css --- */\n/* ==========================================================================\n   05 — Zero-Flicker Apple Music Ambient Now-Playing & Lyrics Stage\n   ========================================================================== */\n\n/* Keep stage container strictly below unified footer (998) in ALL player background modes (except under AdvancedPlayBar where native VinylPageContainer_ owns .page-footer and must slide above main footer) */\nbody.md3e-glass-theme.md3e-vinyl-glass:not(.rnp-lyric-page-open):not(.apb-active) #page_pc_songplay,\nbody.md3e-glass-theme.md3e-vinyl-glass:not(.rnp-lyric-page-open):not(.apb-active) #vinyl-page-container,\nbody.md3e-glass-theme.md3e-vinyl-glass:not(.rnp-lyric-page-open):not(.apb-active) .VinylPageContainer_v1ep2mqc,\nbody.md3e-glass-theme.md3e-vinyl-glass:not(.rnp-lyric-page-open):not(.apb-active) [class*=\"VinylPageContainer_\"] {\n  z-index: 990 !important;\n  isolation: isolate;\n}\n\nbody.md3e-glass-theme.md3e-vinyl-glass.apb-active:not(.rnp-lyric-page-open) #page_pc_songplay,\nbody.md3e-glass-theme.md3e-vinyl-glass.apb-active:not(.rnp-lyric-page-open) #vinyl-page-container,\nbody.md3e-glass-theme.md3e-vinyl-glass.apb-active:not(.rnp-lyric-page-open) .VinylPageContainer_v1ep2mqc,\nbody.md3e-glass-theme.md3e-vinyl-glass.apb-active:not(.rnp-lyric-page-open) [class*=\"VinylPageContainer_\"] {\n  isolation: isolate;\n}\n\n/* Opaque base surface when MD3E player backdrop slides up/down with the player stage */\nbody.md3e-glass-theme.md3e-vinyl-glass:not(.rnp-lyric-page-open):not(.md3e-player-bg-native):not(.md3e-player-native-bg-yield) #page_pc_songplay,\nbody.md3e-glass-theme.md3e-vinyl-glass:not(.rnp-lyric-page-open):not(.md3e-player-bg-native):not(.md3e-player-native-bg-yield) #vinyl-page-container,\nbody.md3e-glass-theme.md3e-vinyl-glass:not(.rnp-lyric-page-open):not(.md3e-player-bg-native):not(.md3e-player-native-bg-yield) .VinylPageContainer_v1ep2mqc,\nbody.md3e-glass-theme.md3e-vinyl-glass:not(.rnp-lyric-page-open):not(.md3e-player-bg-native):not(.md3e-player-native-bg-yield) [class*=\"VinylPageContainer_\"] {\n  background: rgb(var(--md3e-surface-lowest-rgb)) !important;\n}\n\nbody.md3e-player-bg-native #md3e-player-bg,\nbody.md3e-player-native-bg-yield #md3e-player-bg {\n  display: none !important;\n  opacity: 0 !important;\n  visibility: hidden !important;\n}\n\n/* Keep-Alive Stage Takeover for Special/Artist & Native Themes (WAAPI GPU-composited slide, zero WebGL unmount/reload) */\nbody.md3e-glass-theme.md3e-vinyl-glass.md3e-stage-keepalive-animating [class*=\"VinylPageContainer_\"],\nbody.md3e-glass-theme.md3e-vinyl-glass.md3e-stage-keepalive-animating #vinyl-page-container {\n  transition: none !important;\n  will-change: transform !important;\n}\n\nbody.md3e-glass-theme.md3e-vinyl-glass.md3e-stage-keepalive-hidden [class*=\"VinylPageContainer_\"],\nbody.md3e-glass-theme.md3e-vinyl-glass.md3e-stage-keepalive-hidden #vinyl-page-container {\n  pointer-events: none !important;\n}\n\nbody.md3e-glass-theme.md3e-vinyl-glass.md3e-stage-keepalive-parked [class*=\"VinylPageContainer_\"],\nbody.md3e-glass-theme.md3e-vinyl-glass.md3e-stage-keepalive-parked #vinyl-page-container {\n  transform: translate3d(0, 100%, 0) !important;\n  visibility: hidden !important;\n  pointer-events: none !important;\n}\n\n/* Guarantee main shell, sidebar & header stay visible and interactive while Keep-Alive stage is collapsed or sliding */\nhtml.md3e-glass-active body.md3e-glass-theme.md3e-stage-keepalive-hidden [class*=\"AppEle_\"] > div[class*=\"should-hide-under-vinyl-mode\"],\nhtml.md3e-glass-active body.md3e-glass-theme.md3e-stage-keepalive-hidden .KeepAliveWrapper_kut5be8,\nhtml.md3e-glass-active body.md3e-glass-theme.md3e-stage-keepalive-hidden #page_pc_main_tab,\nhtml.md3e-glass-active body.md3e-glass-theme.md3e-stage-keepalive-hidden #page_pc_main_nav,\nhtml.md3e-glass-active body.md3e-glass-theme.md3e-stage-keepalive-animating [class*=\"AppEle_\"] > div[class*=\"should-hide-under-vinyl-mode\"],\nhtml.md3e-glass-active body.md3e-glass-theme.md3e-stage-keepalive-animating .KeepAliveWrapper_kut5be8,\nhtml.md3e-glass-active body.md3e-glass-theme.md3e-stage-keepalive-animating #page_pc_main_tab,\nhtml.md3e-glass-active body.md3e-glass-theme.md3e-stage-keepalive-animating #page_pc_main_nav {\n  content-visibility: visible !important;\n  visibility: visible !important;\n  opacity: 1 !important;\n  pointer-events: auto !important;\n}\n\n/* Zero-flicker ambient blurred cover backdrop */\n#md3e-player-bg {\n  position: absolute;\n  inset: 0;\n  z-index: 0;\n  pointer-events: none;\n  overflow: hidden;\n  contain: strict;\n  background: rgb(var(--md3e-surface-lowest-rgb));\n  transition: opacity 280ms var(--md3e-ease-effects), background-color 360ms var(--md3e-ease-effects);\n}\n\n.md3e-player-bg-layer {\n  position: absolute;\n  inset: 0;\n  z-index: 0;\n  background-size: cover;\n  background-position: center;\n  background-repeat: no-repeat;\n  opacity: 0;\n  filter: var(--md3e-player-bg-filter, brightness(var(--md3e-player-bg-brightness, 1)));\n  transition: opacity 640ms var(--md3e-ease-effects), filter 220ms var(--md3e-ease-effects);\n}\n\n.md3e-player-bg-layer.is-active {\n  opacity: 1;\n}\n\n#md3e-player-bg-aurora {\n  position: absolute;\n  inset: -6%;\n  z-index: 2;\n  pointer-events: none;\n  opacity: 0.86;\n  filter: var(--md3e-player-bg-filter, brightness(var(--md3e-player-bg-brightness, 1)));\n  transition: opacity 460ms var(--md3e-ease-effects), filter 220ms var(--md3e-ease-effects);\n}\n\n#md3e-player-bg-aurora.is-orb-swapping {\n  opacity: 0 !important;\n  transition: opacity 220ms ease !important;\n}\n\n#md3e-player-bg-aurora .md3e-aurora-orb {\n  background-size: 100% 100% !important;\n  background-repeat: no-repeat !important;\n}\n\nbody:not(.md3e-aurora-dynamic) #md3e-player-bg-aurora .md3e-aurora-orb {\n  will-change: auto;\n}\n\n#md3e-player-bg-aurora .md3e-aurora-orb.is-1 {\n  width: 104%;\n  height: 84%;\n  top: -18%;\n  left: -20%;\n  background: radial-gradient(\n    ellipse closest-side at 50% 50%,\n    rgba(var(--md3e-primary-rgb), 0.62) 0%,\n    rgba(var(--md3e-primary-rgb), 0.30) 36%,\n    rgba(var(--md3e-primary-rgb), 0.08) 70%,\n    rgba(var(--md3e-primary-rgb), 0) 100%\n  );\n}\n\n#md3e-player-bg-aurora .md3e-aurora-orb.is-2 {\n  width: 96%;\n  height: 82%;\n  top: -16%;\n  right: -20%;\n  background: radial-gradient(\n    ellipse closest-side at 50% 50%,\n    rgba(var(--md3e-tertiary-rgb), 0.54) 0%,\n    rgba(var(--md3e-tertiary-rgb), 0.25) 36%,\n    rgba(var(--md3e-tertiary-rgb), 0.07) 70%,\n    rgba(var(--md3e-tertiary-rgb), 0) 100%\n  );\n}\n\n#md3e-player-bg-aurora .md3e-aurora-orb.is-3 {\n  width: 108%;\n  height: 82%;\n  bottom: -22%;\n  left: -2%;\n  background: radial-gradient(\n    ellipse closest-side at 50% 50%,\n    rgba(var(--md3e-secondary-rgb), 0.46) 0%,\n    rgba(var(--md3e-secondary-rgb), 0.20) 36%,\n    rgba(var(--md3e-secondary-rgb), 0.05) 70%,\n    rgba(var(--md3e-secondary-rgb), 0) 100%\n  );\n}\n\n#md3e-player-bg-aurora .md3e-aurora-orb.is-gpu-scaled {\n  width: 160px;\n  height: 128px;\n  margin-left: -80px;\n  margin-top: -64px;\n  right: auto;\n  bottom: auto;\n  transform-origin: center center;\n  background-size: 100% 100%;\n  background-repeat: no-repeat;\n}\n\n#md3e-player-bg-aurora .md3e-aurora-orb.is-1.is-gpu-scaled {\n  left: 32%;\n  top: 24%;\n}\n\n#md3e-player-bg-aurora .md3e-aurora-orb.is-2.is-gpu-scaled {\n  left: 72%;\n  top: 25%;\n}\n\n#md3e-player-bg-aurora .md3e-aurora-orb.is-3.is-gpu-scaled {\n  left: 52%;\n  top: 81%;\n}\n\n.md3e-player-bg-scrim {\n  position: absolute;\n  inset: 0;\n  z-index: 3;\n  pointer-events: none;\n  background: radial-gradient(\n    ellipse at 32% 45%,\n    rgba(0, 0, 0, var(--md3e-player-scrim-inner, 0.14)) 0%,\n    rgba(0, 0, 0, var(--md3e-player-scrim-outer, 0.42)) 100%\n  );\n  transition: background 220ms var(--md3e-ease-effects);\n}\n\n#md3e-player-bg .md3e-bg-dither {\n  position: absolute;\n  inset: 0;\n  z-index: 4;\n  pointer-events: none;\n  background-repeat: repeat;\n  background-size: 128px 128px;\n}\n\n#md3e-player-fluid {\n  display: none;\n}\n\n#md3e-player-bg.is-webgl-fluid #md3e-player-fluid {\n  display: block;\n}\n\n#md3e-player-bg.is-webgl-fluid .md3e-player-bg-layer,\n#md3e-player-bg.is-webgl-fluid #md3e-player-bg-aurora,\n#md3e-player-bg.is-webgl-fluid .md3e-player-bg-scrim,\n#md3e-player-bg.is-webgl-fluid .md3e-bg-dither {\n  display: none !important;\n}\n\n#md3e-player-bg.is-cover-mesh .md3e-player-bg-layer {\n  inset: -4%;\n  transform-origin: center center;\n  transform: translate3d(0, 0, 0) scale(1.06);\n  transition: opacity 680ms var(--md3e-ease-effects), filter 220ms var(--md3e-ease-effects);\n}\n\n#md3e-player-bg.is-cover-mesh #md3e-player-bg-aurora {\n  display: none !important;\n}\n\n#md3e-player-bg.is-cover-mesh .md3e-player-bg-scrim {\n  background: transparent !important;\n}\n\n/* Neutralize NCM v3 flickering native cover canvas/bg layers inside VinylPage when MD3E player backdrop is active */\nbody.md3e-glass-theme.md3e-vinyl-glass:not(.rnp-lyric-page-open):not(.md3e-player-bg-native):not(.md3e-player-native-bg-yield) .VinylPageContainer_v1ep2mqc [class*=\"CoverBackgroundContainer_\"],\nbody.md3e-glass-theme.md3e-vinyl-glass:not(.rnp-lyric-page-open):not(.md3e-player-bg-native):not(.md3e-player-native-bg-yield) .VinylPageContainer_v1ep2mqc [class*=\"CoverBackgroundContainer_\"] > .mask,\nbody.md3e-glass-theme.md3e-vinyl-glass:not(.rnp-lyric-page-open):not(.md3e-player-bg-native):not(.md3e-player-native-bg-yield) [class*=\"VinylPageContainer_\"] [class*=\"CoverBackgroundContainer_\"],\nbody.md3e-glass-theme.md3e-vinyl-glass:not(.rnp-lyric-page-open):not(.md3e-player-bg-native):not(.md3e-player-native-bg-yield) [class*=\"VinylPageContainer_\"] [class*=\"CoverBackgroundContainer_\"] > .mask,\nbody.md3e-glass-theme.md3e-vinyl-glass:not(.rnp-lyric-page-open):not(.md3e-player-bg-native):not(.md3e-player-native-bg-yield) #page_pc_songplay [class*=\"CoverBackgroundContainer_\"],\nbody.md3e-glass-theme.md3e-vinyl-glass:not(.rnp-lyric-page-open):not(.md3e-player-bg-native):not(.md3e-player-native-bg-yield) #page_pc_songplay [class*=\"CoverBackgroundContainer_\"] > .mask {\n  background: transparent !important;\n  background-image: none !important;\n  -webkit-backdrop-filter: none !important;\n  backdrop-filter: none !important;\n}\n\nbody.md3e-glass-theme.md3e-vinyl-glass:not(.rnp-lyric-page-open):not(.md3e-player-bg-native):not(.md3e-player-native-bg-yield) .VinylPageContainer_v1ep2mqc [class*=\"CoverBackgroundContainer_\"] > canvas,\nbody.md3e-glass-theme.md3e-vinyl-glass:not(.rnp-lyric-page-open):not(.md3e-player-bg-native):not(.md3e-player-native-bg-yield) .VinylPageContainer_v1ep2mqc [class*=\"CoverBackgroundContainer_\"] > img[class*=\"bg\"],\nbody.md3e-glass-theme.md3e-vinyl-glass:not(.rnp-lyric-page-open):not(.md3e-player-bg-native):not(.md3e-player-native-bg-yield) [class*=\"VinylPageContainer_\"] [class*=\"CoverBackgroundContainer_\"] > canvas,\nbody.md3e-glass-theme.md3e-vinyl-glass:not(.rnp-lyric-page-open):not(.md3e-player-bg-native):not(.md3e-player-native-bg-yield) [class*=\"VinylPageContainer_\"] [class*=\"CoverBackgroundContainer_\"] > img[class*=\"bg\"],\nbody.md3e-glass-theme.md3e-vinyl-glass:not(.rnp-lyric-page-open):not(.md3e-player-bg-native):not(.md3e-player-native-bg-yield) #page_pc_songplay [class*=\"CoverBackgroundContainer_\"] > canvas,\nbody.md3e-glass-theme.md3e-vinyl-glass:not(.rnp-lyric-page-open):not(.md3e-player-bg-native):not(.md3e-player-native-bg-yield) #page_pc_songplay [class*=\"CoverBackgroundContainer_\"] > img[class*=\"bg\"] {\n  opacity: 0 !important;\n  visibility: hidden !important;\n  pointer-events: none !important;\n}\n\n/* Keep stage content above #md3e-player-bg and keep .page-header controls above stage without overriding native position */\nbody.md3e-glass-theme.md3e-vinyl-glass:not(.rnp-lyric-page-open) .VinylPageContainer_v1ep2mqc .page-header,\nbody.md3e-glass-theme.md3e-vinyl-glass:not(.rnp-lyric-page-open) [class*=\"VinylPageContainer_\"] .page-header,\nbody.md3e-glass-theme.md3e-vinyl-glass:not(.rnp-lyric-page-open) #page_pc_songplay .page-header {\n  z-index: 50 !important;\n}\n\nbody.md3e-glass-theme.md3e-vinyl-glass:not(.rnp-lyric-page-open) .VinylPageContainer_v1ep2mqc [class*=\"ClassicPageContainer_\"],\nbody.md3e-glass-theme.md3e-vinyl-glass:not(.rnp-lyric-page-open) .VinylPageContainer_v1ep2mqc [class*=\"CommentTabContainer_\"],\nbody.md3e-glass-theme.md3e-vinyl-glass:not(.rnp-lyric-page-open) [class*=\"VinylPageContainer_\"] [class*=\"ClassicPageContainer_\"],\nbody.md3e-glass-theme.md3e-vinyl-glass:not(.rnp-lyric-page-open) [class*=\"VinylPageContainer_\"] [class*=\"CommentTabContainer_\"] {\n  position: relative;\n  z-index: 2;\n}\n\nbody.md3e-glass-theme.md3e-vinyl-glass:not(.rnp-lyric-page-open) [class*=\"VinylPageContainer_\"] [class*=\"VinylPageLayoutContainer_\"],\nbody.md3e-glass-theme.md3e-vinyl-glass:not(.rnp-lyric-page-open) [class*=\"VinylPageContainer_\"] [class*=\"CoverPageContainer_\"],\nbody.md3e-glass-theme.md3e-vinyl-glass:not(.rnp-lyric-page-open) [class*=\"VinylPageContainer_\"] [class*=\"LyricEffectPageContainer_\"] {\n  z-index: 2;\n}\n\n/* Minimalist Top Controls (Lock circular minimize button shape on hover/active) */\nbody.md3e-glass-theme.md3e-vinyl-glass:not(.rnp-lyric-page-open) .VinylPageContainer_v1ep2mqc .page-header {\n  background: transparent !important;\n  border: none !important;\n  box-shadow: none !important;\n}\n\nbody.md3e-glass-theme.md3e-vinyl-glass:not(.rnp-lyric-page-open) .VinylPageContainer_v1ep2mqc .page-header .cmd-button {\n  background: rgba(255, 255, 255, 0.09) !important;\n  border: none !important;\n  border-radius: var(--md3e-radius-pill) !important;\n  color: rgba(255, 255, 255, 0.92) !important;\n  transition: background-color 240ms var(--md3e-ease-effects), transform 200ms var(--md3e-ease-spring-fast) !important;\n}\n\nbody.md3e-glass-theme.md3e-vinyl-glass:not(.rnp-lyric-page-open) .VinylPageContainer_v1ep2mqc .page-header .cmd-button:hover {\n  background: rgba(255, 255, 255, 0.16) !important;\n  border: none !important;\n  border-radius: var(--md3e-radius-pill) !important;\n}\n\nhtml.md3e-glass-active body.md3e-glass-theme.md3e-vinyl-glass:not(.rnp-lyric-page-open) .VinylPageContainer_v1ep2mqc .page-header .left .close-btn,\nhtml.md3e-glass-active body.md3e-glass-theme.md3e-vinyl-glass:not(.rnp-lyric-page-open) .VinylPageContainer_v1ep2mqc .page-header .left .close-btn:hover,\nhtml.md3e-glass-active body.md3e-glass-theme.md3e-vinyl-glass:not(.rnp-lyric-page-open) .VinylPageContainer_v1ep2mqc .page-header .left .close-btn:active,\nhtml.md3e-glass-active body.md3e-glass-theme.md3e-vinyl-glass:not(.rnp-lyric-page-open) .VinylPageContainer_v1ep2mqc .page-header .left .close button[data-testid=\"tid_vinyl_unfold_btn\"],\nhtml.md3e-glass-active body.md3e-glass-theme.md3e-vinyl-glass:not(.rnp-lyric-page-open) .VinylPageContainer_v1ep2mqc .page-header .left .close button[data-testid=\"tid_vinyl_unfold_btn\"]:hover,\nhtml.md3e-glass-active body.md3e-glass-theme.md3e-vinyl-glass:not(.rnp-lyric-page-open) .VinylPageContainer_v1ep2mqc .page-header .left .close button[data-testid=\"tid_vinyl_unfold_btn\"]:active {\n  width: 36px !important;\n  height: 36px !important;\n  padding: 0 !important;\n  border-radius: 50% !important;\n  border: none !important;\n  display: inline-flex !important;\n  align-items: center !important;\n  justify-content: center !important;\n}\n\nhtml.md3e-glass-active body.md3e-glass-theme.md3e-vinyl-glass:not(.rnp-lyric-page-open) .VinylPageContainer_v1ep2mqc .page-header .left .close-btn,\nhtml.md3e-glass-active body.md3e-glass-theme.md3e-vinyl-glass:not(.rnp-lyric-page-open) .VinylPageContainer_v1ep2mqc .page-header .left .close button[data-testid=\"tid_vinyl_unfold_btn\"] {\n  background: rgba(255, 255, 255, 0.10) !important;\n}\n\nhtml.md3e-glass-active body.md3e-glass-theme.md3e-vinyl-glass:not(.rnp-lyric-page-open) .VinylPageContainer_v1ep2mqc .page-header .left .close-btn:hover,\nhtml.md3e-glass-active body.md3e-glass-theme.md3e-vinyl-glass:not(.rnp-lyric-page-open) .VinylPageContainer_v1ep2mqc .page-header .left .close button[data-testid=\"tid_vinyl_unfold_btn\"]:hover {\n  background: rgba(255, 255, 255, 0.18) !important;\n  transform: scale(1.06) !important;\n}\n\nhtml.md3e-glass-active body.md3e-glass-theme.md3e-vinyl-glass:not(.rnp-lyric-page-open) .VinylPageContainer_v1ep2mqc .page-header .left .close-btn:active,\nhtml.md3e-glass-active body.md3e-glass-theme.md3e-vinyl-glass:not(.rnp-lyric-page-open) .VinylPageContainer_v1ep2mqc .page-header .left .close button[data-testid=\"tid_vinyl_unfold_btn\"]:active {\n  transform: scale(0.94) !important;\n}\n\n/* Give Player Mode pill comfortable spacing before the vertical-line divider */\nbody.md3e-glass-theme.md3e-vinyl-glass:not(.rnp-lyric-page-open) .VinylPageContainer_v1ep2mqc .page-header [class*=\"DidplayModeEntryStyle\"] {\n  padding: 0 14px !important;\n  height: 34px !important;\n  width: auto !important;\n  min-width: 118px !important;\n  gap: 6px !important;\n}\n\nbody.md3e-glass-theme.md3e-vinyl-glass:not(.rnp-lyric-page-open) .VinylPageContainer_v1ep2mqc .page-header .right .vertical-line {\n  margin-left: 2px !important;\n  margin-right: 14px !important;\n  height: 16px !important;\n  background-color: rgba(255, 255, 255, 0.22) !important;\n}\n\n/* Safe inner bottom clearance above floating playbar (never alters 100vh stage/comment translation) */\nbody.md3e-glass-theme.md3e-vinyl-glass.md3e-floating-playbar:not(.rnp-lyric-page-open):not(.apb-active) .VinylPageContainer_v1ep2mqc [class*=\"VinylPageLayoutContainer_\"] .display {\n  padding-bottom: 112px !important;\n  box-sizing: border-box !important;\n  overflow: visible !important;\n}\n\nbody.md3e-glass-theme.md3e-vinyl-glass.md3e-floating-playbar:not(.rnp-lyric-page-open):not(.apb-active) .VinylPageContainer_v1ep2mqc [class*=\"TrackDisplayContainer_\"] .area {\n  padding-bottom: 36px !important;\n  box-sizing: border-box !important;\n  overflow: visible !important;\n}\n\n/* --------------------------------------------------------------------------\n   Apple Music Rounded-Square Cover Artwork Stage (Replaces NCM \"唱片封面\" Mode)\n   -------------------------------------------------------------------------- */\nbody.md3e-glass-theme.md3e-vinyl-glass:not(.rnp-lyric-page-open) .VinylPageContainer_v1ep2mqc .vinyl.md3e-am-active > *:not(.md3e-am-cover-stage),\nbody.md3e-glass-theme.md3e-vinyl-glass:not(.rnp-lyric-page-open) .VinylPageContainer_v1ep2mqc [class*=\"VinylCoverContainer_\"].md3e-am-active > *:not(.md3e-am-cover-stage),\nbody.md3e-glass-theme.md3e-vinyl-glass:not(.rnp-lyric-page-open) [class*=\"VinylPageContainer_\"] .vinyl.md3e-am-active > *:not(.md3e-am-cover-stage),\nbody.md3e-glass-theme.md3e-vinyl-glass:not(.rnp-lyric-page-open) [class*=\"VinylPageContainer_\"] [class*=\"VinylCoverContainer_\"].md3e-am-active > *:not(.md3e-am-cover-stage),\nbody.md3e-glass-theme.md3e-vinyl-glass:not(.rnp-lyric-page-open) #page_pc_songplay .vinyl.md3e-am-active > *:not(.md3e-am-cover-stage) {\n  display: none !important;\n}\n\nbody.md3e-glass-theme.md3e-vinyl-glass:not(.rnp-lyric-page-open) [class*=\"VinylPageContainer_\"] [class*=\"VinylCoverContainer_\"].md3e-am-active,\nbody.md3e-glass-theme.md3e-vinyl-glass:not(.rnp-lyric-page-open) #page_pc_songplay [class*=\"VinylCoverContainer_\"].md3e-am-active {\n  display: flex !important;\n  align-items: center !important;\n  justify-content: center !important;\n  width: 100% !important;\n  height: 100% !important;\n  max-width: none !important;\n  margin: 0 !important;\n  padding: 0 !important;\n  transform: none !important;\n}\n\nbody:not(.md3e-am-cover-active) .md3e-am-cover-stage,\nbody:not(.md3e-am-player-on) .md3e-am-cover-stage,\nbody:not(.md3e-vinyl-glass) .md3e-am-cover-stage,\n.vinyl:not(.md3e-am-active) > .md3e-am-cover-stage,\n[class*=\"VinylCoverContainer_\"]:not(.md3e-am-active) > .md3e-am-cover-stage {\n  display: none !important;\n  pointer-events: none !important;\n}\n\n.md3e-am-cover-stage {\n  position: relative;\n  width: 100%;\n  height: 100%;\n  display: flex;\n  align-items: center;\n  justify-content: center;\n  contain: layout style;\n}\n\n.md3e-am-cover-glow {\n  position: absolute;\n  width: min(400px, 36vw);\n  height: min(400px, 36vw);\n  border-radius: 50%;\n  background: radial-gradient(circle, rgba(var(--md3e-primary-rgb), 0.34) 0%, rgba(var(--md3e-primary-rgb), 0) 72%);\n  pointer-events: none;\n  z-index: 0;\n  transition: transform 90ms linear, opacity 120ms linear;\n}\n\nbody.md3e-audio-reactive.md3e-is-playing .md3e-am-cover-glow {\n  transition: none;\n  will-change: transform, opacity;\n  transform: scale(calc(1 + var(--md3e-audio-pulse, 0) * 0.24));\n  opacity: calc(0.75 + var(--md3e-audio-pulse, 0) * 0.35);\n}\n\n.md3e-am-cover-frame {\n  position: relative;\n  z-index: 1;\n  width: min(350px, 31vw);\n  height: min(350px, 31vw);\n  border-radius: 18px;\n  overflow: hidden;\n  cursor: pointer;\n  background: rgba(var(--md3e-surface-high-rgb), 0.4);\n  box-shadow:\n    0 18px 34px -10px rgba(0, 0, 0, 0.56),\n    0 6px 18px -6px rgba(var(--md3e-primary-rgb), 0.24),\n    inset 0 1px 0 rgba(255, 255, 255, 0.22);\n  transform: scale(0.91);\n  transition: transform 520ms var(--md3e-ease-spring);\n}\n\nbody.md3e-is-playing .md3e-am-cover-frame {\n  transform: scale(1);\n}\n\n.md3e-am-cover-frame:hover {\n  transform: scale(1.025);\n}\n\nbody.md3e-glass-theme.md3e-perf-boost:not(.md3e-glass-deep-frost) .md3e-am-cover-frame {\n  box-shadow:\n    0 14px 24px -10px rgba(0, 0, 0, 0.50),\n    inset 0 1px 0 rgba(255, 255, 255, 0.20);\n}\n\n.md3e-am-cover-img {\n  width: 100%;\n  height: 100%;\n  object-fit: cover;\n  display: block;\n  transition: opacity 320ms ease;\n}\n\n/* --------------------------------------------------------------------------\n   Apple Music Track Header & Luminous Lyrics Typography\n   -------------------------------------------------------------------------- */\nbody.md3e-glass-theme.md3e-vinyl-glass:not(.rnp-lyric-page-open) .VinylPageContainer_v1ep2mqc [class*=\"TrackTitleContainer_\"] .title,\nbody.md3e-glass-theme.md3e-vinyl-glass:not(.rnp-lyric-page-open) #page_pc_songplay [class*=\"TrackTitleContainer_\"] .title {\n  color: #ffffff !important;\n  font-weight: 700 !important;\n  letter-spacing: -0.015em;\n}\n\nbody.md3e-glass-theme.md3e-vinyl-glass:not(.rnp-lyric-page-open) .VinylPageContainer_v1ep2mqc [class*=\"TrackTitleContainer_\"] .info-line,\nbody.md3e-glass-theme.md3e-vinyl-glass:not(.rnp-lyric-page-open) .VinylPageContainer_v1ep2mqc [class*=\"TrackTitleContainer_\"] .alias {\n  color: rgba(255, 255, 255, 0.68) !important;\n}\n\nbody.md3e-glass-theme.md3e-vinyl-glass:not(.rnp-lyric-page-open) .VinylPageContainer_v1ep2mqc .tab-group {\n  background: rgba(255, 255, 255, 0.08) !important;\n  border: none !important;\n  border-radius: var(--md3e-radius-pill) !important;\n  padding: 3px !important;\n}\n\nbody.md3e-glass-theme.md3e-vinyl-glass:not(.rnp-lyric-page-open) .VinylPageContainer_v1ep2mqc .tab-group .tab {\n  border-radius: var(--md3e-radius-pill) !important;\n  color: rgba(255, 255, 255, 0.62) !important;\n  transition: background-color 200ms ease, color 200ms ease !important;\n}\n\nbody.md3e-glass-theme.md3e-vinyl-glass:not(.rnp-lyric-page-open) .VinylPageContainer_v1ep2mqc .tab-group .tab.active {\n  background: rgba(255, 255, 255, 0.18) !important;\n  color: #ffffff !important;\n  font-weight: 600;\n}\n\n/* Lyrics Lines: Zero-Clip Glow Halo, Zero-Reflow Smooth Scale & Gated Depth-of-Field */\nbody.md3e-glass-theme.md3e-vinyl-glass:not(.rnp-lyric-page-open) [class*=\"LyricDisplayInnerContainer_\"],\nbody.md3e-glass-theme.md3e-vinyl-glass:not(.rnp-lyric-page-open) [class*=\"LyricDefaultPageContainer_\"],\nbody.md3e-glass-theme.md3e-vinyl-glass:not(.rnp-lyric-page-open) [class*=\"NoLyricContainer_\"] {\n  color: rgba(255, 255, 255, 0.45) !important;\n  overflow: visible !important;\n}\n\n/* Horizontal 26px buffer prevents text-shadow clipping; constant 10%/86% vertical fade mask stops NCM React edge-mask flicker */\nbody.md3e-glass-theme.md3e-vinyl-glass:not(.rnp-lyric-page-open) [class*=\"LyricDisplayInnerContainer_\"] .lyric,\nbody.md3e-glass-theme.md3e-vinyl-glass:not(.rnp-lyric-page-open) [class*=\"LyricDefaultPageContainer_\"] .lyric {\n  padding-left: 26px !important;\n  padding-right: 54px !important;\n  margin-left: -26px !important;\n  margin-right: 0 !important;\n  box-sizing: border-box !important;\n  -webkit-mask-image: linear-gradient(180deg, transparent 0%, #000 10%, #000 86%, transparent 100%) !important;\n  mask-image: linear-gradient(180deg, transparent 0%, #000 10%, #000 86%, transparent 100%) !important;\n}\n\n/* Synchronous pre-paint guard: keeps brand-new unpositioned ul invisible for 0ms while metrics compute before first paint */\nbody.md3e-glass-theme.md3e-vinyl-glass:not(.rnp-lyric-page-open) [class*=\"LyricDisplayInnerContainer_\"] .lyric:not(.md3e-lyric-positioned):not([data-md3e-positioned=\"1\"]),\nbody.md3e-glass-theme.md3e-vinyl-glass:not(.rnp-lyric-page-open) [class*=\"LyricDefaultPageContainer_\"] .lyric:not(.md3e-lyric-positioned):not([data-md3e-positioned=\"1\"]) {\n  visibility: hidden !important;\n}\n\n/* Float right-side LyricOperatorContainer out of flex flow so hover icons never narrow .lyric or wrap lines */\nbody.md3e-glass-theme.md3e-vinyl-glass:not(.rnp-lyric-page-open) [class*=\"LyricDisplayInnerContainer_\"] [class*=\"LyricOperatorContainer_\"] {\n  position: absolute !important;\n  top: 0 !important;\n  right: 4px !important;\n  height: 100% !important;\n  z-index: 6 !important;\n  padding: 10px 0 80px !important;\n}\n\n/* Floating \"回到正在播放\" button revealed on manual lyric scroll */\n.md3e-lyric-back-btn {\n  position: absolute;\n  right: 56px;\n  bottom: 18px;\n  z-index: 12;\n  display: inline-flex;\n  align-items: center;\n  gap: 6px;\n  padding: 7px 14px;\n  border-radius: var(--md3e-radius-pill);\n  background: rgba(var(--md3e-surface-high-rgb), 0.52);\n  -webkit-backdrop-filter: none;\n  backdrop-filter: none;\n  border: 1px solid rgba(255, 255, 255, 0.18);\n  color: #ffffff;\n  font-size: 12.5px;\n  font-weight: 600;\n  line-height: 1.2;\n  cursor: pointer;\n  box-shadow: 0 8px 22px -8px rgba(0, 0, 0, 0.42);\n  opacity: 0;\n  visibility: hidden;\n  pointer-events: none;\n  transform: translate3d(0, 8px, 0);\n  transition:\n    opacity 200ms var(--md3e-ease-effects),\n    transform 240ms var(--md3e-ease-spring-fast),\n    background-color 160ms ease,\n    visibility 0s linear 200ms;\n}\n\n.md3e-lyric-back-btn.is-visible {\n  opacity: 1;\n  visibility: visible;\n  pointer-events: auto;\n  -webkit-backdrop-filter: blur(14px) saturate(1.4);\n  backdrop-filter: blur(14px) saturate(1.4);\n  transform: translate3d(0, 0, 0);\n  transition-delay: 0s, 0s, 0s, 0s;\n}\n\nbody.md3e-glass-theme.md3e-perf-boost:not(.md3e-glass-deep-frost):not(.md3e-glass-ultra-fast) .md3e-lyric-back-btn.is-visible {\n  background: linear-gradient(\n    155deg,\n    rgba(var(--md3e-surface-high-rgb), 0.78) 0%,\n    rgba(var(--md3e-surface-rgb), 0.68) 100%\n  );\n  -webkit-backdrop-filter: none;\n  backdrop-filter: none;\n  box-shadow:\n    inset 0 1px 0 rgba(255, 255, 255, 0.22),\n    0 8px 22px -8px rgba(0, 0, 0, 0.44);\n}\n\n.md3e-lyric-back-btn:hover {\n  background: rgba(var(--md3e-primary-rgb), 0.36);\n}\n\n.md3e-lyric-back-btn:active {\n  transform: scale(0.95);\n}\n\nbody.md3e-glass-theme.md3e-vinyl-glass:not(.rnp-lyric-page-open) [class*=\"LyricDisplayInnerContainer_\"] [class*=\"LyricOperatorContainer_\"] .part .icon {\n  background: rgba(255, 255, 255, 0.08) !important;\n  border-color: rgba(255, 255, 255, 0.16) !important;\n  transition: background-color 180ms ease, border-color 180ms ease, transform 200ms var(--md3e-ease-spring-fast) !important;\n}\n\nbody.md3e-glass-theme.md3e-vinyl-glass:not(.rnp-lyric-page-open) [class*=\"LyricDisplayInnerContainer_\"] [class*=\"LyricOperatorContainer_\"] .part .icon:hover,\nbody.md3e-glass-theme.md3e-vinyl-glass:not(.rnp-lyric-page-open) [class*=\"LyricDisplayInnerContainer_\"] [class*=\"LyricOperatorContainer_\"] .part .icon.enabled {\n  background: rgba(var(--md3e-primary-rgb), 0.24) !important;\n  border-color: rgba(var(--md3e-primary-rgb), 0.56) !important;\n}\n\n/* Hide native .lyric only when our sibling .md3e-ttml-stage is active */\n.md3e-ttml-active > ul.lyric:not(.md3e-ttml-stage),\n.md3e-ttml-active > .lyric:not(.md3e-ttml-stage) {\n  display: none !important;\n}\n\n.md3e-ttml-stage {\n  list-style: none !important;\n  width: auto !important;\n  height: 100% !important;\n  overflow-x: visible !important;\n  overflow-y: auto !important;\n  scrollbar-width: none !important;\n  margin-top: 0 !important;\n  margin-bottom: 0 !important;\n  box-sizing: border-box !important;\n}\n\n.md3e-ttml-stage::-webkit-scrollbar {\n  display: none !important;\n  width: 0 !important;\n  height: 0 !important;\n}\n\nbody.md3e-glass-theme.md3e-vinyl-glass:not(.rnp-lyric-page-open) [class*=\"LyricDisplayInnerContainer_\"] .lyric.md3e-ttml-stage .line.md3e-ttml-line,\nbody.md3e-glass-theme.md3e-vinyl-glass:not(.rnp-lyric-page-open) [class*=\"LyricDefaultPageContainer_\"] .lyric.md3e-ttml-stage .line.md3e-ttml-line {\n  display: flex !important;\n  flex-direction: column !important;\n  align-items: flex-start !important;\n  text-align: left !important;\n}\n\n/* Base inactive/offscreen lines stay unblurred (2D transform keeps 100+ lines off GPU layer promotion) */\nbody.md3e-glass-theme.md3e-vinyl-glass:not(.rnp-lyric-page-open) [class*=\"LyricDisplayInnerContainer_\"] .lyric .line,\nbody.md3e-glass-theme.md3e-vinyl-glass:not(.rnp-lyric-page-open) [class*=\"LyricDefaultPageContainer_\"] .lyric .line,\nbody.md3e-glass-theme.md3e-vinyl-glass:not(.rnp-lyric-page-open) .lyric-line {\n  font-size: calc(var(--l1o4576w-5, 24px) * 1.26) !important;\n  font-weight: 700 !important;\n  line-height: 1.46 !important;\n  margin: 18px 0 !important;\n  color: rgba(255, 255, 255, 0.92) !important;\n  opacity: 0.15 !important;\n  filter: none;\n  contain: layout style;\n  transform-origin: left center !important;\n  transform: scale(0.76) !important;\n  cursor: pointer !important;\n  transition:\n    transform 460ms cubic-bezier(0.22, 1, 0.36, 1),\n    opacity 380ms cubic-bezier(0.22, 1, 0.36, 1) !important;\n}\n\n.lyric.md3e-no-transition .line,\n.lyric.md3e-no-transition .lyric-line,\n.lyric.md3e-no-transition .md3e-yrc-word {\n  transition: none !important;\n}\n\nbody.md3e-glass-theme.md3e-vinyl-glass:not(.rnp-lyric-page-open) [class*=\"LyricDisplayInnerContainer_\"] .lyric .line > p:not(:first-of-type),\nbody.md3e-glass-theme.md3e-vinyl-glass:not(.rnp-lyric-page-open) [class*=\"LyricDefaultPageContainer_\"] .lyric .line > p:not(:first-of-type),\n.md3e-ttml-stage .line .md3e-ttml-trans {\n  font-size: 0.66em !important;\n  font-weight: 500 !important;\n  line-height: 1.45 !important;\n  margin: 5px 0 0 !important;\n  opacity: 0.78;\n}\n\n/* Romaji / Romanization line */\n.md3e-roma-line {\n  font-size: 0.56em !important;\n  font-weight: 500 !important;\n  line-height: 1.4 !important;\n  margin: 3px 0 0 !important;\n  opacity: 0.74 !important;\n  letter-spacing: 0.01em;\n}\n\nbody:not(.md3e-lyric-romaji-on) .md3e-roma-line {\n  display: none !important;\n}\n\n/* Apple Music Duet (Right-aligned secondary vocalist) & Background Vocals (x-bg small text) */\nbody.md3e-glass-theme.md3e-vinyl-glass.md3e-lyric-duet-on:not(.rnp-lyric-page-open) [class*=\"LyricDisplayInnerContainer_\"] .lyric.md3e-ttml-stage .line.is-duet,\nbody.md3e-glass-theme.md3e-vinyl-glass.md3e-lyric-duet-on:not(.rnp-lyric-page-open) [class*=\"LyricDefaultPageContainer_\"] .lyric.md3e-ttml-stage .line.is-duet,\nbody.md3e-lyric-duet-on .md3e-ttml-stage .line.is-duet {\n  align-items: flex-end !important;\n  text-align: right !important;\n  transform-origin: right center !important;\n}\n\nbody.md3e-glass-theme.md3e-vinyl-glass.md3e-lyric-duet-on:not(.rnp-lyric-page-open) [class*=\"LyricDisplayInnerContainer_\"] .lyric.md3e-ttml-stage .line.is-duet .md3e-yrc-line,\nbody.md3e-glass-theme.md3e-vinyl-glass.md3e-lyric-duet-on:not(.rnp-lyric-page-open) [class*=\"LyricDisplayInnerContainer_\"] .lyric.md3e-ttml-stage .line.is-duet .md3e-bg-vocal-line,\nbody.md3e-glass-theme.md3e-vinyl-glass.md3e-lyric-duet-on:not(.rnp-lyric-page-open) [class*=\"LyricDefaultPageContainer_\"] .lyric.md3e-ttml-stage .line.is-duet .md3e-yrc-line,\nbody.md3e-glass-theme.md3e-vinyl-glass.md3e-lyric-duet-on:not(.rnp-lyric-page-open) [class*=\"LyricDefaultPageContainer_\"] .lyric.md3e-ttml-stage .line.is-duet .md3e-bg-vocal-line,\nbody.md3e-lyric-duet-on .md3e-ttml-stage .line.is-duet .md3e-yrc-line,\nbody.md3e-lyric-duet-on .md3e-ttml-stage .line.is-duet .md3e-bg-vocal-line {\n  text-align: right !important;\n}\n\n.md3e-bg-vocal-line {\n  font-size: 0.62em !important;\n  font-weight: 600 !important;\n  line-height: 1.4 !important;\n  margin-top: 5px !important;\n  opacity: 0.86;\n}\n\n.lyric .line.md3e-active .md3e-bg-vocal-line .md3e-yrc-word,\n.lyric .line[data-md3e-active=\"1\"] .md3e-bg-vocal-line .md3e-yrc-word,\n.lyric .line.md3e-duet-overlap .md3e-bg-vocal-line .md3e-yrc-word,\n.lyric .line[data-md3e-overlap=\"1\"] .md3e-bg-vocal-line .md3e-yrc-word {\n  color: rgba(255, 255, 255, 0.52);\n}\n\n.lyric .line.md3e-active .md3e-bg-vocal-line .md3e-yrc-word.is-sung,\n.lyric .line[data-md3e-active=\"1\"] .md3e-bg-vocal-line .md3e-yrc-word.is-sung,\n.lyric .line.md3e-duet-overlap .md3e-bg-vocal-line .md3e-yrc-word.is-sung,\n.lyric .line[data-md3e-overlap=\"1\"] .md3e-bg-vocal-line .md3e-yrc-word.is-sung {\n  color: #ffffff;\n}\n\n.md3e-bg-vocal-trans {\n  font-size: 0.78em !important;\n  font-weight: 500 !important;\n  line-height: 1.38 !important;\n  margin: 2px 0 0 !important;\n  opacity: 0.66;\n}\n\nbody:not(.md3e-lyric-bg-vocals-on) .md3e-bg-vocal-line {\n  display: none !important;\n}\n\n/* Gate uniform soft blur strictly to open Vinyl stage + visible near 1..6 lines; keep non-active scale uniform at 0.76 */\nbody.md3e-glass-theme.md3e-vinyl-glass.md3e-vinyl-open:not(.rnp-lyric-page-open) .lyric .line.md3e-near-6,\nbody.md3e-glass-theme.md3e-vinyl-glass.md3e-vinyl-open:not(.rnp-lyric-page-open) .lyric .line[data-md3e-near=\"6\"],\nbody.md3e-glass-theme.md3e-vinyl-glass.vinyl-mode:not(.rnp-lyric-page-open) .lyric .line.md3e-near-6,\nbody.md3e-glass-theme.md3e-vinyl-glass.vinyl-mode:not(.rnp-lyric-page-open) .lyric .line[data-md3e-near=\"6\"],\nbody.md3e-glass-theme.md3e-vinyl-glass.md3e-vinyl-open:not(.rnp-lyric-page-open) .lyric-line.md3e-near-6,\nbody.md3e-glass-theme.md3e-vinyl-glass.md3e-vinyl-open:not(.rnp-lyric-page-open) .lyric-line[data-md3e-near=\"6\"],\nbody.md3e-glass-theme.md3e-vinyl-glass.vinyl-mode:not(.rnp-lyric-page-open) .lyric-line.md3e-near-6,\nbody.md3e-glass-theme.md3e-vinyl-glass.vinyl-mode:not(.rnp-lyric-page-open) .lyric-line[data-md3e-near=\"6\"] {\n  opacity: 0.14 !important;\n  filter: blur(1.5px);\n  transform: scale(0.76) !important;\n}\n\nbody.md3e-glass-theme.md3e-vinyl-glass.md3e-vinyl-open:not(.rnp-lyric-page-open) .lyric .line.md3e-near-5,\nbody.md3e-glass-theme.md3e-vinyl-glass.md3e-vinyl-open:not(.rnp-lyric-page-open) .lyric .line[data-md3e-near=\"5\"],\nbody.md3e-glass-theme.md3e-vinyl-glass.vinyl-mode:not(.rnp-lyric-page-open) .lyric .line.md3e-near-5,\nbody.md3e-glass-theme.md3e-vinyl-glass.vinyl-mode:not(.rnp-lyric-page-open) .lyric .line[data-md3e-near=\"5\"],\nbody.md3e-glass-theme.md3e-vinyl-glass.md3e-vinyl-open:not(.rnp-lyric-page-open) .lyric-line.md3e-near-5,\nbody.md3e-glass-theme.md3e-vinyl-glass.md3e-vinyl-open:not(.rnp-lyric-page-open) .lyric-line[data-md3e-near=\"5\"],\nbody.md3e-glass-theme.md3e-vinyl-glass.vinyl-mode:not(.rnp-lyric-page-open) .lyric-line.md3e-near-5,\nbody.md3e-glass-theme.md3e-vinyl-glass.vinyl-mode:not(.rnp-lyric-page-open) .lyric-line[data-md3e-near=\"5\"] {\n  opacity: 0.16 !important;\n  filter: blur(1.5px);\n  transform: scale(0.76) !important;\n}\n\nbody.md3e-glass-theme.md3e-vinyl-glass.md3e-vinyl-open:not(.rnp-lyric-page-open) .lyric .line.md3e-near-4,\nbody.md3e-glass-theme.md3e-vinyl-glass.md3e-vinyl-open:not(.rnp-lyric-page-open) .lyric .line[data-md3e-near=\"4\"],\nbody.md3e-glass-theme.md3e-vinyl-glass.vinyl-mode:not(.rnp-lyric-page-open) .lyric .line.md3e-near-4,\nbody.md3e-glass-theme.md3e-vinyl-glass.vinyl-mode:not(.rnp-lyric-page-open) .lyric .line[data-md3e-near=\"4\"],\nbody.md3e-glass-theme.md3e-vinyl-glass.md3e-vinyl-open:not(.rnp-lyric-page-open) .lyric-line.md3e-near-4,\nbody.md3e-glass-theme.md3e-vinyl-glass.md3e-vinyl-open:not(.rnp-lyric-page-open) .lyric-line[data-md3e-near=\"4\"],\nbody.md3e-glass-theme.md3e-vinyl-glass.vinyl-mode:not(.rnp-lyric-page-open) .lyric-line.md3e-near-4,\nbody.md3e-glass-theme.md3e-vinyl-glass.vinyl-mode:not(.rnp-lyric-page-open) .lyric-line[data-md3e-near=\"4\"] {\n  opacity: 0.19 !important;\n  filter: blur(1.5px);\n  transform: scale(0.76) !important;\n}\n\nbody.md3e-glass-theme.md3e-vinyl-glass.md3e-vinyl-open:not(.rnp-lyric-page-open) .lyric .line.md3e-near-3,\nbody.md3e-glass-theme.md3e-vinyl-glass.md3e-vinyl-open:not(.rnp-lyric-page-open) .lyric .line[data-md3e-near=\"3\"],\nbody.md3e-glass-theme.md3e-vinyl-glass.vinyl-mode:not(.rnp-lyric-page-open) .lyric .line.md3e-near-3,\nbody.md3e-glass-theme.md3e-vinyl-glass.vinyl-mode:not(.rnp-lyric-page-open) .lyric .line[data-md3e-near=\"3\"],\nbody.md3e-glass-theme.md3e-vinyl-glass.md3e-vinyl-open:not(.rnp-lyric-page-open) .lyric-line.md3e-near-3,\nbody.md3e-glass-theme.md3e-vinyl-glass.md3e-vinyl-open:not(.rnp-lyric-page-open) .lyric-line[data-md3e-near=\"3\"],\nbody.md3e-glass-theme.md3e-vinyl-glass.vinyl-mode:not(.rnp-lyric-page-open) .lyric-line.md3e-near-3,\nbody.md3e-glass-theme.md3e-vinyl-glass.vinyl-mode:not(.rnp-lyric-page-open) .lyric-line[data-md3e-near=\"3\"] {\n  opacity: 0.24 !important;\n  filter: blur(1.5px);\n  transform: scale(0.76) !important;\n}\n\nbody.md3e-glass-theme.md3e-vinyl-glass.md3e-vinyl-open:not(.rnp-lyric-page-open) .lyric .line.md3e-near-2,\nbody.md3e-glass-theme.md3e-vinyl-glass.md3e-vinyl-open:not(.rnp-lyric-page-open) .lyric .line[data-md3e-near=\"2\"],\nbody.md3e-glass-theme.md3e-vinyl-glass.vinyl-mode:not(.rnp-lyric-page-open) .lyric .line.md3e-near-2,\nbody.md3e-glass-theme.md3e-vinyl-glass.vinyl-mode:not(.rnp-lyric-page-open) .lyric .line[data-md3e-near=\"2\"],\nbody.md3e-glass-theme.md3e-vinyl-glass.md3e-vinyl-open:not(.rnp-lyric-page-open) .lyric-line.md3e-near-2,\nbody.md3e-glass-theme.md3e-vinyl-glass.md3e-vinyl-open:not(.rnp-lyric-page-open) .lyric-line[data-md3e-near=\"2\"],\nbody.md3e-glass-theme.md3e-vinyl-glass.vinyl-mode:not(.rnp-lyric-page-open) .lyric-line.md3e-near-2,\nbody.md3e-glass-theme.md3e-vinyl-glass.vinyl-mode:not(.rnp-lyric-page-open) .lyric-line[data-md3e-near=\"2\"] {\n  opacity: 0.31 !important;\n  filter: blur(1.5px);\n  transform: scale(0.76) !important;\n}\n\nbody.md3e-glass-theme.md3e-vinyl-glass.md3e-vinyl-open:not(.rnp-lyric-page-open) .lyric .line.md3e-near-1,\nbody.md3e-glass-theme.md3e-vinyl-glass.md3e-vinyl-open:not(.rnp-lyric-page-open) .lyric .line[data-md3e-near=\"1\"],\nbody.md3e-glass-theme.md3e-vinyl-glass.vinyl-mode:not(.rnp-lyric-page-open) .lyric .line.md3e-near-1,\nbody.md3e-glass-theme.md3e-vinyl-glass.vinyl-mode:not(.rnp-lyric-page-open) .lyric .line[data-md3e-near=\"1\"],\nbody.md3e-glass-theme.md3e-vinyl-glass.md3e-vinyl-open:not(.rnp-lyric-page-open) .lyric-line.md3e-near-1,\nbody.md3e-glass-theme.md3e-vinyl-glass.md3e-vinyl-open:not(.rnp-lyric-page-open) .lyric-line[data-md3e-near=\"1\"],\nbody.md3e-glass-theme.md3e-vinyl-glass.vinyl-mode:not(.rnp-lyric-page-open) .lyric-line.md3e-near-1,\nbody.md3e-glass-theme.md3e-vinyl-glass.vinyl-mode:not(.rnp-lyric-page-open) .lyric-line[data-md3e-near=\"1\"] {\n  opacity: 0.40 !important;\n  filter: blur(1.5px);\n  transform: scale(0.76) !important;\n}\n\n/* Zero-RenderSurface glyph-atlas soft blur for Balanced + Perf-Boost (eliminates 12 offscreen blur surfaces) */\nbody.md3e-glass-theme.md3e-perf-boost.md3e-vinyl-glass.md3e-vinyl-open:not(.md3e-glass-deep-frost):not(.md3e-lyric-blur-off):not(.md3e-motion-reduced):not(.rnp-lyric-page-open) .lyric:not(:hover):not(.md3e-lyric-scrolling) .line.md3e-near-1:not(.md3e-duet-overlap):not([data-md3e-overlap=\"1\"]):not(.selected),\nbody.md3e-glass-theme.md3e-perf-boost.md3e-vinyl-glass.md3e-vinyl-open:not(.md3e-glass-deep-frost):not(.md3e-lyric-blur-off):not(.md3e-motion-reduced):not(.rnp-lyric-page-open) .lyric:not(:hover):not(.md3e-lyric-scrolling) .line.md3e-near-2:not(.md3e-duet-overlap):not([data-md3e-overlap=\"1\"]):not(.selected),\nbody.md3e-glass-theme.md3e-perf-boost.md3e-vinyl-glass.md3e-vinyl-open:not(.md3e-glass-deep-frost):not(.md3e-lyric-blur-off):not(.md3e-motion-reduced):not(.rnp-lyric-page-open) .lyric:not(:hover):not(.md3e-lyric-scrolling) .line.md3e-near-3:not(.md3e-duet-overlap):not([data-md3e-overlap=\"1\"]):not(.selected),\nbody.md3e-glass-theme.md3e-perf-boost.md3e-vinyl-glass.md3e-vinyl-open:not(.md3e-glass-deep-frost):not(.md3e-lyric-blur-off):not(.md3e-motion-reduced):not(.rnp-lyric-page-open) .lyric:not(:hover):not(.md3e-lyric-scrolling) .line.md3e-near-4:not(.md3e-duet-overlap):not([data-md3e-overlap=\"1\"]):not(.selected),\nbody.md3e-glass-theme.md3e-perf-boost.md3e-vinyl-glass.md3e-vinyl-open:not(.md3e-glass-deep-frost):not(.md3e-lyric-blur-off):not(.md3e-motion-reduced):not(.rnp-lyric-page-open) .lyric:not(:hover):not(.md3e-lyric-scrolling) .line.md3e-near-5:not(.md3e-duet-overlap):not([data-md3e-overlap=\"1\"]):not(.selected),\nbody.md3e-glass-theme.md3e-perf-boost.md3e-vinyl-glass.md3e-vinyl-open:not(.md3e-glass-deep-frost):not(.md3e-lyric-blur-off):not(.md3e-motion-reduced):not(.rnp-lyric-page-open) .lyric:not(:hover):not(.md3e-lyric-scrolling) .line.md3e-near-6:not(.md3e-duet-overlap):not([data-md3e-overlap=\"1\"]):not(.selected),\nbody.md3e-glass-theme.md3e-perf-boost.md3e-vinyl-glass.md3e-vinyl-open:not(.md3e-glass-deep-frost):not(.md3e-lyric-blur-off):not(.md3e-motion-reduced):not(.rnp-lyric-page-open) .lyric:not(:hover):not(.md3e-lyric-scrolling) .line[data-md3e-near]:not(.md3e-duet-overlap):not([data-md3e-overlap=\"1\"]):not(.selected),\nbody.md3e-glass-theme.md3e-perf-boost.md3e-vinyl-glass.vinyl-mode:not(.md3e-glass-deep-frost):not(.md3e-lyric-blur-off):not(.md3e-motion-reduced):not(.rnp-lyric-page-open) .lyric:not(:hover):not(.md3e-lyric-scrolling) .line.md3e-near-1:not(.md3e-duet-overlap):not([data-md3e-overlap=\"1\"]):not(.selected),\nbody.md3e-glass-theme.md3e-perf-boost.md3e-vinyl-glass.vinyl-mode:not(.md3e-glass-deep-frost):not(.md3e-lyric-blur-off):not(.md3e-motion-reduced):not(.rnp-lyric-page-open) .lyric:not(:hover):not(.md3e-lyric-scrolling) .line.md3e-near-2:not(.md3e-duet-overlap):not([data-md3e-overlap=\"1\"]):not(.selected),\nbody.md3e-glass-theme.md3e-perf-boost.md3e-vinyl-glass.vinyl-mode:not(.md3e-glass-deep-frost):not(.md3e-lyric-blur-off):not(.md3e-motion-reduced):not(.rnp-lyric-page-open) .lyric:not(:hover):not(.md3e-lyric-scrolling) .line.md3e-near-3:not(.md3e-duet-overlap):not([data-md3e-overlap=\"1\"]):not(.selected),\nbody.md3e-glass-theme.md3e-perf-boost.md3e-vinyl-glass.vinyl-mode:not(.md3e-glass-deep-frost):not(.md3e-lyric-blur-off):not(.md3e-motion-reduced):not(.rnp-lyric-page-open) .lyric:not(:hover):not(.md3e-lyric-scrolling) .line.md3e-near-4:not(.md3e-duet-overlap):not([data-md3e-overlap=\"1\"]):not(.selected),\nbody.md3e-glass-theme.md3e-perf-boost.md3e-vinyl-glass.vinyl-mode:not(.md3e-glass-deep-frost):not(.md3e-lyric-blur-off):not(.md3e-motion-reduced):not(.rnp-lyric-page-open) .lyric:not(:hover):not(.md3e-lyric-scrolling) .line.md3e-near-5:not(.md3e-duet-overlap):not([data-md3e-overlap=\"1\"]):not(.selected),\nbody.md3e-glass-theme.md3e-perf-boost.md3e-vinyl-glass.vinyl-mode:not(.md3e-glass-deep-frost):not(.md3e-lyric-blur-off):not(.md3e-motion-reduced):not(.rnp-lyric-page-open) .lyric:not(:hover):not(.md3e-lyric-scrolling) .line.md3e-near-6:not(.md3e-duet-overlap):not([data-md3e-overlap=\"1\"]):not(.selected),\nbody.md3e-glass-theme.md3e-perf-boost.md3e-vinyl-glass.vinyl-mode:not(.md3e-glass-deep-frost):not(.md3e-lyric-blur-off):not(.md3e-motion-reduced):not(.rnp-lyric-page-open) .lyric:not(:hover):not(.md3e-lyric-scrolling) .line[data-md3e-near]:not(.md3e-duet-overlap):not([data-md3e-overlap=\"1\"]):not(.selected) {\n  filter: none !important;\n  color: transparent !important;\n  text-shadow: 0 0 3.8px rgba(255, 255, 255, 0.94) !important;\n  will-change: auto;\n}\n\nbody.md3e-glass-theme.md3e-vinyl-glass:not(.rnp-lyric-page-open) #mod_pc_lyric_record .line.current,\nbody.md3e-glass-theme.md3e-vinyl-glass:not(.rnp-lyric-page-open) #mod_pc_lyric_record .line.selected,\nbody.md3e-glass-theme.md3e-vinyl-glass:not(.rnp-lyric-page-open) #mod_pc_lyric_record .line.md3e-active,\nbody.md3e-glass-theme.md3e-vinyl-glass:not(.rnp-lyric-page-open) #mod_pc_lyric_record .line[data-md3e-active=\"1\"],\nbody.md3e-glass-theme.md3e-vinyl-glass:not(.rnp-lyric-page-open) [class*=\"LyricDisplayInnerContainer_\"] .lyric .line.current,\nbody.md3e-glass-theme.md3e-vinyl-glass:not(.rnp-lyric-page-open) [class*=\"LyricDisplayInnerContainer_\"] .lyric .line.selected,\nbody.md3e-glass-theme.md3e-vinyl-glass:not(.rnp-lyric-page-open) [class*=\"LyricDisplayInnerContainer_\"] .lyric .line.md3e-active,\nbody.md3e-glass-theme.md3e-vinyl-glass:not(.rnp-lyric-page-open) [class*=\"LyricDisplayInnerContainer_\"] .lyric .line[data-md3e-active=\"1\"],\nbody.md3e-glass-theme.md3e-vinyl-glass:not(.rnp-lyric-page-open) [class*=\"LyricDefaultPageContainer_\"] .lyric .line.current,\nbody.md3e-glass-theme.md3e-vinyl-glass:not(.rnp-lyric-page-open) [class*=\"LyricDefaultPageContainer_\"] .lyric .line.selected,\nbody.md3e-glass-theme.md3e-vinyl-glass:not(.rnp-lyric-page-open) [class*=\"LyricDefaultPageContainer_\"] .lyric .line.md3e-active,\nbody.md3e-glass-theme.md3e-vinyl-glass:not(.rnp-lyric-page-open) [class*=\"LyricDefaultPageContainer_\"] .lyric .line[data-md3e-active=\"1\"],\nbody.md3e-glass-theme.md3e-vinyl-glass:not(.rnp-lyric-page-open) .lyric-line.active,\nbody.md3e-glass-theme.md3e-vinyl-glass:not(.rnp-lyric-page-open) .lyric-line.current,\nbody.md3e-glass-theme.md3e-vinyl-glass:not(.rnp-lyric-page-open) .lyric-line.md3e-active,\nbody.md3e-glass-theme.md3e-vinyl-glass:not(.rnp-lyric-page-open) .lyric-line[data-md3e-active=\"1\"] {\n  opacity: 1 !important;\n  filter: none !important;\n  color: #ffffff !important;\n  text-shadow: none !important;\n  transform: scale(1) translate3d(0, -3px, 0) !important;\n  will-change: transform, opacity;\n}\n\n/* Keep active overlapping duet lines and ongoing x-bg backing vocals crisp (beating .md3e-near-1..6 and perf-boost blur) */\nbody.md3e-glass-theme.md3e-vinyl-glass.md3e-vinyl-open:not(.rnp-lyric-page-open) .lyric.md3e-ttml-stage .line.md3e-duet-overlap,\nbody.md3e-glass-theme.md3e-vinyl-glass.md3e-vinyl-open:not(.rnp-lyric-page-open) .lyric.md3e-ttml-stage .line[data-md3e-overlap=\"1\"],\nbody.md3e-glass-theme.md3e-vinyl-glass.vinyl-mode:not(.rnp-lyric-page-open) .lyric.md3e-ttml-stage .line.md3e-duet-overlap,\nbody.md3e-glass-theme.md3e-vinyl-glass.vinyl-mode:not(.rnp-lyric-page-open) .lyric.md3e-ttml-stage .line[data-md3e-overlap=\"1\"],\nbody.md3e-glass-theme.md3e-perf-boost.md3e-vinyl-glass.md3e-vinyl-open:not(.rnp-lyric-page-open) .lyric.md3e-ttml-stage .line.md3e-duet-overlap,\nbody.md3e-glass-theme.md3e-perf-boost.md3e-vinyl-glass.md3e-vinyl-open:not(.rnp-lyric-page-open) .lyric.md3e-ttml-stage .line[data-md3e-overlap=\"1\"],\nbody.md3e-glass-theme.md3e-perf-boost.md3e-vinyl-glass.vinyl-mode:not(.rnp-lyric-page-open) .lyric.md3e-ttml-stage .line.md3e-duet-overlap,\nbody.md3e-glass-theme.md3e-perf-boost.md3e-vinyl-glass.vinyl-mode:not(.rnp-lyric-page-open) .lyric.md3e-ttml-stage .line[data-md3e-overlap=\"1\"],\nbody.md3e-glass-theme.md3e-vinyl-glass:not(.rnp-lyric-page-open) [class*=\"LyricDisplayInnerContainer_\"] .lyric.md3e-ttml-stage .line.md3e-duet-overlap,\nbody.md3e-glass-theme.md3e-vinyl-glass:not(.rnp-lyric-page-open) [class*=\"LyricDisplayInnerContainer_\"] .lyric.md3e-ttml-stage .line[data-md3e-overlap=\"1\"],\nbody.md3e-glass-theme.md3e-vinyl-glass:not(.rnp-lyric-page-open) [class*=\"LyricDefaultPageContainer_\"] .lyric.md3e-ttml-stage .line.md3e-duet-overlap,\nbody.md3e-glass-theme.md3e-vinyl-glass:not(.rnp-lyric-page-open) [class*=\"LyricDefaultPageContainer_\"] .lyric.md3e-ttml-stage .line[data-md3e-overlap=\"1\"],\n.md3e-ttml-stage .line.md3e-duet-overlap,\n.md3e-ttml-stage .line[data-md3e-overlap=\"1\"] {\n  opacity: 1 !important;\n  filter: none !important;\n  color: rgba(255, 255, 255, 0.96) !important;\n  text-shadow: none !important;\n  transform: scale(1) translate3d(0, -3px, 0) !important;\n}\n\n.lyric.md3e-ttml-stage .line.md3e-duet-overlap > p,\n.lyric.md3e-ttml-stage .line[data-md3e-overlap=\"1\"] > p,\n.lyric .line.md3e-duet-overlap .md3e-bg-vocal-line,\n.lyric .line[data-md3e-overlap=\"1\"] .md3e-bg-vocal-line,\n.lyric .line.md3e-duet-overlap .md3e-bg-vocal-trans,\n.lyric .line[data-md3e-overlap=\"1\"] .md3e-bg-vocal-trans,\n.lyric .line.md3e-duet-overlap .md3e-bg-vocal-roma,\n.lyric .line[data-md3e-overlap=\"1\"] .md3e-bg-vocal-roma {\n  color: #ffffff !important;\n  filter: none !important;\n  text-shadow: none !important;\n}\n\n.lyric .line.md3e-duet-overlap .md3e-bg-vocal-line .md3e-yrc-word,\n.lyric .line[data-md3e-overlap=\"1\"] .md3e-bg-vocal-line .md3e-yrc-word {\n  filter: none !important;\n}\n\n/* Clock authority: prevent premature NCM React .current toggle from causing 1-frame scale bounce */\nbody.md3e-glass-theme.md3e-vinyl-glass:not(.rnp-lyric-page-open) #mod_pc_lyric_record.md3e-clock-driven .line.current:not(.md3e-active):not([data-md3e-active=\"1\"]):not(.md3e-duet-overlap):not([data-md3e-overlap=\"1\"]),\nbody.md3e-glass-theme.md3e-vinyl-glass:not(.rnp-lyric-page-open) [class*=\"LyricDisplayInnerContainer_\"] .lyric.md3e-clock-driven .line.current:not(.md3e-active):not([data-md3e-active=\"1\"]):not(.md3e-duet-overlap):not([data-md3e-overlap=\"1\"]),\nbody.md3e-glass-theme.md3e-vinyl-glass:not(.rnp-lyric-page-open) [class*=\"LyricDefaultPageContainer_\"] .lyric.md3e-clock-driven .line.current:not(.md3e-active):not([data-md3e-active=\"1\"]):not(.md3e-duet-overlap):not([data-md3e-overlap=\"1\"]),\nbody.md3e-glass-theme.md3e-vinyl-glass:not(.rnp-lyric-page-open) .lyric.md3e-clock-driven .lyric-line.current:not(.md3e-active):not([data-md3e-active=\"1\"]):not(.md3e-duet-overlap):not([data-md3e-overlap=\"1\"]),\nbody.md3e-glass-theme.md3e-vinyl-glass:not(.rnp-lyric-page-open) .lyric.md3e-clock-driven .lyric-line.active:not(.md3e-active):not([data-md3e-active=\"1\"]):not(.md3e-duet-overlap):not([data-md3e-overlap=\"1\"]) {\n  opacity: 0.34 !important;\n  transform: scale(0.76) !important;\n}\n\nbody.md3e-glass-theme.md3e-vinyl-glass:not(.rnp-lyric-page-open) #mod_pc_lyric_record.md3e-clock-driven .line.current:not(.md3e-active):not([data-md3e-active=\"1\"]):not(.md3e-duet-overlap):not([data-md3e-overlap=\"1\"]):not([class*=\"md3e-near-\"]):not([data-md3e-near]),\nbody.md3e-glass-theme.md3e-vinyl-glass:not(.rnp-lyric-page-open) [class*=\"LyricDisplayInnerContainer_\"] .lyric.md3e-clock-driven .line.current:not(.md3e-active):not([data-md3e-active=\"1\"]):not(.md3e-duet-overlap):not([data-md3e-overlap=\"1\"]):not([class*=\"md3e-near-\"]):not([data-md3e-near]),\nbody.md3e-glass-theme.md3e-vinyl-glass:not(.rnp-lyric-page-open) [class*=\"LyricDefaultPageContainer_\"] .lyric.md3e-clock-driven .line.current:not(.md3e-active):not([data-md3e-active=\"1\"]):not(.md3e-duet-overlap):not([data-md3e-overlap=\"1\"]):not([class*=\"md3e-near-\"]):not([data-md3e-near]) {\n  opacity: 0.18 !important;\n}\n\nbody.md3e-glass-theme.md3e-perf-boost.md3e-vinyl-glass:not(.md3e-glass-deep-frost):not(.md3e-lyric-blur-off):not(.md3e-motion-reduced):not(.rnp-lyric-page-open) #mod_pc_lyric_record.md3e-clock-driven:not(:hover):not(.md3e-lyric-scrolling) .line.current:not(.md3e-active):not([data-md3e-active=\"1\"]):not(.md3e-duet-overlap):not([data-md3e-overlap=\"1\"])[data-md3e-near],\nbody.md3e-glass-theme.md3e-perf-boost.md3e-vinyl-glass:not(.md3e-glass-deep-frost):not(.md3e-lyric-blur-off):not(.md3e-motion-reduced):not(.rnp-lyric-page-open) [class*=\"LyricDisplayInnerContainer_\"] .lyric.md3e-clock-driven:not(:hover):not(.md3e-lyric-scrolling) .line.current:not(.md3e-active):not([data-md3e-active=\"1\"]):not(.md3e-duet-overlap):not([data-md3e-overlap=\"1\"])[data-md3e-near],\nbody.md3e-glass-theme.md3e-perf-boost.md3e-vinyl-glass:not(.md3e-glass-deep-frost):not(.md3e-lyric-blur-off):not(.md3e-motion-reduced):not(.rnp-lyric-page-open) [class*=\"LyricDefaultPageContainer_\"] .lyric.md3e-clock-driven:not(:hover):not(.md3e-lyric-scrolling) .line.current:not(.md3e-active):not([data-md3e-active=\"1\"]):not(.md3e-duet-overlap):not([data-md3e-overlap=\"1\"])[data-md3e-near] {\n  color: transparent !important;\n  text-shadow: 0 0 3.8px rgba(255, 255, 255, 0.94) !important;\n}\n\nbody.md3e-glass-theme.md3e-vinyl-glass:not(.rnp-lyric-page-open) [class*=\"LyricDisplayInnerContainer_\"] .lyric:hover .line:not(.current):not(.selected):not(.md3e-active):not([data-md3e-active=\"1\"]),\nbody.md3e-glass-theme.md3e-vinyl-glass:not(.rnp-lyric-page-open) [class*=\"LyricDefaultPageContainer_\"] .lyric:hover .line:not(.current):not(.selected):not(.md3e-active):not([data-md3e-active=\"1\"]) {\n  filter: none !important;\n  color: rgba(255, 255, 255, 0.92) !important;\n  text-shadow: none !important;\n  opacity: 0.60 !important;\n}\n\nbody.md3e-glass-theme.md3e-vinyl-glass:not(.rnp-lyric-page-open) [class*=\"LyricDisplayInnerContainer_\"] .lyric .line:hover,\nbody.md3e-glass-theme.md3e-vinyl-glass:not(.rnp-lyric-page-open) [class*=\"LyricDefaultPageContainer_\"] .lyric .line:hover,\nbody.md3e-glass-theme.md3e-vinyl-glass:not(.rnp-lyric-page-open) .lyric-line:hover {\n  filter: none !important;\n  color: rgba(255, 255, 255, 0.92) !important;\n  text-shadow: none !important;\n  opacity: 0.90 !important;\n  transform: scale(0.82) !important;\n}\n\nbody.md3e-glass-theme.md3e-vinyl-glass:not(.rnp-lyric-page-open) .lyric.md3e-lyric-scrolling .line:not(.current):not(.selected):not(.md3e-active):not([data-md3e-active=\"1\"]),\nbody.md3e-glass-theme.md3e-vinyl-glass:not(.rnp-lyric-page-open) .lyric.md3e-lyric-scrolling .lyric-line:not(.active):not(.current):not(.md3e-active):not([data-md3e-active=\"1\"]) {\n  filter: none !important;\n  color: rgba(255, 255, 255, 0.88) !important;\n  text-shadow: none !important;\n}\n\nbody.md3e-glass-theme.md3e-motion-reduced .lyric .line,\nbody.md3e-glass-theme.md3e-motion-reduced .lyric-line,\nbody.md3e-glass-theme.md3e-lyric-blur-off .lyric .line,\nbody.md3e-glass-theme.md3e-lyric-blur-off .lyric-line {\n  filter: none !important;\n}\n\nbody.md3e-glass-theme.md3e-motion-reduced .lyric .line.current .md3e-yrc-word,\nbody.md3e-glass-theme.md3e-motion-reduced .lyric .line.selected .md3e-yrc-word,\nbody.md3e-glass-theme.md3e-motion-reduced .lyric .line.md3e-active .md3e-yrc-word,\nbody.md3e-glass-theme.md3e-motion-reduced .lyric .line[data-md3e-active=\"1\"] .md3e-yrc-word,\nbody.md3e-glass-theme.md3e-motion-reduced .lyric .line.md3e-duet-overlap .md3e-yrc-word,\nbody.md3e-glass-theme.md3e-motion-reduced .lyric .line[data-md3e-overlap=\"1\"] .md3e-yrc-word {\n  color: #ffffff !important;\n  transform: none !important;\n}\n\nbody.md3e-glass-theme.md3e-vinyl-glass:not(.rnp-lyric-page-open) #mod_pc_lyric_record .line.current:not(.md3e-has-yrc):not([data-md3e-has-yrc=\"1\"]),\nbody.md3e-glass-theme.md3e-vinyl-glass:not(.rnp-lyric-page-open) #mod_pc_lyric_record .line.selected:not(.md3e-has-yrc):not([data-md3e-has-yrc=\"1\"]),\nbody.md3e-glass-theme.md3e-vinyl-glass:not(.rnp-lyric-page-open) #mod_pc_lyric_record .line.md3e-active:not(.md3e-has-yrc):not([data-md3e-has-yrc=\"1\"]),\nbody.md3e-glass-theme.md3e-vinyl-glass:not(.rnp-lyric-page-open) #mod_pc_lyric_record .line[data-md3e-active=\"1\"]:not(.md3e-has-yrc):not([data-md3e-has-yrc=\"1\"]),\nbody.md3e-glass-theme.md3e-vinyl-glass:not(.rnp-lyric-page-open) [class*=\"LyricDisplayInnerContainer_\"] .lyric .line.current:not(.md3e-has-yrc):not([data-md3e-has-yrc=\"1\"]),\nbody.md3e-glass-theme.md3e-vinyl-glass:not(.rnp-lyric-page-open) [class*=\"LyricDisplayInnerContainer_\"] .lyric .line.selected:not(.md3e-has-yrc):not([data-md3e-has-yrc=\"1\"]),\nbody.md3e-glass-theme.md3e-vinyl-glass:not(.rnp-lyric-page-open) [class*=\"LyricDisplayInnerContainer_\"] .lyric .line.md3e-active:not(.md3e-has-yrc):not([data-md3e-has-yrc=\"1\"]),\nbody.md3e-glass-theme.md3e-vinyl-glass:not(.rnp-lyric-page-open) [class*=\"LyricDisplayInnerContainer_\"] .lyric .line[data-md3e-active=\"1\"]:not(.md3e-has-yrc):not([data-md3e-has-yrc=\"1\"]),\nbody.md3e-glass-theme.md3e-vinyl-glass:not(.rnp-lyric-page-open) [class*=\"LyricDefaultPageContainer_\"] .lyric .line.current:not(.md3e-has-yrc):not([data-md3e-has-yrc=\"1\"]),\nbody.md3e-glass-theme.md3e-vinyl-glass:not(.rnp-lyric-page-open) [class*=\"LyricDefaultPageContainer_\"] .lyric .line.selected:not(.md3e-has-yrc):not([data-md3e-has-yrc=\"1\"]),\nbody.md3e-glass-theme.md3e-vinyl-glass:not(.rnp-lyric-page-open) [class*=\"LyricDefaultPageContainer_\"] .lyric .line.md3e-active:not(.md3e-has-yrc):not([data-md3e-has-yrc=\"1\"]),\nbody.md3e-glass-theme.md3e-vinyl-glass:not(.rnp-lyric-page-open) [class*=\"LyricDefaultPageContainer_\"] .lyric .line[data-md3e-active=\"1\"]:not(.md3e-has-yrc):not([data-md3e-has-yrc=\"1\"]),\nbody.md3e-glass-theme.md3e-vinyl-glass:not(.rnp-lyric-page-open) .lyric-line.active:not(.md3e-has-yrc):not([data-md3e-has-yrc=\"1\"]),\nbody.md3e-glass-theme.md3e-vinyl-glass:not(.rnp-lyric-page-open) .lyric-line.current:not(.md3e-has-yrc):not([data-md3e-has-yrc=\"1\"]),\nbody.md3e-glass-theme.md3e-vinyl-glass:not(.rnp-lyric-page-open) .lyric-line.md3e-active:not(.md3e-has-yrc):not([data-md3e-has-yrc=\"1\"]),\nbody.md3e-glass-theme.md3e-vinyl-glass:not(.rnp-lyric-page-open) .lyric-line[data-md3e-active=\"1\"]:not(.md3e-has-yrc):not([data-md3e-has-yrc=\"1\"]) {\n  color: #ffffff !important;\n  text-shadow:\n    0 2px 6px rgba(0, 0, 0, 0.32),\n    0 0 18px rgba(255, 255, 255, 0.42),\n    0 0 32px rgba(var(--md3e-primary-rgb), 0.32) !important;\n}\n\nbody.md3e-glass-theme.md3e-vinyl-glass:not(.rnp-lyric-page-open) #mod_pc_lyric_record .line.current > p,\nbody.md3e-glass-theme.md3e-vinyl-glass:not(.rnp-lyric-page-open) #mod_pc_lyric_record .line.selected > p,\nbody.md3e-glass-theme.md3e-vinyl-glass:not(.rnp-lyric-page-open) #mod_pc_lyric_record .line.md3e-active > p,\nbody.md3e-glass-theme.md3e-vinyl-glass:not(.rnp-lyric-page-open) #mod_pc_lyric_record .line[data-md3e-active=\"1\"] > p,\nbody.md3e-glass-theme.md3e-vinyl-glass:not(.rnp-lyric-page-open) [class*=\"LyricDisplayInnerContainer_\"] .lyric .line.current > p,\nbody.md3e-glass-theme.md3e-vinyl-glass:not(.rnp-lyric-page-open) [class*=\"LyricDisplayInnerContainer_\"] .lyric .line.selected > p,\nbody.md3e-glass-theme.md3e-vinyl-glass:not(.rnp-lyric-page-open) [class*=\"LyricDisplayInnerContainer_\"] .lyric .line.md3e-active > p,\nbody.md3e-glass-theme.md3e-vinyl-glass:not(.rnp-lyric-page-open) [class*=\"LyricDisplayInnerContainer_\"] .lyric .line[data-md3e-active=\"1\"] > p,\nbody.md3e-glass-theme.md3e-vinyl-glass:not(.rnp-lyric-page-open) [class*=\"LyricDefaultPageContainer_\"] .lyric .line.current > p,\nbody.md3e-glass-theme.md3e-vinyl-glass:not(.rnp-lyric-page-open) [class*=\"LyricDefaultPageContainer_\"] .lyric .line.md3e-active > p,\nbody.md3e-glass-theme.md3e-vinyl-glass:not(.rnp-lyric-page-open) [class*=\"LyricDefaultPageContainer_\"] .lyric .line[data-md3e-active=\"1\"] > p {\n  color: #ffffff !important;\n}\n\n/* Translation & romaji of the active line stay readable without competing with the main lyric */\nbody.md3e-glass-theme.md3e-vinyl-glass:not(.rnp-lyric-page-open) #mod_pc_lyric_record .line.current > p:not(:first-of-type),\nbody.md3e-glass-theme.md3e-vinyl-glass:not(.rnp-lyric-page-open) #mod_pc_lyric_record .line.selected > p:not(:first-of-type),\nbody.md3e-glass-theme.md3e-vinyl-glass:not(.rnp-lyric-page-open) #mod_pc_lyric_record .line.md3e-active > p:not(:first-of-type),\nbody.md3e-glass-theme.md3e-vinyl-glass:not(.rnp-lyric-page-open) #mod_pc_lyric_record .line[data-md3e-active=\"1\"] > p:not(:first-of-type),\nbody.md3e-glass-theme.md3e-vinyl-glass:not(.rnp-lyric-page-open) [class*=\"LyricDisplayInnerContainer_\"] .lyric .line.current > p:not(:first-of-type),\nbody.md3e-glass-theme.md3e-vinyl-glass:not(.rnp-lyric-page-open) [class*=\"LyricDisplayInnerContainer_\"] .lyric .line.selected > p:not(:first-of-type),\nbody.md3e-glass-theme.md3e-vinyl-glass:not(.rnp-lyric-page-open) [class*=\"LyricDisplayInnerContainer_\"] .lyric .line.md3e-active > p:not(:first-of-type),\nbody.md3e-glass-theme.md3e-vinyl-glass:not(.rnp-lyric-page-open) [class*=\"LyricDisplayInnerContainer_\"] .lyric .line[data-md3e-active=\"1\"] > p:not(:first-of-type),\nbody.md3e-glass-theme.md3e-vinyl-glass:not(.rnp-lyric-page-open) [class*=\"LyricDefaultPageContainer_\"] .lyric .line.current > p:not(:first-of-type),\nbody.md3e-glass-theme.md3e-vinyl-glass:not(.rnp-lyric-page-open) [class*=\"LyricDefaultPageContainer_\"] .lyric .line.md3e-active > p:not(:first-of-type),\nbody.md3e-glass-theme.md3e-vinyl-glass:not(.rnp-lyric-page-open) [class*=\"LyricDefaultPageContainer_\"] .lyric .line[data-md3e-active=\"1\"] > p:not(:first-of-type),\nbody.md3e-glass-theme.md3e-vinyl-glass:not(.rnp-lyric-page-open) .lyric.md3e-ttml-stage .line.md3e-active .md3e-ttml-trans,\nbody.md3e-glass-theme.md3e-vinyl-glass:not(.rnp-lyric-page-open) .lyric.md3e-ttml-stage .line[data-md3e-active=\"1\"] .md3e-ttml-trans,\nbody.md3e-glass-theme.md3e-vinyl-glass:not(.rnp-lyric-page-open) .lyric.md3e-ttml-stage .line.md3e-duet-overlap .md3e-ttml-trans,\nbody.md3e-glass-theme.md3e-vinyl-glass:not(.rnp-lyric-page-open) .lyric.md3e-ttml-stage .line[data-md3e-overlap=\"1\"] .md3e-ttml-trans {\n  color: rgba(255, 255, 255, 0.86) !important;\n  opacity: 0.70 !important;\n  text-shadow: 0 1px 4px rgba(0, 0, 0, 0.28) !important;\n}\n\nbody.md3e-glass-theme.md3e-vinyl-glass:not(.rnp-lyric-page-open) #mod_pc_lyric_record .line.current .md3e-roma-line,\nbody.md3e-glass-theme.md3e-vinyl-glass:not(.rnp-lyric-page-open) #mod_pc_lyric_record .line.selected .md3e-roma-line,\nbody.md3e-glass-theme.md3e-vinyl-glass:not(.rnp-lyric-page-open) #mod_pc_lyric_record .line.md3e-active .md3e-roma-line,\nbody.md3e-glass-theme.md3e-vinyl-glass:not(.rnp-lyric-page-open) #mod_pc_lyric_record .line[data-md3e-active=\"1\"] .md3e-roma-line,\nbody.md3e-glass-theme.md3e-vinyl-glass:not(.rnp-lyric-page-open) [class*=\"LyricDisplayInnerContainer_\"] .lyric .line.current .md3e-roma-line,\nbody.md3e-glass-theme.md3e-vinyl-glass:not(.rnp-lyric-page-open) [class*=\"LyricDisplayInnerContainer_\"] .lyric .line.selected .md3e-roma-line,\nbody.md3e-glass-theme.md3e-vinyl-glass:not(.rnp-lyric-page-open) [class*=\"LyricDisplayInnerContainer_\"] .lyric .line.md3e-active .md3e-roma-line,\nbody.md3e-glass-theme.md3e-vinyl-glass:not(.rnp-lyric-page-open) [class*=\"LyricDisplayInnerContainer_\"] .lyric .line[data-md3e-active=\"1\"] .md3e-roma-line,\nbody.md3e-glass-theme.md3e-vinyl-glass:not(.rnp-lyric-page-open) [class*=\"LyricDefaultPageContainer_\"] .lyric .line.current .md3e-roma-line,\nbody.md3e-glass-theme.md3e-vinyl-glass:not(.rnp-lyric-page-open) [class*=\"LyricDefaultPageContainer_\"] .lyric .line.selected .md3e-roma-line,\nbody.md3e-glass-theme.md3e-vinyl-glass:not(.rnp-lyric-page-open) [class*=\"LyricDefaultPageContainer_\"] .lyric .line.md3e-active .md3e-roma-line,\nbody.md3e-glass-theme.md3e-vinyl-glass:not(.rnp-lyric-page-open) [class*=\"LyricDefaultPageContainer_\"] .lyric .line[data-md3e-active=\"1\"] .md3e-roma-line,\nbody.md3e-glass-theme.md3e-vinyl-glass:not(.rnp-lyric-page-open) .lyric.md3e-ttml-stage .line.md3e-active .md3e-roma-line,\nbody.md3e-glass-theme.md3e-vinyl-glass:not(.rnp-lyric-page-open) .lyric.md3e-ttml-stage .line[data-md3e-active=\"1\"] .md3e-roma-line,\nbody.md3e-glass-theme.md3e-vinyl-glass:not(.rnp-lyric-page-open) .lyric.md3e-ttml-stage .line.md3e-duet-overlap .md3e-roma-line,\nbody.md3e-glass-theme.md3e-vinyl-glass:not(.rnp-lyric-page-open) .lyric.md3e-ttml-stage .line[data-md3e-overlap=\"1\"] .md3e-roma-line {\n  opacity: 0.60 !important;\n  text-shadow: 0 1px 4px rgba(0, 0, 0, 0.28) !important;\n}\n\n/* Prevent premature NCM .current from flashing black shadow or active color on upcoming line's p / romaji */\nbody.md3e-glass-theme.md3e-vinyl-glass:not(.rnp-lyric-page-open) #mod_pc_lyric_record.md3e-clock-driven .line.current:not(.md3e-active):not([data-md3e-active=\"1\"]):not(.md3e-duet-overlap):not([data-md3e-overlap=\"1\"]) > p,\nbody.md3e-glass-theme.md3e-vinyl-glass:not(.rnp-lyric-page-open) [class*=\"LyricDisplayInnerContainer_\"] .lyric.md3e-clock-driven .line.current:not(.md3e-active):not([data-md3e-active=\"1\"]):not(.md3e-duet-overlap):not([data-md3e-overlap=\"1\"]) > p,\nbody.md3e-glass-theme.md3e-vinyl-glass:not(.rnp-lyric-page-open) [class*=\"LyricDefaultPageContainer_\"] .lyric.md3e-clock-driven .line.current:not(.md3e-active):not([data-md3e-active=\"1\"]):not(.md3e-duet-overlap):not([data-md3e-overlap=\"1\"]) > p,\nbody.md3e-glass-theme.md3e-vinyl-glass:not(.rnp-lyric-page-open) #mod_pc_lyric_record.md3e-clock-driven .line.current:not(.md3e-active):not([data-md3e-active=\"1\"]):not(.md3e-duet-overlap):not([data-md3e-overlap=\"1\"]) .md3e-roma-line,\nbody.md3e-glass-theme.md3e-vinyl-glass:not(.rnp-lyric-page-open) [class*=\"LyricDisplayInnerContainer_\"] .lyric.md3e-clock-driven .line.current:not(.md3e-active):not([data-md3e-active=\"1\"]):not(.md3e-duet-overlap):not([data-md3e-overlap=\"1\"]) .md3e-roma-line,\nbody.md3e-glass-theme.md3e-vinyl-glass:not(.rnp-lyric-page-open) [class*=\"LyricDefaultPageContainer_\"] .lyric.md3e-clock-driven .line.current:not(.md3e-active):not([data-md3e-active=\"1\"]):not(.md3e-duet-overlap):not([data-md3e-overlap=\"1\"]) .md3e-roma-line {\n  color: inherit !important;\n  text-shadow: inherit !important;\n}\n\n/* Background-vocal small text & word sweep retain a subtle legibility shadow */\nbody.md3e-glass-theme.md3e-vinyl-glass:not(.rnp-lyric-page-open):not(.md3e-lyric-shadow-off) .lyric .line.md3e-active .md3e-bg-vocal-trans,\nbody.md3e-glass-theme.md3e-vinyl-glass:not(.rnp-lyric-page-open):not(.md3e-lyric-shadow-off) .lyric .line[data-md3e-active=\"1\"] .md3e-bg-vocal-trans,\nbody.md3e-glass-theme.md3e-vinyl-glass:not(.rnp-lyric-page-open):not(.md3e-lyric-shadow-off) .lyric .line.md3e-duet-overlap .md3e-bg-vocal-trans,\nbody.md3e-glass-theme.md3e-vinyl-glass:not(.rnp-lyric-page-open):not(.md3e-lyric-shadow-off) .lyric .line[data-md3e-overlap=\"1\"] .md3e-bg-vocal-trans,\nbody.md3e-glass-theme.md3e-vinyl-glass:not(.rnp-lyric-page-open):not(.md3e-lyric-shadow-off) .lyric .line.md3e-active .md3e-bg-vocal-roma,\nbody.md3e-glass-theme.md3e-vinyl-glass:not(.rnp-lyric-page-open):not(.md3e-lyric-shadow-off) .lyric .line[data-md3e-active=\"1\"] .md3e-bg-vocal-roma,\nbody.md3e-glass-theme.md3e-vinyl-glass:not(.rnp-lyric-page-open):not(.md3e-lyric-shadow-off) .lyric .line.md3e-duet-overlap .md3e-bg-vocal-roma,\nbody.md3e-glass-theme.md3e-vinyl-glass:not(.rnp-lyric-page-open):not(.md3e-lyric-shadow-off) .lyric .line[data-md3e-overlap=\"1\"] .md3e-bg-vocal-roma {\n  text-shadow: 0 1px 4px rgba(0, 0, 0, 0.28) !important;\n}\n\nbody.md3e-glass-theme.md3e-vinyl-glass:not(.rnp-lyric-page-open):not(.md3e-lyric-shadow-off) .lyric .line.md3e-active .md3e-bg-vocal-line .md3e-yrc-word,\nbody.md3e-glass-theme.md3e-vinyl-glass:not(.rnp-lyric-page-open):not(.md3e-lyric-shadow-off) .lyric .line[data-md3e-active=\"1\"] .md3e-bg-vocal-line .md3e-yrc-word,\nbody.md3e-glass-theme.md3e-vinyl-glass:not(.rnp-lyric-page-open):not(.md3e-lyric-shadow-off) .lyric .line.md3e-duet-overlap .md3e-bg-vocal-line .md3e-yrc-word,\nbody.md3e-glass-theme.md3e-vinyl-glass:not(.rnp-lyric-page-open):not(.md3e-lyric-shadow-off) .lyric .line[data-md3e-overlap=\"1\"] .md3e-bg-vocal-line .md3e-yrc-word {\n  text-shadow: 0 1px 3px rgba(0, 0, 0, 0.24) !important;\n}\n\nbody.md3e-glass-theme.md3e-vinyl-glass:not(.rnp-lyric-page-open):not(.md3e-lyric-shadow-off) .lyric .line.md3e-active .md3e-bg-vocal-line .md3e-yrc-word.is-sung,\nbody.md3e-glass-theme.md3e-vinyl-glass:not(.rnp-lyric-page-open):not(.md3e-lyric-shadow-off) .lyric .line[data-md3e-active=\"1\"] .md3e-bg-vocal-line .md3e-yrc-word.is-sung,\nbody.md3e-glass-theme.md3e-vinyl-glass:not(.rnp-lyric-page-open):not(.md3e-lyric-shadow-off) .lyric .line.md3e-duet-overlap .md3e-bg-vocal-line .md3e-yrc-word.is-sung,\nbody.md3e-glass-theme.md3e-vinyl-glass:not(.rnp-lyric-page-open):not(.md3e-lyric-shadow-off) .lyric .line[data-md3e-overlap=\"1\"] .md3e-bg-vocal-line .md3e-yrc-word.is-sung,\nbody.md3e-glass-theme.md3e-vinyl-glass:not(.rnp-lyric-page-open):not(.md3e-lyric-shadow-off) .lyric .line.md3e-active .md3e-bg-vocal-line .md3e-yrc-word.is-singing::after,\nbody.md3e-glass-theme.md3e-vinyl-glass:not(.rnp-lyric-page-open):not(.md3e-lyric-shadow-off) .lyric .line[data-md3e-active=\"1\"] .md3e-bg-vocal-line .md3e-yrc-word.is-singing::after,\nbody.md3e-glass-theme.md3e-vinyl-glass:not(.rnp-lyric-page-open):not(.md3e-lyric-shadow-off) .lyric .line.md3e-duet-overlap .md3e-bg-vocal-line .md3e-yrc-word.is-singing::after,\nbody.md3e-glass-theme.md3e-vinyl-glass:not(.rnp-lyric-page-open):not(.md3e-lyric-shadow-off) .lyric .line[data-md3e-overlap=\"1\"] .md3e-bg-vocal-line .md3e-yrc-word.is-singing::after,\nbody.md3e-glass-theme.md3e-vinyl-glass:not(.rnp-lyric-page-open):not(.md3e-lyric-shadow-off) .lyric .line.md3e-active .md3e-bg-vocal-line .md3e-yrc-word.is-sung::after,\nbody.md3e-glass-theme.md3e-vinyl-glass:not(.rnp-lyric-page-open):not(.md3e-lyric-shadow-off) .lyric .line[data-md3e-active=\"1\"] .md3e-bg-vocal-line .md3e-yrc-word.is-sung::after,\nbody.md3e-glass-theme.md3e-vinyl-glass:not(.rnp-lyric-page-open):not(.md3e-lyric-shadow-off) .lyric .line.md3e-duet-overlap .md3e-bg-vocal-line .md3e-yrc-word.is-sung::after,\nbody.md3e-glass-theme.md3e-vinyl-glass:not(.rnp-lyric-page-open):not(.md3e-lyric-shadow-off) .lyric .line[data-md3e-overlap=\"1\"] .md3e-bg-vocal-line .md3e-yrc-word.is-sung::after,\nbody.md3e-glass-theme.md3e-vinyl-glass:not(.rnp-lyric-page-open):not(.md3e-lyric-shadow-off) .lyric .line.md3e-active .md3e-bg-vocal-line .md3e-yrc-fill,\nbody.md3e-glass-theme.md3e-vinyl-glass:not(.rnp-lyric-page-open):not(.md3e-lyric-shadow-off) .lyric .line[data-md3e-active=\"1\"] .md3e-bg-vocal-line .md3e-yrc-fill,\nbody.md3e-glass-theme.md3e-vinyl-glass:not(.rnp-lyric-page-open):not(.md3e-lyric-shadow-off) .lyric .line.md3e-duet-overlap .md3e-bg-vocal-line .md3e-yrc-fill,\nbody.md3e-glass-theme.md3e-vinyl-glass:not(.rnp-lyric-page-open):not(.md3e-lyric-shadow-off) .lyric .line[data-md3e-overlap=\"1\"] .md3e-bg-vocal-line .md3e-yrc-fill {\n  text-shadow: 0 1px 4px rgba(0, 0, 0, 0.30), 0 0 8px rgba(255, 255, 255, 0.30) !important;\n}\n\n/* Word-by-Word (YRC) Two-Layer Masked Glow & Monotonic Zero-Bounce Float-Up */\nbody.md3e-glass-theme.md3e-vinyl-glass:not(.rnp-lyric-page-open) .lyric .line.md3e-has-yrc,\nbody.md3e-glass-theme.md3e-vinyl-glass:not(.rnp-lyric-page-open) .lyric .line[data-md3e-has-yrc=\"1\"] {\n  display: flex !important;\n  flex-direction: column !important;\n}\n\nbody.md3e-glass-theme.md3e-vinyl-glass:not(.rnp-lyric-page-open) .lyric .line.md3e-has-yrc:not(.md3e-ttml-line) > p:first-of-type,\nbody.md3e-glass-theme.md3e-vinyl-glass:not(.rnp-lyric-page-open) .lyric .line[data-md3e-has-yrc=\"1\"]:not(.md3e-ttml-line) > p:first-of-type {\n  display: none !important;\n}\n\n.md3e-yrc-line {\n  order: -1;\n  display: block;\n  line-height: 1.46;\n  overflow: visible;\n}\n\n.md3e-yrc-word {\n  position: relative;\n  display: inline-block;\n  white-space: pre-wrap;\n  color: inherit;\n  transition: transform 500ms cubic-bezier(0.16, 1, 0.3, 1);\n}\n\n.lyric .line.current .md3e-yrc-word,\n.lyric .line.selected .md3e-yrc-word,\n.lyric .line.md3e-active .md3e-yrc-word,\n.lyric .line[data-md3e-active=\"1\"] .md3e-yrc-word,\n.lyric .line.md3e-duet-overlap .md3e-yrc-word,\n.lyric .line[data-md3e-overlap=\"1\"] .md3e-yrc-word {\n  color: rgba(255, 255, 255, 0.50);\n  transform: none;\n  text-shadow: 0 1px 4px rgba(0, 0, 0, 0.24);\n}\n\n.lyric.md3e-clock-driven .line.current:not(.md3e-active):not([data-md3e-active=\"1\"]):not(.md3e-duet-overlap):not([data-md3e-overlap=\"1\"]) .md3e-yrc-word {\n  color: inherit;\n  text-shadow: inherit !important;\n}\n\n.lyric .line.current .md3e-yrc-word.is-sung,\n.lyric .line.selected .md3e-yrc-word.is-sung,\n.lyric .line.md3e-active .md3e-yrc-word.is-sung,\n.lyric .line[data-md3e-active=\"1\"] .md3e-yrc-word.is-sung,\n.lyric .line.md3e-duet-overlap .md3e-yrc-word.is-sung,\n.lyric .line[data-md3e-overlap=\"1\"] .md3e-yrc-word.is-sung {\n  color: #ffffff;\n  text-shadow:\n    0 2px 6px rgba(0, 0, 0, 0.34),\n    0 0 12px rgba(255, 255, 255, 0.42),\n    0 0 20px rgba(var(--md3e-primary-rgb), 0.28);\n}\n\n.lyric .line.current .md3e-yrc-word.is-singing::after,\n.lyric .line.current .md3e-yrc-word.is-sung::after,\n.lyric .line.selected .md3e-yrc-word.is-singing::after,\n.lyric .line.selected .md3e-yrc-word.is-sung::after,\n.lyric .line.md3e-active .md3e-yrc-word.is-singing::after,\n.lyric .line.md3e-active .md3e-yrc-word.is-sung::after,\n.lyric .line[data-md3e-active=\"1\"] .md3e-yrc-word.is-singing::after,\n.lyric .line[data-md3e-active=\"1\"] .md3e-yrc-word.is-sung::after,\n.lyric .line.md3e-duet-overlap .md3e-yrc-word.is-singing::after,\n.lyric .line.md3e-duet-overlap .md3e-yrc-word.is-sung::after,\n.lyric .line[data-md3e-overlap=\"1\"] .md3e-yrc-word.is-singing::after,\n.lyric .line[data-md3e-overlap=\"1\"] .md3e-yrc-word.is-sung::after {\n  content: attr(data-text);\n  position: absolute;\n  left: 0;\n  top: 0;\n  padding: 6px 4px;\n  margin: -6px -4px;\n  white-space: pre-wrap;\n  pointer-events: none;\n  color: #ffffff;\n  text-shadow:\n    0 2px 6px rgba(0, 0, 0, 0.34),\n    0 0 12px rgba(255, 255, 255, 0.42),\n    0 0 20px rgba(var(--md3e-primary-rgb), 0.28);\n}\n\n.lyric .line.current .md3e-yrc-word.is-singing,\n.lyric .line.selected .md3e-yrc-word.is-singing,\n.lyric .line.md3e-active .md3e-yrc-word.is-singing,\n.lyric .line[data-md3e-active=\"1\"] .md3e-yrc-word.is-singing,\n.lyric .line.md3e-duet-overlap .md3e-yrc-word.is-singing,\n.lyric .line[data-md3e-overlap=\"1\"] .md3e-yrc-word.is-singing {\n  will-change: transform;\n  transform: translate3d(0, -3.6px, 0);\n}\n\n.lyric .line.current .md3e-yrc-word.is-sung,\n.lyric .line.selected .md3e-yrc-word.is-sung,\n.lyric .line.md3e-active .md3e-yrc-word.is-sung,\n.lyric .line[data-md3e-active=\"1\"] .md3e-yrc-word.is-sung,\n.lyric .line.md3e-duet-overlap .md3e-yrc-word.is-sung,\n.lyric .line[data-md3e-overlap=\"1\"] .md3e-yrc-word.is-sung {\n  transform: translateY(-3.6px);\n  transition: transform 500ms cubic-bezier(0.16, 1, 0.3, 1);\n}\n\n.lyric .line.current .md3e-yrc-word.is-singing.is-long-hold,\n.lyric .line.selected .md3e-yrc-word.is-singing.is-long-hold,\n.lyric .line.md3e-active .md3e-yrc-word.is-singing.is-long-hold,\n.lyric .line[data-md3e-active=\"1\"] .md3e-yrc-word.is-singing.is-long-hold,\n.lyric .line.md3e-duet-overlap .md3e-yrc-word.is-singing.is-long-hold,\n.lyric .line[data-md3e-overlap=\"1\"] .md3e-yrc-word.is-singing.is-long-hold {\n  transform: translate3d(0, -3.6px, 0);\n  transition: transform 500ms cubic-bezier(0.16, 1, 0.3, 1);\n}\n\n.lyric .line.current .md3e-yrc-word.is-singing::after,\n.lyric .line.selected .md3e-yrc-word.is-singing::after,\n.lyric .line.md3e-active .md3e-yrc-word.is-singing::after,\n.lyric .line[data-md3e-active=\"1\"] .md3e-yrc-word.is-singing::after,\n.lyric .line.md3e-duet-overlap .md3e-yrc-word.is-singing::after,\n.lyric .line[data-md3e-overlap=\"1\"] .md3e-yrc-word.is-singing::after {\n  contain: style;\n  -webkit-mask-image: linear-gradient(\n    90deg,\n    #000000 0%,\n    #000000 42%,\n    transparent 58%,\n    transparent 100%\n  );\n  mask-image: linear-gradient(\n    90deg,\n    #000000 0%,\n    #000000 42%,\n    transparent 58%,\n    transparent 100%\n  );\n  -webkit-mask-size: 240% 100%;\n  mask-size: 240% 100%;\n  -webkit-mask-repeat: no-repeat;\n  mask-repeat: no-repeat;\n  -webkit-mask-position: var(--md3e-mp, 86%) 0;\n  mask-position: var(--md3e-mp, 86%) 0;\n}\n\n.lyric .line.current .md3e-yrc-word.is-sung::after,\n.lyric .line.selected .md3e-yrc-word.is-sung::after,\n.lyric .line.md3e-active .md3e-yrc-word.is-sung::after,\n.lyric .line[data-md3e-active=\"1\"] .md3e-yrc-word.is-sung::after,\n.lyric .line.md3e-duet-overlap .md3e-yrc-word.is-sung::after,\n.lyric .line[data-md3e-overlap=\"1\"] .md3e-yrc-word.is-sung::after {\n  -webkit-mask-image: none;\n  mask-image: none;\n  -webkit-mask-size: auto;\n  mask-size: auto;\n  -webkit-mask-position: 0 0;\n  mask-position: 0 0;\n}\n\n/* Zero-Paint Compositor-Thread WAAPI Counter-Translating Word Sweep */\n.md3e-yrc-clip {\n  position: absolute;\n  left: -14px;\n  right: -20px;\n  top: -16px;\n  bottom: -16px;\n  overflow: hidden;\n  pointer-events: none;\n  visibility: hidden;\n  -webkit-mask-image: linear-gradient(90deg, #000000 0%, #000000 calc(100% - 16px), transparent 100%);\n  mask-image: linear-gradient(90deg, #000000 0%, #000000 calc(100% - 16px), transparent 100%);\n}\n\n.md3e-yrc-fill {\n  display: block;\n  width: 100%;\n  height: 100%;\n  padding: 16px 20px 16px 14px;\n  box-sizing: border-box;\n  white-space: pre-wrap;\n  color: #ffffff;\n  text-shadow:\n    0 2px 6px rgba(0, 0, 0, 0.34),\n    0 0 12px rgba(255, 255, 255, 0.42),\n    0 0 20px rgba(var(--md3e-primary-rgb), 0.28);\n}\n\n.lyric .line.current .md3e-yrc-word.is-singing.md3e-waapi-sweep > .md3e-yrc-clip,\n.lyric .line.selected .md3e-yrc-word.is-singing.md3e-waapi-sweep > .md3e-yrc-clip,\n.lyric .line.md3e-active .md3e-yrc-word.is-singing.md3e-waapi-sweep > .md3e-yrc-clip,\n.lyric .line[data-md3e-active=\"1\"] .md3e-yrc-word.is-singing.md3e-waapi-sweep > .md3e-yrc-clip,\n.lyric .line.md3e-duet-overlap .md3e-yrc-word.is-singing.md3e-waapi-sweep > .md3e-yrc-clip,\n.lyric .line[data-md3e-overlap=\"1\"] .md3e-yrc-word.is-singing.md3e-waapi-sweep > .md3e-yrc-clip {\n  visibility: visible;\n  will-change: transform;\n}\n\n.lyric .line.current .md3e-yrc-word.is-singing.md3e-waapi-sweep > .md3e-yrc-clip > .md3e-yrc-fill,\n.lyric .line.selected .md3e-yrc-word.is-singing.md3e-waapi-sweep > .md3e-yrc-clip > .md3e-yrc-fill,\n.lyric .line.md3e-active .md3e-yrc-word.is-singing.md3e-waapi-sweep > .md3e-yrc-clip > .md3e-yrc-fill,\n.lyric .line[data-md3e-active=\"1\"] .md3e-yrc-word.is-singing.md3e-waapi-sweep > .md3e-yrc-clip > .md3e-yrc-fill,\n.lyric .line.md3e-duet-overlap .md3e-yrc-word.is-singing.md3e-waapi-sweep > .md3e-yrc-clip > .md3e-yrc-fill,\n.lyric .line[data-md3e-overlap=\"1\"] .md3e-yrc-word.is-singing.md3e-waapi-sweep > .md3e-yrc-clip > .md3e-yrc-fill {\n  will-change: transform;\n}\n\n.lyric.md3e-clock-driven .line.current:not(.md3e-active):not([data-md3e-active=\"1\"]):not(.md3e-duet-overlap):not([data-md3e-overlap=\"1\"]) .md3e-yrc-word > .md3e-yrc-clip {\n  visibility: hidden;\n}\n\n.lyric .line.current .md3e-yrc-word.is-singing.md3e-waapi-sweep::after,\n.lyric .line.selected .md3e-yrc-word.is-singing.md3e-waapi-sweep::after,\n.lyric .line.md3e-active .md3e-yrc-word.is-singing.md3e-waapi-sweep::after,\n.lyric .line[data-md3e-active=\"1\"] .md3e-yrc-word.is-singing.md3e-waapi-sweep::after,\n.lyric .line.md3e-duet-overlap .md3e-yrc-word.is-singing.md3e-waapi-sweep::after,\n.lyric .line[data-md3e-overlap=\"1\"] .md3e-yrc-word.is-singing.md3e-waapi-sweep::after {\n  content: none !important;\n  display: none !important;\n}\n\nbody.md3e-glass-theme:not(.md3e-is-playing) .lyric .line .md3e-yrc-word.is-singing,\nbody.md3e-glass-theme:not(.md3e-is-playing) .lyric .line[data-md3e-active=\"1\"] {\n  will-change: auto !important;\n}\n\n/* Balanced + Perf-Boost: Seamless continuous-glow YRC sweep, zero .is-sung::after duplicates & collapsed compositor surfaces */\nbody.md3e-glass-theme.md3e-perf-boost.md3e-vinyl-glass:not(.md3e-glass-deep-frost):not(.md3e-motion-reduced):not(.rnp-lyric-page-open) #mod_pc_lyric_record .line.current,\nbody.md3e-glass-theme.md3e-perf-boost.md3e-vinyl-glass:not(.md3e-glass-deep-frost):not(.md3e-motion-reduced):not(.rnp-lyric-page-open) #mod_pc_lyric_record .line.selected,\nbody.md3e-glass-theme.md3e-perf-boost.md3e-vinyl-glass:not(.md3e-glass-deep-frost):not(.md3e-motion-reduced):not(.rnp-lyric-page-open) #mod_pc_lyric_record .line.md3e-active,\nbody.md3e-glass-theme.md3e-perf-boost.md3e-vinyl-glass:not(.md3e-glass-deep-frost):not(.md3e-motion-reduced):not(.rnp-lyric-page-open) #mod_pc_lyric_record .line[data-md3e-active=\"1\"],\nbody.md3e-glass-theme.md3e-perf-boost.md3e-vinyl-glass:not(.md3e-glass-deep-frost):not(.md3e-motion-reduced):not(.rnp-lyric-page-open) [class*=\"LyricDisplayInnerContainer_\"] .lyric .line.current,\nbody.md3e-glass-theme.md3e-perf-boost.md3e-vinyl-glass:not(.md3e-glass-deep-frost):not(.md3e-motion-reduced):not(.rnp-lyric-page-open) [class*=\"LyricDisplayInnerContainer_\"] .lyric .line.selected,\nbody.md3e-glass-theme.md3e-perf-boost.md3e-vinyl-glass:not(.md3e-glass-deep-frost):not(.md3e-motion-reduced):not(.rnp-lyric-page-open) [class*=\"LyricDisplayInnerContainer_\"] .lyric .line.md3e-active,\nbody.md3e-glass-theme.md3e-perf-boost.md3e-vinyl-glass:not(.md3e-glass-deep-frost):not(.md3e-motion-reduced):not(.rnp-lyric-page-open) [class*=\"LyricDisplayInnerContainer_\"] .lyric .line[data-md3e-active=\"1\"],\nbody.md3e-glass-theme.md3e-perf-boost.md3e-vinyl-glass:not(.md3e-glass-deep-frost):not(.md3e-motion-reduced):not(.rnp-lyric-page-open) [class*=\"LyricDefaultPageContainer_\"] .lyric .line.current,\nbody.md3e-glass-theme.md3e-perf-boost.md3e-vinyl-glass:not(.md3e-glass-deep-frost):not(.md3e-motion-reduced):not(.rnp-lyric-page-open) [class*=\"LyricDefaultPageContainer_\"] .lyric .line.selected,\nbody.md3e-glass-theme.md3e-perf-boost.md3e-vinyl-glass:not(.md3e-glass-deep-frost):not(.md3e-motion-reduced):not(.rnp-lyric-page-open) [class*=\"LyricDefaultPageContainer_\"] .lyric .line.md3e-active,\nbody.md3e-glass-theme.md3e-perf-boost.md3e-vinyl-glass:not(.md3e-glass-deep-frost):not(.md3e-motion-reduced):not(.rnp-lyric-page-open) [class*=\"LyricDefaultPageContainer_\"] .lyric .line[data-md3e-active=\"1\"],\nbody.md3e-glass-theme.md3e-perf-boost.md3e-vinyl-glass:not(.md3e-glass-deep-frost):not(.md3e-motion-reduced):not(.rnp-lyric-page-open) .lyric-line.active,\nbody.md3e-glass-theme.md3e-perf-boost.md3e-vinyl-glass:not(.md3e-glass-deep-frost):not(.md3e-motion-reduced):not(.rnp-lyric-page-open) .lyric-line.current,\nbody.md3e-glass-theme.md3e-perf-boost.md3e-vinyl-glass:not(.md3e-glass-deep-frost):not(.md3e-motion-reduced):not(.rnp-lyric-page-open) .lyric-line.md3e-active,\nbody.md3e-glass-theme.md3e-perf-boost.md3e-vinyl-glass:not(.md3e-glass-deep-frost):not(.md3e-motion-reduced):not(.rnp-lyric-page-open) .lyric-line[data-md3e-active=\"1\"] {\n  will-change: auto !important;\n}\n\nbody.md3e-glass-theme.md3e-perf-boost:not(.md3e-glass-deep-frost):not(.md3e-motion-reduced) .lyric .line .md3e-yrc-word {\n  transition: transform 460ms cubic-bezier(0.16, 1, 0.3, 1);\n}\n\nbody.md3e-glass-theme.md3e-perf-boost:not(.md3e-glass-deep-frost):not(.md3e-motion-reduced) .lyric .line.current .md3e-yrc-word.is-sung::after,\nbody.md3e-glass-theme.md3e-perf-boost:not(.md3e-glass-deep-frost):not(.md3e-motion-reduced) .lyric .line.selected .md3e-yrc-word.is-sung::after,\nbody.md3e-glass-theme.md3e-perf-boost:not(.md3e-glass-deep-frost):not(.md3e-motion-reduced) .lyric .line.md3e-active .md3e-yrc-word.is-sung::after,\nbody.md3e-glass-theme.md3e-perf-boost:not(.md3e-glass-deep-frost):not(.md3e-motion-reduced) .lyric .line[data-md3e-active=\"1\"] .md3e-yrc-word.is-sung::after,\nbody.md3e-glass-theme.md3e-perf-boost:not(.md3e-glass-deep-frost):not(.md3e-motion-reduced) .lyric .line.md3e-duet-overlap .md3e-yrc-word.is-sung::after,\nbody.md3e-glass-theme.md3e-perf-boost:not(.md3e-glass-deep-frost):not(.md3e-motion-reduced) .lyric .line[data-md3e-overlap=\"1\"] .md3e-yrc-word.is-sung::after {\n  content: none !important;\n  display: none !important;\n}\n\nbody.md3e-glass-theme.md3e-perf-boost:not(.md3e-glass-deep-frost):not(.md3e-motion-reduced) .lyric .line.current .md3e-yrc-word.is-singing,\nbody.md3e-glass-theme.md3e-perf-boost:not(.md3e-glass-deep-frost):not(.md3e-motion-reduced) .lyric .line.selected .md3e-yrc-word.is-singing,\nbody.md3e-glass-theme.md3e-perf-boost:not(.md3e-glass-deep-frost):not(.md3e-motion-reduced) .lyric .line.md3e-active .md3e-yrc-word.is-singing,\nbody.md3e-glass-theme.md3e-perf-boost:not(.md3e-glass-deep-frost):not(.md3e-motion-reduced) .lyric .line[data-md3e-active=\"1\"] .md3e-yrc-word.is-singing,\nbody.md3e-glass-theme.md3e-perf-boost:not(.md3e-glass-deep-frost):not(.md3e-motion-reduced) .lyric .line.md3e-duet-overlap .md3e-yrc-word.is-singing,\nbody.md3e-glass-theme.md3e-perf-boost:not(.md3e-glass-deep-frost):not(.md3e-motion-reduced) .lyric .line[data-md3e-overlap=\"1\"] .md3e-yrc-word.is-singing {\n  will-change: auto;\n  transform: translateY(-3.6px);\n}\n\nbody.md3e-glass-theme.md3e-perf-boost:not(.md3e-glass-deep-frost):not(.md3e-motion-reduced) .lyric .line.current .md3e-yrc-word.is-singing.is-long-hold,\nbody.md3e-glass-theme.md3e-perf-boost:not(.md3e-glass-deep-frost):not(.md3e-motion-reduced) .lyric .line.selected .md3e-yrc-word.is-singing.is-long-hold,\nbody.md3e-glass-theme.md3e-perf-boost:not(.md3e-glass-deep-frost):not(.md3e-motion-reduced) .lyric .line.md3e-active .md3e-yrc-word.is-singing.is-long-hold,\nbody.md3e-glass-theme.md3e-perf-boost:not(.md3e-glass-deep-frost):not(.md3e-motion-reduced) .lyric .line[data-md3e-active=\"1\"] .md3e-yrc-word.is-singing.is-long-hold,\nbody.md3e-glass-theme.md3e-perf-boost:not(.md3e-glass-deep-frost):not(.md3e-motion-reduced) .lyric .line.md3e-duet-overlap .md3e-yrc-word.is-singing.is-long-hold,\nbody.md3e-glass-theme.md3e-perf-boost:not(.md3e-glass-deep-frost):not(.md3e-motion-reduced) .lyric .line[data-md3e-overlap=\"1\"] .md3e-yrc-word.is-singing.is-long-hold {\n  transform: translateY(-3.6px);\n  transition: transform 460ms cubic-bezier(0.16, 1, 0.3, 1);\n}\n\nbody.md3e-glass-theme.md3e-perf-boost:not(.md3e-glass-deep-frost):not(.md3e-motion-reduced) .lyric .line.current .md3e-yrc-word.is-singing::after,\nbody.md3e-glass-theme.md3e-perf-boost:not(.md3e-glass-deep-frost):not(.md3e-motion-reduced) .lyric .line.selected .md3e-yrc-word.is-singing::after,\nbody.md3e-glass-theme.md3e-perf-boost:not(.md3e-glass-deep-frost):not(.md3e-motion-reduced) .lyric .line.md3e-active .md3e-yrc-word.is-singing::after,\nbody.md3e-glass-theme.md3e-perf-boost:not(.md3e-glass-deep-frost):not(.md3e-motion-reduced) .lyric .line[data-md3e-active=\"1\"] .md3e-yrc-word.is-singing::after,\nbody.md3e-glass-theme.md3e-perf-boost:not(.md3e-glass-deep-frost):not(.md3e-motion-reduced) .lyric .line.md3e-duet-overlap .md3e-yrc-word.is-singing::after,\nbody.md3e-glass-theme.md3e-perf-boost:not(.md3e-glass-deep-frost):not(.md3e-motion-reduced) .lyric .line[data-md3e-overlap=\"1\"] .md3e-yrc-word.is-singing::after {\n  padding: 5px 4px;\n  margin: -5px -4px;\n  text-shadow: 0 2px 6px rgba(0, 0, 0, 0.34), 0 0 12px rgba(255, 255, 255, 0.42);\n}\n\nbody.md3e-glass-theme.md3e-perf-boost:not(.md3e-glass-deep-frost):not(.md3e-motion-reduced) .md3e-yrc-fill {\n  text-shadow: 0 2px 6px rgba(0, 0, 0, 0.34), 0 0 12px rgba(255, 255, 255, 0.42);\n}\n\nbody.md3e-glass-theme.md3e-perf-boost:not(.md3e-glass-deep-frost):not(.md3e-motion-reduced) .lyric .line.current .md3e-yrc-word.is-sung,\nbody.md3e-glass-theme.md3e-perf-boost:not(.md3e-glass-deep-frost):not(.md3e-motion-reduced) .lyric .line.selected .md3e-yrc-word.is-sung,\nbody.md3e-glass-theme.md3e-perf-boost:not(.md3e-glass-deep-frost):not(.md3e-motion-reduced) .lyric .line.md3e-active .md3e-yrc-word.is-sung,\nbody.md3e-glass-theme.md3e-perf-boost:not(.md3e-glass-deep-frost):not(.md3e-motion-reduced) .lyric .line[data-md3e-active=\"1\"] .md3e-yrc-word.is-sung,\nbody.md3e-glass-theme.md3e-perf-boost:not(.md3e-glass-deep-frost):not(.md3e-motion-reduced) .lyric .line.md3e-duet-overlap .md3e-yrc-word.is-sung,\nbody.md3e-glass-theme.md3e-perf-boost:not(.md3e-glass-deep-frost):not(.md3e-motion-reduced) .lyric .line[data-md3e-overlap=\"1\"] .md3e-yrc-word.is-sung {\n  color: #ffffff;\n  text-shadow: 0 2px 6px rgba(0, 0, 0, 0.34), 0 0 12px rgba(255, 255, 255, 0.42);\n}\n\n/* Disable active lyric shadow & glow (main + small text) when user switches Lyric Shadow off */\nbody.md3e-glass-theme.md3e-vinyl-glass.md3e-lyric-shadow-off:not(.rnp-lyric-page-open) #mod_pc_lyric_record .line.current:not(.md3e-has-yrc):not([data-md3e-has-yrc=\"1\"]),\nbody.md3e-glass-theme.md3e-vinyl-glass.md3e-lyric-shadow-off:not(.rnp-lyric-page-open) #mod_pc_lyric_record .line.selected:not(.md3e-has-yrc):not([data-md3e-has-yrc=\"1\"]),\nbody.md3e-glass-theme.md3e-vinyl-glass.md3e-lyric-shadow-off:not(.rnp-lyric-page-open) #mod_pc_lyric_record .line.md3e-active:not(.md3e-has-yrc):not([data-md3e-has-yrc=\"1\"]),\nbody.md3e-glass-theme.md3e-vinyl-glass.md3e-lyric-shadow-off:not(.rnp-lyric-page-open) #mod_pc_lyric_record .line[data-md3e-active=\"1\"]:not(.md3e-has-yrc):not([data-md3e-has-yrc=\"1\"]),\nbody.md3e-glass-theme.md3e-vinyl-glass.md3e-lyric-shadow-off:not(.rnp-lyric-page-open) [class*=\"LyricDisplayInnerContainer_\"] .lyric .line.current:not(.md3e-has-yrc):not([data-md3e-has-yrc=\"1\"]),\nbody.md3e-glass-theme.md3e-vinyl-glass.md3e-lyric-shadow-off:not(.rnp-lyric-page-open) [class*=\"LyricDisplayInnerContainer_\"] .lyric .line.selected:not(.md3e-has-yrc):not([data-md3e-has-yrc=\"1\"]),\nbody.md3e-glass-theme.md3e-vinyl-glass.md3e-lyric-shadow-off:not(.rnp-lyric-page-open) [class*=\"LyricDisplayInnerContainer_\"] .lyric .line.md3e-active:not(.md3e-has-yrc):not([data-md3e-has-yrc=\"1\"]),\nbody.md3e-glass-theme.md3e-vinyl-glass.md3e-lyric-shadow-off:not(.rnp-lyric-page-open) [class*=\"LyricDisplayInnerContainer_\"] .lyric .line[data-md3e-active=\"1\"]:not(.md3e-has-yrc):not([data-md3e-has-yrc=\"1\"]),\nbody.md3e-glass-theme.md3e-vinyl-glass.md3e-lyric-shadow-off:not(.rnp-lyric-page-open) [class*=\"LyricDefaultPageContainer_\"] .lyric .line.current:not(.md3e-has-yrc):not([data-md3e-has-yrc=\"1\"]),\nbody.md3e-glass-theme.md3e-vinyl-glass.md3e-lyric-shadow-off:not(.rnp-lyric-page-open) [class*=\"LyricDefaultPageContainer_\"] .lyric .line.selected:not(.md3e-has-yrc):not([data-md3e-has-yrc=\"1\"]),\nbody.md3e-glass-theme.md3e-vinyl-glass.md3e-lyric-shadow-off:not(.rnp-lyric-page-open) [class*=\"LyricDefaultPageContainer_\"] .lyric .line.md3e-active:not(.md3e-has-yrc):not([data-md3e-has-yrc=\"1\"]),\nbody.md3e-glass-theme.md3e-vinyl-glass.md3e-lyric-shadow-off:not(.rnp-lyric-page-open) [class*=\"LyricDefaultPageContainer_\"] .lyric .line[data-md3e-active=\"1\"]:not(.md3e-has-yrc):not([data-md3e-has-yrc=\"1\"]),\nbody.md3e-glass-theme.md3e-vinyl-glass.md3e-lyric-shadow-off:not(.rnp-lyric-page-open) .lyric-line.active:not(.md3e-has-yrc):not([data-md3e-has-yrc=\"1\"]),\nbody.md3e-glass-theme.md3e-vinyl-glass.md3e-lyric-shadow-off:not(.rnp-lyric-page-open) .lyric-line.current:not(.md3e-has-yrc):not([data-md3e-has-yrc=\"1\"]),\nbody.md3e-glass-theme.md3e-vinyl-glass.md3e-lyric-shadow-off:not(.rnp-lyric-page-open) .lyric-line.md3e-active:not(.md3e-has-yrc):not([data-md3e-has-yrc=\"1\"]),\nbody.md3e-glass-theme.md3e-vinyl-glass.md3e-lyric-shadow-off:not(.rnp-lyric-page-open) .lyric-line[data-md3e-active=\"1\"]:not(.md3e-has-yrc):not([data-md3e-has-yrc=\"1\"]),\nbody.md3e-glass-theme.md3e-vinyl-glass.md3e-lyric-shadow-off:not(.rnp-lyric-page-open) #mod_pc_lyric_record .line.current > p:not(:first-of-type),\nbody.md3e-glass-theme.md3e-vinyl-glass.md3e-lyric-shadow-off:not(.rnp-lyric-page-open) #mod_pc_lyric_record .line.selected > p:not(:first-of-type),\nbody.md3e-glass-theme.md3e-vinyl-glass.md3e-lyric-shadow-off:not(.rnp-lyric-page-open) #mod_pc_lyric_record .line.md3e-active > p:not(:first-of-type),\nbody.md3e-glass-theme.md3e-vinyl-glass.md3e-lyric-shadow-off:not(.rnp-lyric-page-open) #mod_pc_lyric_record .line[data-md3e-active=\"1\"] > p:not(:first-of-type),\nbody.md3e-glass-theme.md3e-vinyl-glass.md3e-lyric-shadow-off:not(.rnp-lyric-page-open) [class*=\"LyricDisplayInnerContainer_\"] .lyric .line.current > p:not(:first-of-type),\nbody.md3e-glass-theme.md3e-vinyl-glass.md3e-lyric-shadow-off:not(.rnp-lyric-page-open) [class*=\"LyricDisplayInnerContainer_\"] .lyric .line.selected > p:not(:first-of-type),\nbody.md3e-glass-theme.md3e-vinyl-glass.md3e-lyric-shadow-off:not(.rnp-lyric-page-open) [class*=\"LyricDisplayInnerContainer_\"] .lyric .line.md3e-active > p:not(:first-of-type),\nbody.md3e-glass-theme.md3e-vinyl-glass.md3e-lyric-shadow-off:not(.rnp-lyric-page-open) [class*=\"LyricDisplayInnerContainer_\"] .lyric .line[data-md3e-active=\"1\"] > p:not(:first-of-type),\nbody.md3e-glass-theme.md3e-vinyl-glass.md3e-lyric-shadow-off:not(.rnp-lyric-page-open) [class*=\"LyricDefaultPageContainer_\"] .lyric .line.current > p:not(:first-of-type),\nbody.md3e-glass-theme.md3e-vinyl-glass.md3e-lyric-shadow-off:not(.rnp-lyric-page-open) [class*=\"LyricDefaultPageContainer_\"] .lyric .line.md3e-active > p:not(:first-of-type),\nbody.md3e-glass-theme.md3e-vinyl-glass.md3e-lyric-shadow-off:not(.rnp-lyric-page-open) [class*=\"LyricDefaultPageContainer_\"] .lyric .line[data-md3e-active=\"1\"] > p:not(:first-of-type),\nbody.md3e-glass-theme.md3e-vinyl-glass.md3e-lyric-shadow-off:not(.rnp-lyric-page-open) .lyric.md3e-ttml-stage .line.md3e-active .md3e-ttml-trans,\nbody.md3e-glass-theme.md3e-vinyl-glass.md3e-lyric-shadow-off:not(.rnp-lyric-page-open) .lyric.md3e-ttml-stage .line[data-md3e-active=\"1\"] .md3e-ttml-trans,\nbody.md3e-glass-theme.md3e-vinyl-glass.md3e-lyric-shadow-off:not(.rnp-lyric-page-open) .lyric.md3e-ttml-stage .line.md3e-duet-overlap .md3e-ttml-trans,\nbody.md3e-glass-theme.md3e-vinyl-glass.md3e-lyric-shadow-off:not(.rnp-lyric-page-open) .lyric.md3e-ttml-stage .line[data-md3e-overlap=\"1\"] .md3e-ttml-trans,\nbody.md3e-glass-theme.md3e-vinyl-glass.md3e-lyric-shadow-off:not(.rnp-lyric-page-open) #mod_pc_lyric_record .line.current .md3e-roma-line,\nbody.md3e-glass-theme.md3e-vinyl-glass.md3e-lyric-shadow-off:not(.rnp-lyric-page-open) #mod_pc_lyric_record .line.selected .md3e-roma-line,\nbody.md3e-glass-theme.md3e-vinyl-glass.md3e-lyric-shadow-off:not(.rnp-lyric-page-open) #mod_pc_lyric_record .line.md3e-active .md3e-roma-line,\nbody.md3e-glass-theme.md3e-vinyl-glass.md3e-lyric-shadow-off:not(.rnp-lyric-page-open) #mod_pc_lyric_record .line[data-md3e-active=\"1\"] .md3e-roma-line,\nbody.md3e-glass-theme.md3e-vinyl-glass.md3e-lyric-shadow-off:not(.rnp-lyric-page-open) [class*=\"LyricDisplayInnerContainer_\"] .lyric .line.current .md3e-roma-line,\nbody.md3e-glass-theme.md3e-vinyl-glass.md3e-lyric-shadow-off:not(.rnp-lyric-page-open) [class*=\"LyricDisplayInnerContainer_\"] .lyric .line.selected .md3e-roma-line,\nbody.md3e-glass-theme.md3e-vinyl-glass.md3e-lyric-shadow-off:not(.rnp-lyric-page-open) [class*=\"LyricDisplayInnerContainer_\"] .lyric .line.md3e-active .md3e-roma-line,\nbody.md3e-glass-theme.md3e-vinyl-glass.md3e-lyric-shadow-off:not(.rnp-lyric-page-open) [class*=\"LyricDisplayInnerContainer_\"] .lyric .line[data-md3e-active=\"1\"] .md3e-roma-line,\nbody.md3e-glass-theme.md3e-vinyl-glass.md3e-lyric-shadow-off:not(.rnp-lyric-page-open) [class*=\"LyricDefaultPageContainer_\"] .lyric .line.current .md3e-roma-line,\nbody.md3e-glass-theme.md3e-vinyl-glass.md3e-lyric-shadow-off:not(.rnp-lyric-page-open) [class*=\"LyricDefaultPageContainer_\"] .lyric .line.selected .md3e-roma-line,\nbody.md3e-glass-theme.md3e-vinyl-glass.md3e-lyric-shadow-off:not(.rnp-lyric-page-open) [class*=\"LyricDefaultPageContainer_\"] .lyric .line.md3e-active .md3e-roma-line,\nbody.md3e-glass-theme.md3e-vinyl-glass.md3e-lyric-shadow-off:not(.rnp-lyric-page-open) [class*=\"LyricDefaultPageContainer_\"] .lyric .line[data-md3e-active=\"1\"] .md3e-roma-line,\nbody.md3e-glass-theme.md3e-vinyl-glass.md3e-lyric-shadow-off:not(.rnp-lyric-page-open) .lyric.md3e-ttml-stage .line.md3e-active .md3e-roma-line,\nbody.md3e-glass-theme.md3e-vinyl-glass.md3e-lyric-shadow-off:not(.rnp-lyric-page-open) .lyric.md3e-ttml-stage .line[data-md3e-active=\"1\"] .md3e-roma-line,\nbody.md3e-glass-theme.md3e-vinyl-glass.md3e-lyric-shadow-off:not(.rnp-lyric-page-open) .lyric.md3e-ttml-stage .line.md3e-duet-overlap .md3e-roma-line,\nbody.md3e-glass-theme.md3e-vinyl-glass.md3e-lyric-shadow-off:not(.rnp-lyric-page-open) .lyric.md3e-ttml-stage .line[data-md3e-overlap=\"1\"] .md3e-roma-line,\nbody.md3e-glass-theme.md3e-vinyl-glass.md3e-lyric-shadow-off:not(.rnp-lyric-page-open) .lyric .line.md3e-active .md3e-bg-vocal-trans,\nbody.md3e-glass-theme.md3e-vinyl-glass.md3e-lyric-shadow-off:not(.rnp-lyric-page-open) .lyric .line[data-md3e-active=\"1\"] .md3e-bg-vocal-trans,\nbody.md3e-glass-theme.md3e-vinyl-glass.md3e-lyric-shadow-off:not(.rnp-lyric-page-open) .lyric .line.md3e-duet-overlap .md3e-bg-vocal-trans,\nbody.md3e-glass-theme.md3e-vinyl-glass.md3e-lyric-shadow-off:not(.rnp-lyric-page-open) .lyric .line[data-md3e-overlap=\"1\"] .md3e-bg-vocal-trans,\nbody.md3e-glass-theme.md3e-vinyl-glass.md3e-lyric-shadow-off:not(.rnp-lyric-page-open) .lyric .line.md3e-active .md3e-bg-vocal-roma,\nbody.md3e-glass-theme.md3e-vinyl-glass.md3e-lyric-shadow-off:not(.rnp-lyric-page-open) .lyric .line[data-md3e-active=\"1\"] .md3e-bg-vocal-roma,\nbody.md3e-glass-theme.md3e-vinyl-glass.md3e-lyric-shadow-off:not(.rnp-lyric-page-open) .lyric .line.md3e-duet-overlap .md3e-bg-vocal-roma,\nbody.md3e-glass-theme.md3e-vinyl-glass.md3e-lyric-shadow-off:not(.rnp-lyric-page-open) .lyric .line[data-md3e-overlap=\"1\"] .md3e-bg-vocal-roma,\nbody.md3e-glass-theme.md3e-vinyl-glass.md3e-lyric-shadow-off:not(.rnp-lyric-page-open) .lyric .line.current .md3e-yrc-word,\nbody.md3e-glass-theme.md3e-vinyl-glass.md3e-lyric-shadow-off:not(.rnp-lyric-page-open) .lyric .line.selected .md3e-yrc-word,\nbody.md3e-glass-theme.md3e-vinyl-glass.md3e-lyric-shadow-off:not(.rnp-lyric-page-open) .lyric .line.md3e-active .md3e-yrc-word,\nbody.md3e-glass-theme.md3e-vinyl-glass.md3e-lyric-shadow-off:not(.rnp-lyric-page-open) .lyric .line[data-md3e-active=\"1\"] .md3e-yrc-word,\nbody.md3e-glass-theme.md3e-vinyl-glass.md3e-lyric-shadow-off:not(.rnp-lyric-page-open) .lyric .line.md3e-duet-overlap .md3e-yrc-word,\nbody.md3e-glass-theme.md3e-vinyl-glass.md3e-lyric-shadow-off:not(.rnp-lyric-page-open) .lyric .line[data-md3e-overlap=\"1\"] .md3e-yrc-word,\nbody.md3e-glass-theme.md3e-vinyl-glass.md3e-lyric-shadow-off:not(.rnp-lyric-page-open) .lyric .line.current .md3e-yrc-word::after,\nbody.md3e-glass-theme.md3e-vinyl-glass.md3e-lyric-shadow-off:not(.rnp-lyric-page-open) .lyric .line.selected .md3e-yrc-word::after,\nbody.md3e-glass-theme.md3e-vinyl-glass.md3e-lyric-shadow-off:not(.rnp-lyric-page-open) .lyric .line.md3e-active .md3e-yrc-word::after,\nbody.md3e-glass-theme.md3e-vinyl-glass.md3e-lyric-shadow-off:not(.rnp-lyric-page-open) .lyric .line[data-md3e-active=\"1\"] .md3e-yrc-word::after,\nbody.md3e-glass-theme.md3e-vinyl-glass.md3e-lyric-shadow-off:not(.rnp-lyric-page-open) .lyric .line.md3e-duet-overlap .md3e-yrc-word::after,\nbody.md3e-glass-theme.md3e-vinyl-glass.md3e-lyric-shadow-off:not(.rnp-lyric-page-open) .lyric .line[data-md3e-overlap=\"1\"] .md3e-yrc-word::after,\nbody.md3e-glass-theme.md3e-vinyl-glass.md3e-lyric-shadow-off:not(.rnp-lyric-page-open) .md3e-yrc-fill {\n  text-shadow: none !important;\n}\n\n/* Beautified Comment View, Track Pill & Similar/Wiki Sub-Tab Glass Cards inside Player Stage */\nbody.md3e-glass-theme.md3e-vinyl-glass:not(.rnp-lyric-page-open) .VinylPageContainer_v1ep2mqc [class*=\"TrackInfoContainer_\"] {\n  background: rgba(255, 255, 255, 0.10) !important;\n  -webkit-backdrop-filter: blur(14px) saturate(var(--md3e-glass-saturate)) !important;\n  backdrop-filter: blur(14px) saturate(var(--md3e-glass-saturate)) !important;\n  border: none !important;\n  border-radius: var(--md3e-radius-pill) !important;\n  box-shadow: 0 8px 24px -10px rgba(0, 0, 0, 0.34) !important;\n  transition: background-color 180ms ease, transform 220ms var(--md3e-ease-spring-fast) !important;\n}\n\nbody.md3e-glass-theme.md3e-vinyl-glass:not(.rnp-lyric-page-open) .VinylPageContainer_v1ep2mqc [class*=\"TrackInfoContainer_\"]:hover {\n  background: rgba(255, 255, 255, 0.16) !important;\n}\n\nbody.md3e-glass-theme.md3e-perf-boost.md3e-vinyl-glass:not(.md3e-glass-deep-frost):not(.md3e-glass-ultra-fast):not(.rnp-lyric-page-open) .VinylPageContainer_v1ep2mqc [class*=\"TrackInfoContainer_\"] {\n  -webkit-backdrop-filter: none !important;\n  backdrop-filter: none !important;\n  background: rgba(255, 255, 255, 0.13) !important;\n}\n\nbody.md3e-glass-theme.md3e-vinyl-glass:not(.rnp-lyric-page-open) .VinylPageContainer_v1ep2mqc [class*=\"CommentAreaContainer_\"] {\n  padding: 0 72px 156px 72px !important;\n  gap: 6px !important;\n  box-sizing: border-box !important;\n}\n\nbody.md3e-glass-theme.md3e-vinyl-glass:not(.rnp-lyric-page-open) .VinylPageContainer_v1ep2mqc [class*=\"CommentAreaContainer_\"] .comment-count {\n  display: block !important;\n  color: rgba(255, 255, 255, 0.94) !important;\n  font-weight: 700 !important;\n  letter-spacing: 0.01em;\n  margin-top: 24px !important;\n  margin-bottom: 16px !important;\n  padding-top: 4px !important;\n  padding-bottom: 4px !important;\n  line-height: 1.4 !important;\n}\n\nbody.md3e-glass-theme.md3e-vinyl-glass:not(.rnp-lyric-page-open) .VinylPageContainer_v1ep2mqc [class*=\"CommentAreaContainer_\"] .comment-count:first-child {\n  margin-top: 6px !important;\n}\n\nbody.md3e-glass-theme.md3e-vinyl-glass:not(.rnp-lyric-page-open) .VinylPageContainer_v1ep2mqc .CommentCardWrapper_ck1ls5x,\nbody.md3e-glass-theme.md3e-vinyl-glass:not(.rnp-lyric-page-open) .VinylPageContainer_v1ep2mqc .CommentCardWrapper_demo {\n  background: transparent !important;\n  background-color: transparent !important;\n  border: none !important;\n  border-bottom: 1px solid rgba(255, 255, 255, 0.09) !important;\n  border-radius: 0 !important;\n  padding: 20px 4px !important;\n  margin: 0 !important;\n  content-visibility: auto;\n  contain-intrinsic-size: 0 112px;\n  box-shadow: none !important;\n  -webkit-backdrop-filter: none !important;\n  backdrop-filter: none !important;\n  transition: none !important;\n}\n\nbody.md3e-glass-theme.md3e-vinyl-glass:not(.rnp-lyric-page-open) .VinylPageContainer_v1ep2mqc .CommentCardWrapper_ck1ls5x:hover,\nbody.md3e-glass-theme.md3e-vinyl-glass:not(.rnp-lyric-page-open) .VinylPageContainer_v1ep2mqc .CommentCardWrapper_demo:hover {\n  background: transparent !important;\n  background-color: transparent !important;\n  border: none !important;\n  border-bottom: 1px solid rgba(255, 255, 255, 0.09) !important;\n  box-shadow: none !important;\n}\n\nbody.md3e-glass-theme.md3e-vinyl-glass:not(.rnp-lyric-page-open) .VinylPageContainer_v1ep2mqc .CommentCardWrapper_ck1ls5x > :first-child img,\nbody.md3e-glass-theme.md3e-vinyl-glass:not(.rnp-lyric-page-open) .VinylPageContainer_v1ep2mqc .CommentCardWrapper_demo > :first-child img {\n  border: none !important;\n  border-radius: 50% !important;\n}\n\nbody.md3e-glass-theme.md3e-vinyl-glass:not(.rnp-lyric-page-open) .VinylPageContainer_v1ep2mqc .CommentCardWrapper_ck1ls5x .typography .nickname,\nbody.md3e-glass-theme.md3e-vinyl-glass:not(.rnp-lyric-page-open) .VinylPageContainer_v1ep2mqc .CommentCardWrapper_demo .typography .nickname {\n  color: rgba(255, 255, 255, 0.92) !important;\n  font-weight: 600 !important;\n}\n\nbody.md3e-glass-theme.md3e-vinyl-glass:not(.rnp-lyric-page-open) .VinylPageContainer_v1ep2mqc .CommentCardWrapper_ck1ls5x .typography .nickname:hover,\nbody.md3e-glass-theme.md3e-vinyl-glass:not(.rnp-lyric-page-open) .VinylPageContainer_v1ep2mqc .CommentCardWrapper_demo .typography .nickname:hover {\n  color: rgb(var(--md3e-primary-rgb)) !important;\n}\n\nbody.md3e-glass-theme.md3e-vinyl-glass:not(.rnp-lyric-page-open) .VinylPageContainer_v1ep2mqc .CommentCardWrapper_ck1ls5x .typography .comment-content,\nbody.md3e-glass-theme.md3e-vinyl-glass:not(.rnp-lyric-page-open) .VinylPageContainer_v1ep2mqc .CommentCardWrapper_demo .typography .comment-content {\n  color: rgba(255, 255, 255, 0.94) !important;\n  line-height: 1.65 !important;\n}\n\nbody.md3e-glass-theme.md3e-vinyl-glass:not(.rnp-lyric-page-open) .VinylPageContainer_v1ep2mqc .CommentCardWrapper_ck1ls5x .typography .replay,\nbody.md3e-glass-theme.md3e-vinyl-glass:not(.rnp-lyric-page-open) .VinylPageContainer_v1ep2mqc .CommentCardWrapper_demo .typography .replay {\n  background: rgba(255, 255, 255, 0.05) !important;\n  border-left: 2px solid rgba(var(--md3e-primary-rgb), 0.72) !important;\n  border-radius: 0 8px 8px 0 !important;\n  padding: 8px 12px !important;\n  margin: 10px 0 8px !important;\n  color: rgba(255, 255, 255, 0.76) !important;\n}\n\nbody.md3e-glass-theme.md3e-vinyl-glass:not(.rnp-lyric-page-open) .VinylPageContainer_v1ep2mqc .CommentCardWrapper_ck1ls5x .typography .footer .text.time,\nbody.md3e-glass-theme.md3e-vinyl-glass:not(.rnp-lyric-page-open) .VinylPageContainer_v1ep2mqc .CommentCardWrapper_demo .typography .footer .text.time {\n  color: rgba(255, 255, 255, 0.56) !important;\n}\n\nbody.md3e-glass-theme.md3e-vinyl-glass:not(.rnp-lyric-page-open) .VinylPageContainer_v1ep2mqc .CommentCardWrapper_ck1ls5x .typography .footer .comment-operation .icon:hover,\nbody.md3e-glass-theme.md3e-vinyl-glass:not(.rnp-lyric-page-open) .VinylPageContainer_v1ep2mqc .CommentCardWrapper_demo .typography .footer .comment-operation .icon:hover {\n  color: rgb(var(--md3e-primary-rgb)) !important;\n}\n\nbody.md3e-glass-theme.md3e-vinyl-glass:not(.rnp-lyric-page-open) .VinylPageContainer_v1ep2mqc [class*=\"CommentAreaContainer_\"] .publish {\n  bottom: 108px !important;\n  z-index: 5 !important;\n}\n\nbody.md3e-glass-theme.md3e-vinyl-glass:not(.rnp-lyric-page-open) .VinylPageContainer_v1ep2mqc [class*=\"CommentAreaContainer_\"] .publish button,\nbody.md3e-glass-theme.md3e-vinyl-glass:not(.rnp-lyric-page-open) .VinylPageContainer_v1ep2mqc [data-testid=\"tid_vinyl_publish_comment_btn\"] {\n  background: rgba(255, 255, 255, 0.14) !important;\n  -webkit-backdrop-filter: blur(20px) saturate(var(--md3e-glass-saturate)) !important;\n  backdrop-filter: blur(20px) saturate(var(--md3e-glass-saturate)) !important;\n  color: rgba(255, 255, 255, 0.94) !important;\n  border: none !important;\n  border-radius: var(--md3e-radius-pill) !important;\n  box-shadow: 0 8px 24px -8px rgba(0, 0, 0, 0.36) !important;\n  transition: background-color 180ms ease, transform 220ms var(--md3e-ease-spring) !important;\n}\n\nbody.md3e-glass-theme.md3e-vinyl-glass:not(.rnp-lyric-page-open) .VinylPageContainer_v1ep2mqc [class*=\"CommentAreaContainer_\"] .publish button:hover,\nbody.md3e-glass-theme.md3e-vinyl-glass:not(.rnp-lyric-page-open) .VinylPageContainer_v1ep2mqc [data-testid=\"tid_vinyl_publish_comment_btn\"]:hover {\n  background: rgba(255, 255, 255, 0.22) !important;\n  transform: scale(1.03) !important;\n  filter: none !important;\n}\n\nbody.md3e-glass-theme.md3e-perf-boost.md3e-vinyl-glass:not(.md3e-glass-deep-frost):not(.rnp-lyric-page-open) .VinylPageContainer_v1ep2mqc [class*=\"CommentAreaContainer_\"] .publish button,\nbody.md3e-glass-theme.md3e-perf-boost.md3e-vinyl-glass:not(.md3e-glass-deep-frost):not(.rnp-lyric-page-open) .VinylPageContainer_v1ep2mqc [data-testid=\"tid_vinyl_publish_comment_btn\"] {\n  background: linear-gradient(155deg, rgba(255, 255, 255, 0.22) 0%, rgba(255, 255, 255, 0.14) 100%) !important;\n  border: 1px solid rgba(255, 255, 255, 0.20) !important;\n  -webkit-backdrop-filter: none !important;\n  backdrop-filter: none !important;\n}\n\nbody.md3e-glass-theme.md3e-vinyl-glass:not(.rnp-lyric-page-open) .VinylPageContainer_v1ep2mqc [class*=\"ScrollableTabContainer_\"] {\n  padding-top: 6px !important;\n  padding-right: 26px !important;\n  box-sizing: border-box !important;\n}\n\nbody.md3e-glass-theme.md3e-vinyl-glass:not(.rnp-lyric-page-open) .VinylPageContainer_v1ep2mqc [class*=\"SimilarSongsCardContainer_\"],\nbody.md3e-glass-theme.md3e-vinyl-glass:not(.rnp-lyric-page-open) .VinylPageContainer_v1ep2mqc .IncludeSongCardContainer_i1ky83x,\nbody.md3e-glass-theme.md3e-vinyl-glass:not(.rnp-lyric-page-open) .VinylPageContainer_v1ep2mqc [class*=\"BaiKeCardContainer_\"],\nbody.md3e-glass-theme.md3e-vinyl-glass:not(.rnp-lyric-page-open) .VinylPageContainer_v1ep2mqc .CollectCardContainer_c163p56w,\nbody.md3e-glass-theme.md3e-vinyl-glass:not(.rnp-lyric-page-open) .VinylPageContainer_v1ep2mqc .RcmdCardContainer_r19tcxbq,\nbody.md3e-glass-theme.md3e-vinyl-glass:not(.rnp-lyric-page-open) .VinylPageContainer_v1ep2mqc .SongCardContainer_sjzhikc {\n  flex-shrink: 0 !important;\n  overflow: visible !important;\n  background: rgba(255, 255, 255, 0.07) !important;\n  border: none !important;\n  border-radius: 18px !important;\n  box-shadow: 0 8px 24px -12px rgba(0, 0, 0, 0.30) !important;\n}\n\nbody.md3e-glass-theme.md3e-vinyl-glass:not(.rnp-lyric-page-open) .VinylPageContainer_v1ep2mqc [class*=\"SimilarSongsCardContainer_\"] {\n  margin-bottom: 28px !important;\n}\n\n/* Offload offscreen lyric blur surfaces & nested YRC clip masks over full-viewport 60FPS native special themes */\nbody.md3e-glass-theme.md3e-player-native-bg-yield.md3e-vinyl-glass.md3e-vinyl-open:not(.md3e-lyric-blur-off):not(.md3e-motion-reduced):not(.rnp-lyric-page-open) .lyric:not(:hover):not(.md3e-lyric-scrolling) .line[data-md3e-near]:not(.md3e-active):not([data-md3e-active=\"1\"]):not(.md3e-duet-overlap):not([data-md3e-overlap=\"1\"]):not(.selected),\nbody.md3e-glass-theme.md3e-player-native-bg-yield.md3e-vinyl-glass.md3e-vinyl-open:not(.md3e-lyric-blur-off):not(.md3e-motion-reduced):not(.rnp-lyric-page-open) .lyric:not(:hover):not(.md3e-lyric-scrolling) .line[class*=\"md3e-near-\"]:not(.md3e-active):not([data-md3e-active=\"1\"]):not(.md3e-duet-overlap):not([data-md3e-overlap=\"1\"]):not(.selected),\nbody.md3e-glass-theme.md3e-player-native-bg-yield.md3e-vinyl-glass.vinyl-mode:not(.md3e-lyric-blur-off):not(.md3e-motion-reduced):not(.rnp-lyric-page-open) .lyric:not(:hover):not(.md3e-lyric-scrolling) .line[data-md3e-near]:not(.md3e-active):not([data-md3e-active=\"1\"]):not(.md3e-duet-overlap):not([data-md3e-overlap=\"1\"]):not(.selected),\nbody.md3e-glass-theme.md3e-player-native-bg-yield.md3e-vinyl-glass.vinyl-mode:not(.md3e-lyric-blur-off):not(.md3e-motion-reduced):not(.rnp-lyric-page-open) .lyric:not(:hover):not(.md3e-lyric-scrolling) .line[class*=\"md3e-near-\"]:not(.md3e-active):not([data-md3e-active=\"1\"]):not(.md3e-duet-overlap):not([data-md3e-overlap=\"1\"]):not(.selected) {\n  filter: none !important;\n  color: transparent !important;\n  text-shadow: 0 0 3.8px rgba(255, 255, 255, 0.94) !important;\n  will-change: auto !important;\n}\n\nbody.md3e-glass-theme.md3e-player-native-bg-yield .md3e-yrc-clip {\n  -webkit-mask-image: none !important;\n  mask-image: none !important;\n}\n\n/* Native special-bg themes: disable live backdrop-filter on remaining floating player widgets regardless of quality setting */\nbody.md3e-glass-theme.md3e-player-native-bg-yield .md3e-lyric-back-btn.is-visible {\n  -webkit-backdrop-filter: none !important;\n  backdrop-filter: none !important;\n  background: linear-gradient(\n    155deg,\n    rgba(24, 28, 42, 0.78) 0%,\n    rgba(14, 16, 26, 0.70) 100%\n  ) !important;\n  box-shadow:\n    inset 0 1px 0 rgba(255, 255, 255, 0.22),\n    0 8px 22px -8px rgba(0, 0, 0, 0.44) !important;\n}\n\nbody.md3e-glass-theme.md3e-player-native-bg-yield.md3e-vinyl-glass:not(.rnp-lyric-page-open) .VinylPageContainer_v1ep2mqc [class*=\"TrackInfoContainer_\"],\nbody.md3e-glass-theme.md3e-player-native-bg-yield.md3e-vinyl-glass:not(.rnp-lyric-page-open) [class*=\"VinylPageContainer_\"] [class*=\"TrackInfoContainer_\"] {\n  -webkit-backdrop-filter: none !important;\n  backdrop-filter: none !important;\n  background: rgba(16, 18, 28, 0.56) !important;\n}\n\nbody.md3e-glass-theme.md3e-player-native-bg-yield.md3e-vinyl-glass:not(.rnp-lyric-page-open) .VinylPageContainer_v1ep2mqc [class*=\"CommentAreaContainer_\"] .publish button,\nbody.md3e-glass-theme.md3e-player-native-bg-yield.md3e-vinyl-glass:not(.rnp-lyric-page-open) .VinylPageContainer_v1ep2mqc [data-testid=\"tid_vinyl_publish_comment_btn\"],\nbody.md3e-glass-theme.md3e-player-native-bg-yield.md3e-vinyl-glass:not(.rnp-lyric-page-open) [class*=\"VinylPageContainer_\"] [class*=\"CommentAreaContainer_\"] .publish button,\nbody.md3e-glass-theme.md3e-player-native-bg-yield.md3e-vinyl-glass:not(.rnp-lyric-page-open) [class*=\"VinylPageContainer_\"] [data-testid=\"tid_vinyl_publish_comment_btn\"] {\n  -webkit-backdrop-filter: none !important;\n  backdrop-filter: none !important;\n  background: linear-gradient(155deg, rgba(255, 255, 255, 0.22) 0%, rgba(255, 255, 255, 0.14) 100%) !important;\n  border: 1px solid rgba(255, 255, 255, 0.20) !important;\n}\n\n\n/* --- 06-animations.css --- */\n/* ==========================================================================\n   06 — MD3E Expressive Keyframes, Ripple, Cursor Glare & Motion Tiers\n   ========================================================================== */\n\n@keyframes md3e-aurora-drift-1 {\n  0% { transform: translate3d(-2%, -2%, 0) scale(1); }\n  100% { transform: translate3d(3%, 2%, 0) scale(1.06); }\n}\n\n@keyframes md3e-kenburns {\n  0% { transform: scale(var(--md3e-bg-overscale)); }\n  100% { transform: translate3d(-1%, -0.8%, 0) scale(calc(var(--md3e-bg-overscale) + 0.05)); }\n}\n\n@keyframes md3e-flow-sweep {\n  0% { transform: translate3d(-120%, 0, 0); }\n  100% { transform: translate3d(260%, 0, 0); }\n}\n\n@keyframes md3e-card-enter {\n  0% {\n    opacity: 0;\n    transform: translate3d(0, 14px, 0) scale(0.96);\n  }\n  100% {\n    opacity: 1;\n    transform: translate3d(0, 0, 0) scale(1);\n  }\n}\n\n@keyframes md3e-fade-in {\n  0% { opacity: 0; }\n  100% { opacity: 1; }\n}\n\n@keyframes md3e-pop-in {\n  0% {\n    margin-top: 8px;\n  }\n  100% {\n    margin-top: 0;\n  }\n}\n\n@keyframes md3e-pop-out {\n  0% {\n    opacity: 1;\n    margin-top: 0;\n  }\n  100% {\n    opacity: 0;\n    margin-top: 4px;\n  }\n}\n\n@keyframes md3e-modal-in {\n  0% {\n    margin-top: 16px;\n  }\n  100% {\n    margin-top: 0;\n  }\n}\n\n@keyframes md3e-modal-out {\n  0% {\n    opacity: 1;\n    margin-top: 0;\n  }\n  100% {\n    opacity: 0;\n    margin-top: 8px;\n  }\n}\n\n@keyframes md3e-sheet-in-right {\n  0% {\n    transform: translate3d(100%, 0, 0);\n  }\n  100% {\n    transform: translate3d(0, 0, 0);\n  }\n}\n\n@keyframes md3e-sheet-out-right {\n  0% {\n    transform: translate3d(0, 0, 0);\n  }\n  100% {\n    transform: translate3d(100%, 0, 0);\n  }\n}\n\n@keyframes md3e-playbar-rise {\n  0% {\n    bottom: -96px;\n  }\n  100% {\n    bottom: 14px;\n  }\n}\n\n@keyframes md3e-playbar-rise-docked {\n  0% {\n    bottom: -84px;\n  }\n  100% {\n    bottom: 0;\n  }\n}\n\n@keyframes md3e-tip-in {\n  0% {\n    opacity: 0;\n    transform: scale(0.94);\n  }\n  100% {\n    opacity: 1;\n    transform: scale(1);\n  }\n}\n\n/* --------------------------------------------------------------------------\n   Unified Expressive Overlay Entrance & Exit Motion (Zero transform/opacity Backdrop Root)\n   -------------------------------------------------------------------------- */\nbody.md3e-glass-theme .cmd-popover-animation-show {\n  animation: md3e-pop-in 220ms var(--md3e-ease-spring-fast) !important;\n}\n\nbody.md3e-glass-theme .cmd-popover-animation-show .cmd-popover-content > * {\n  animation: md3e-fade-in 150ms var(--md3e-ease-effects) both;\n}\n\nbody.md3e-glass-theme .cmd-popover-animation-hide {\n  animation: md3e-pop-out 160ms var(--md3e-ease-effects) both !important;\n}\n\nbody.md3e-glass-theme .cmd-dropdown .cmd-dropdown-wrapper-show,\nbody.md3e-glass-theme div[class*=\"StyledMenu_\"],\nbody.md3e-glass-theme .MenuContainer_mofvt3d,\nbody.md3e-glass-theme [class*=\"SelectPopoverWrapper_\"] .cmd-select-option-list {\n  animation: md3e-pop-in 220ms var(--md3e-ease-spring-fast);\n}\n\nbody.md3e-glass-theme .cmd-modal-content-animate-show {\n  animation: md3e-modal-in 240ms var(--md3e-ease-spring) !important;\n}\n\nbody.md3e-glass-theme .cmd-modal-content-animate-show > * {\n  animation: md3e-fade-in 170ms var(--md3e-ease-effects) both;\n}\n\nbody.md3e-glass-theme .cmd-modal-content-animate-hide {\n  animation: md3e-modal-out 170ms var(--md3e-ease-effects) both !important;\n}\n\nbody.md3e-glass-theme .cmd-sidesheet-animation-content_show_right {\n  animation: md3e-sheet-in-right 240ms cubic-bezier(0.22, 1, 0.36, 1) both !important;\n}\n\nbody.md3e-glass-theme .cmd-sidesheet-animation-content_hide_right {\n  animation: md3e-sheet-out-right 180ms cubic-bezier(0.4, 0, 1, 1) both !important;\n}\n\nbody.md3e-glass-theme .cmd-tooltip-animation-show {\n  animation: md3e-tip-in 160ms var(--md3e-ease-effects) both !important;\n}\n\n/* --------------------------------------------------------------------------\n   Delegated MD3E Spring Ripple\n   -------------------------------------------------------------------------- */\n.md3e-ripple-host {\n  position: absolute;\n  inset: 0;\n  overflow: hidden;\n  border-radius: inherit;\n  pointer-events: none;\n  z-index: 2;\n}\n\n.md3e-ripple {\n  position: absolute;\n  border-radius: 50%;\n  pointer-events: none;\n  background: radial-gradient(\n    circle,\n    rgba(var(--md3e-primary-rgb), 0.34) 0%,\n    rgba(var(--md3e-specular-rgb), 0.20) 55%,\n    rgba(var(--md3e-specular-rgb), 0) 100%\n  );\n  transform: scale(0);\n  opacity: 0.9;\n  will-change: transform, opacity;\n}\n\n/* --------------------------------------------------------------------------\n   Cursor Specular Glare Overlay (Studio Drawer / Playbar only)\n   -------------------------------------------------------------------------- */\nbody.md3e-glare-enabled .md3e-glare-target {\n  position: relative;\n}\n\nbody.md3e-glare-enabled .md3e-glare-target::after {\n  content: \"\";\n  position: absolute;\n  inset: 0;\n  border-radius: inherit;\n  pointer-events: none;\n  z-index: 3;\n  opacity: 0;\n  background: radial-gradient(\n    240px circle at var(--md3e-mx, 50%) var(--md3e-my, 50%),\n    rgba(var(--md3e-specular-rgb), 0.22),\n    rgba(var(--md3e-primary-rgb), 0.10) 40%,\n    transparent 72%\n  );\n  transition: opacity 220ms ease;\n}\n\nbody.md3e-glare-enabled .md3e-glare-target:hover::after {\n  opacity: 1;\n}\n\nbody.md3e-glare-enabled.apb-active footer.md3e-glare-target::after {\n  display: none !important;\n}\n\n/* --------------------------------------------------------------------------\n   Motion Intensity Tiers (Balanced / Reduced)\n   -------------------------------------------------------------------------- */\nbody.md3e-motion-reduced *,\nbody.md3e-motion-reduced *::before,\nbody.md3e-motion-reduced *::after {\n  animation-duration: 0.01ms !important;\n  animation-iteration-count: 1 !important;\n  transition-duration: 120ms !important;\n}\n\nbody.md3e-motion-reduced #md3e-bg-aurora {\n  animation: none !important;\n}\n\nbody.md3e-motion-reduced .md3e-glare-target::after {\n  display: none !important;\n}\n\nbody.md3e-glass-theme.md3e-page-hidden *,\nbody.md3e-glass-theme.md3e-page-hidden *::before,\nbody.md3e-glass-theme.md3e-page-hidden *::after {\n  animation-play-state: paused !important;\n}\n\n\n/* --- 07-studio-ui.css --- */\n/* ==========================================================================\n   07 — MD3E Expressive Glass Control Center, Header Trigger & Toast\n   ========================================================================== */\n\n/* Header Trigger Button Container */\n#md3e-studio-btn-wrap {\n  display: inline-flex !important;\n  align-items: center;\n  justify-content: center;\n  width: 26px;\n  height: 26px;\n  margin: 0;\n  -webkit-app-region: no-drag;\n  flex-shrink: 0;\n  position: relative;\n  z-index: 99;\n}\n\n#md3e-studio-btn {\n  width: 26px;\n  height: 26px;\n  border-radius: 8px;\n  border: 1px solid transparent;\n  background: transparent;\n  color: var(--md3e-on-surface);\n  opacity: 0.82;\n  display: inline-flex;\n  align-items: center;\n  justify-content: center;\n  cursor: pointer;\n  padding: 0;\n  outline: none;\n  transition:\n    background-color 180ms ease,\n    border-color 180ms ease,\n    color 180ms ease,\n    opacity 180ms ease,\n    transform 200ms var(--md3e-ease-spring-fast);\n}\n\n#md3e-studio-btn:hover {\n  background: rgba(var(--md3e-specular-rgb), 0.10);\n  opacity: 1;\n}\n\n#md3e-studio-btn:active {\n  transform: scale(0.94);\n}\n\n#md3e-studio-btn.is-active {\n  background: rgba(var(--md3e-primary-rgb), 0.18);\n  border-color: rgba(var(--md3e-primary-rgb), 0.36);\n  color: rgb(var(--md3e-primary-rgb));\n  opacity: 1;\n}\n\n#md3e-studio-btn svg {\n  width: 15px;\n  height: 15px;\n  display: block;\n}\n\n/* Floating Control Center Panel */\n#md3e-studio-panel {\n  position: fixed;\n  top: 62px;\n  right: 16px;\n  width: 416px;\n  max-width: calc(100vw - 32px);\n  max-height: calc(100vh - 110px);\n  z-index: 99999;\n  display: flex;\n  flex-direction: column;\n  border-radius: 20px;\n  background: linear-gradient(\n    155deg,\n    rgba(var(--md3e-surface-high-rgb), 0.80) 0%,\n    rgba(var(--md3e-surface-rgb), 0.74) 58%,\n    rgba(var(--md3e-surface-lowest-rgb), 0.82) 100%\n  );\n  -webkit-backdrop-filter: blur(24px) saturate(1.42);\n  backdrop-filter: blur(24px) saturate(1.42);\n  border: 1px solid rgba(var(--md3e-specular-rgb), 0.14);\n  box-shadow:\n    inset 0 1px 0 rgba(var(--md3e-specular-rgb), 0.18),\n    0 20px 52px -12px rgba(0, 0, 0, 0.50);\n  color: var(--md3e-on-surface);\n  font-family: \"Segoe UI Variable Text\", \"Segoe UI\", \"Microsoft YaHei UI\", \"Microsoft JhengHei\", system-ui, sans-serif;\n  overflow: hidden;\n  contain: layout paint style;\n  -webkit-app-region: no-drag;\n  opacity: 0;\n  pointer-events: none;\n  transform: translate3d(0, -8px, 0) scale(0.97);\n  transform-origin: top right;\n  transition: opacity 200ms var(--md3e-ease-effects), transform 280ms var(--md3e-ease-spring);\n}\n\n#md3e-studio-panel:not(.is-open) {\n  -webkit-backdrop-filter: none !important;\n  backdrop-filter: none !important;\n}\n\n#md3e-studio-panel * {\n  box-sizing: border-box;\n}\n\n#md3e-studio-panel.is-open {\n  opacity: 1;\n  pointer-events: auto;\n  transform: translate3d(0, 0, 0) scale(1);\n}\n\n/* Vinyl Stage Ambient Adaptation (Dark) */\nbody:not(.md3e-light).md3e-vinyl-open #md3e-studio-panel,\nbody:not(.md3e-light).vinyl-mode #md3e-studio-panel {\n  background:\n    linear-gradient(180deg, rgba(255, 255, 255, 0.06) 0%, rgba(255, 255, 255, 0.015) 100%),\n    linear-gradient(155deg, rgba(var(--md3e-surface-high-rgb), 0.66) 0%, rgba(var(--md3e-surface-rgb), 0.58) 100%);\n  -webkit-backdrop-filter: blur(20px) saturate(1.32);\n  backdrop-filter: blur(20px) saturate(1.32);\n  border-color: rgba(255, 255, 255, 0.15);\n  box-shadow:\n    inset 0 1px 0 rgba(255, 255, 255, 0.16),\n    0 22px 54px -14px rgba(0, 0, 0, 0.44);\n}\n\n/* Header */\n.md3e-studio-header {\n  display: flex;\n  align-items: center;\n  justify-content: space-between;\n  padding: 14px 16px 12px;\n  border-bottom: 1px solid rgba(var(--md3e-specular-rgb), 0.08);\n  flex-shrink: 0;\n}\n\n.md3e-studio-brand {\n  display: flex;\n  align-items: center;\n  gap: 10px;\n}\n\n.md3e-studio-logo {\n  width: 32px;\n  height: 32px;\n  border-radius: 10px;\n  background: rgba(var(--md3e-primary-rgb), 0.14);\n  border: 1px solid rgba(var(--md3e-primary-rgb), 0.24);\n  color: rgb(var(--md3e-primary-rgb));\n  display: flex;\n  align-items: center;\n  justify-content: center;\n  flex-shrink: 0;\n}\n\n.md3e-studio-logo svg {\n  width: 17px;\n  height: 17px;\n  display: block;\n}\n\n.md3e-studio-title {\n  font-size: 15px;\n  font-weight: 600;\n  letter-spacing: 0.01em;\n  line-height: 1.25;\n}\n\n.md3e-studio-subtitle {\n  font-size: 11px;\n  color: rgba(var(--md3e-on-surface-muted-rgb), 0.72);\n  margin-top: 2px;\n}\n\n.md3e-studio-header-actions {\n  display: flex;\n  align-items: center;\n  gap: 4px;\n}\n\n.md3e-icon-btn {\n  width: 28px;\n  height: 28px;\n  border-radius: 8px;\n  border: 1px solid transparent;\n  background: transparent;\n  color: rgba(var(--md3e-on-surface-rgb), 0.82);\n  display: inline-flex;\n  align-items: center;\n  justify-content: center;\n  cursor: pointer;\n  padding: 0;\n  transition: transform 200ms var(--md3e-ease-spring-fast), background-color 160ms ease, color 160ms ease;\n}\n\n.md3e-icon-btn:hover {\n  background: rgba(var(--md3e-specular-rgb), 0.09);\n  color: var(--md3e-on-surface);\n}\n\n.md3e-icon-btn:active {\n  transform: scale(0.92);\n}\n\n/* Inset Segmented Tabs */\n.md3e-studio-tabs {\n  display: grid;\n  grid-template-columns: repeat(4, 1fr);\n  gap: 4px;\n  margin: 10px 16px 2px;\n  padding: 3px;\n  border-radius: 12px;\n  background: rgba(var(--md3e-specular-rgb), 0.06);\n  border: 1px solid rgba(var(--md3e-specular-rgb), 0.08);\n  flex-shrink: 0;\n}\n\n.md3e-tab-btn {\n  border: 1px solid transparent;\n  background: transparent;\n  color: rgba(var(--md3e-on-surface-muted-rgb), 0.84);\n  font-size: 12px;\n  font-weight: 500;\n  padding: 6px 6px;\n  border-radius: 9px;\n  cursor: pointer;\n  transition:\n    background-color 180ms ease,\n    border-color 180ms ease,\n    color 180ms ease,\n    box-shadow 180ms ease;\n}\n\n.md3e-tab-btn:hover:not(.is-active) {\n  background: rgba(var(--md3e-specular-rgb), 0.06);\n  color: var(--md3e-on-surface);\n}\n\n.md3e-tab-btn.is-active {\n  background: rgba(var(--md3e-specular-rgb), 0.14);\n  color: var(--md3e-on-surface);\n  font-weight: 600;\n  border-color: rgba(var(--md3e-specular-rgb), 0.12);\n  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.18);\n}\n\n/* Scrollable Body */\n.md3e-studio-body {\n  padding: 12px 16px 16px;\n  overflow-y: auto;\n  overflow-x: hidden;\n  flex: 1;\n}\n\n.md3e-studio-body::-webkit-scrollbar {\n  width: 6px;\n}\n\n.md3e-studio-body::-webkit-scrollbar-thumb {\n  border-radius: 999px;\n  background: rgba(var(--md3e-specular-rgb), 0.16);\n}\n\n.md3e-studio-body::-webkit-scrollbar-thumb:hover {\n  background: rgba(var(--md3e-specular-rgb), 0.28);\n}\n\n.md3e-tab-pane {\n  display: none;\n}\n\n.md3e-tab-pane.is-active {\n  display: block;\n  animation: md3e-card-enter 260ms var(--md3e-ease-spring) both;\n}\n\n/* Conflict Warning Banner */\n.md3e-banner-warn {\n  display: flex;\n  align-items: flex-start;\n  gap: 9px;\n  padding: 10px 12px;\n  margin-bottom: 10px;\n  border-radius: 12px;\n  background: rgba(245, 158, 11, 0.12);\n  border: 1px solid rgba(245, 158, 11, 0.30);\n  font-size: 12px;\n  line-height: 1.5;\n  color: var(--md3e-on-surface);\n}\n\n.md3e-banner-warn-icon {\n  flex-shrink: 0;\n  margin-top: 2px;\n  color: #f59e0b;\n}\n\n/* Section Card */\n.md3e-card {\n  background: rgba(var(--md3e-specular-rgb), 0.045);\n  border: 1px solid rgba(var(--md3e-specular-rgb), 0.09);\n  border-radius: 14px;\n  padding: 13px 14px;\n  margin-bottom: 10px;\n}\n\n.md3e-card:last-child {\n  margin-bottom: 0;\n}\n\n.md3e-card-title {\n  font-size: 12px;\n  font-weight: 600;\n  letter-spacing: 0.02em;\n  color: rgba(var(--md3e-on-surface-rgb), 0.78);\n  margin-bottom: 10px;\n  display: flex;\n  align-items: center;\n  justify-content: space-between;\n  gap: 8px;\n}\n\n.md3e-section-reset {\n  display: inline-flex;\n  align-items: center;\n  gap: 4px;\n  padding: 2px 8px;\n  border-radius: 6px;\n  border: 1px solid rgba(var(--md3e-specular-rgb), 0.10);\n  background: rgba(var(--md3e-specular-rgb), 0.04);\n  color: rgba(var(--md3e-on-surface-muted-rgb), 0.80);\n  font-size: 11px;\n  font-weight: 500;\n  line-height: 1.4;\n  cursor: pointer;\n  flex-shrink: 0;\n  transition: background-color 160ms ease, border-color 160ms ease, color 160ms ease, transform 160ms var(--md3e-ease-spring-fast);\n}\n\n.md3e-section-reset:hover {\n  background: rgba(var(--md3e-specular-rgb), 0.11);\n  border-color: rgba(var(--md3e-specular-rgb), 0.20);\n  color: var(--md3e-on-surface);\n}\n\n.md3e-section-reset:active {\n  transform: scale(0.94);\n}\n\n.md3e-slider-group {\n  margin-top: 11px;\n  transition: opacity 180ms ease;\n}\n\n.md3e-slider-group.is-disabled {\n  opacity: 0.45;\n  pointer-events: none;\n}\n\n.md3e-subpanel {\n  margin-top: 10px;\n}\n\n.md3e-subpanel.is-hidden {\n  display: none;\n}\n\n.md3e-field-block {\n  margin: 10px 0 11px;\n}\n\n.md3e-field-block:last-child {\n  margin-bottom: 0;\n}\n\n.md3e-field-label {\n  font-size: 12px;\n  color: rgba(var(--md3e-on-surface-muted-rgb), 0.82);\n  margin-bottom: 6px;\n}\n\n/* Live Wallpaper + Scrim Preview Box */\n.md3e-bg-preview-box {\n  position: relative;\n  height: 108px;\n  border-radius: 14px;\n  overflow: hidden;\n  border: 1px solid rgba(var(--md3e-specular-rgb), 0.14);\n  margin-bottom: 10px;\n  background: rgb(var(--md3e-surface-lowest-rgb));\n}\n\n.md3e-bg-preview-img {\n  position: absolute;\n  inset: 0;\n  background-size: cover;\n  background-position: center;\n  filter: blur(var(--md3e-bg-blur)) brightness(var(--md3e-bg-brightness)) saturate(var(--md3e-bg-saturate));\n  transform: scale(1.12);\n}\n\n.md3e-bg-preview-scrim {\n  position: absolute;\n  inset: 0;\n}\n\n.md3e-bg-preview-mock {\n  position: relative;\n  z-index: 2;\n  height: 100%;\n  padding: 10px;\n  display: flex;\n  align-items: flex-end;\n  justify-content: space-between;\n}\n\n.md3e-bg-preview-chip {\n  padding: 4px 10px;\n  border-radius: 999px;\n  background: rgba(var(--md3e-surface-high-rgb), 0.68);\n  -webkit-backdrop-filter: blur(12px);\n  backdrop-filter: blur(12px);\n  border: 1px solid rgba(var(--md3e-specular-rgb), 0.16);\n  font-size: 11px;\n  font-weight: 500;\n  color: var(--md3e-on-surface);\n}\n\n/* Dropzone & Gallery */\n.md3e-dropzone {\n  border: 1px dashed rgba(var(--md3e-primary-rgb), 0.38);\n  border-radius: 11px;\n  padding: 13px 12px;\n  text-align: center;\n  cursor: pointer;\n  background: rgba(var(--md3e-primary-rgb), 0.05);\n  transition: background-color 180ms ease, border-color 180ms ease;\n}\n\n.md3e-dropzone:hover,\n.md3e-dropzone.is-dragover {\n  background: rgba(var(--md3e-primary-rgb), 0.12);\n  border-color: rgba(var(--md3e-primary-rgb), 0.68);\n}\n\n.md3e-dropzone-title {\n  font-size: 12.5px;\n  font-weight: 600;\n}\n\n.md3e-dropzone-hint {\n  font-size: 11px;\n  color: rgba(var(--md3e-on-surface-muted-rgb), 0.76);\n  margin-top: 3px;\n}\n\n.md3e-gallery-grid {\n  display: grid;\n  grid-template-columns: repeat(3, 1fr);\n  gap: 8px;\n  margin-top: 8px;\n}\n\n.md3e-gallery-empty {\n  grid-column: 1 / -1;\n  font-size: 11.5px;\n  color: rgba(var(--md3e-on-surface-muted-rgb), 0.70);\n  padding: 2px 0;\n}\n\n.md3e-gallery-item {\n  position: relative;\n  height: 58px;\n  border-radius: 9px;\n  overflow: hidden;\n  border: 1.5px solid rgba(var(--md3e-specular-rgb), 0.14);\n  cursor: pointer;\n  background-size: cover;\n  background-position: center;\n  transition: transform 200ms var(--md3e-ease-spring-fast), border-color 180ms ease, box-shadow 180ms ease;\n}\n\n.md3e-gallery-item:hover {\n  transform: scale(1.03);\n}\n\n.md3e-gallery-item.is-active {\n  border-color: rgb(var(--md3e-primary-rgb));\n  box-shadow: 0 0 0 2px rgba(var(--md3e-primary-rgb), 0.28);\n}\n\n.md3e-gallery-del {\n  position: absolute;\n  top: 4px;\n  right: 4px;\n  width: 18px;\n  height: 18px;\n  border-radius: 50%;\n  border: none;\n  background: rgba(0, 0, 0, 0.64);\n  color: #fff;\n  font-size: 11px;\n  line-height: 18px;\n  text-align: center;\n  cursor: pointer;\n  opacity: 0;\n  transition: opacity 160ms ease, background-color 160ms ease;\n}\n\n.md3e-gallery-item:hover .md3e-gallery-del {\n  opacity: 1;\n}\n\n.md3e-gallery-del:hover {\n  background: #dc2626;\n}\n\n/* Compact Segmented Control */\n.md3e-seg-row {\n  display: flex;\n  gap: 3px;\n  padding: 3px;\n  border-radius: 10px;\n  background: rgba(var(--md3e-specular-rgb), 0.045);\n  border: 1px solid rgba(var(--md3e-specular-rgb), 0.07);\n}\n\n.md3e-seg-btn {\n  flex: 1;\n  min-width: 0;\n  padding: 6px 8px;\n  border-radius: 7px;\n  border: 1px solid transparent;\n  background: transparent;\n  color: rgba(var(--md3e-on-surface-muted-rgb), 0.86);\n  font-size: 12px;\n  font-weight: 500;\n  cursor: pointer;\n  text-align: center;\n  white-space: nowrap;\n  transition: background-color 160ms ease, border-color 160ms ease, color 160ms ease;\n}\n\n.md3e-seg-btn:hover:not(.is-active) {\n  background: rgba(var(--md3e-specular-rgb), 0.07);\n  color: var(--md3e-on-surface);\n}\n\n.md3e-seg-btn.is-active {\n  background: rgba(var(--md3e-primary-rgb), 0.20);\n  border-color: rgba(var(--md3e-primary-rgb), 0.38);\n  color: var(--md3e-on-surface);\n  font-weight: 600;\n}\n\n/* Sleek Range Slider */\n.md3e-slider-row {\n  margin-bottom: 11px;\n}\n\n.md3e-slider-row:last-child {\n  margin-bottom: 0;\n}\n\n.md3e-slider-head {\n  display: flex;\n  justify-content: space-between;\n  align-items: center;\n  font-size: 12.5px;\n  margin-bottom: 6px;\n}\n\n.md3e-slider-val {\n  font-size: 11px;\n  font-weight: 600;\n  padding: 2px 7px;\n  border-radius: 6px;\n  background: rgba(var(--md3e-specular-rgb), 0.08);\n  color: rgba(var(--md3e-on-surface-rgb), 0.92);\n  font-variant-numeric: tabular-nums;\n}\n\n.md3e-range {\n  -webkit-appearance: none;\n  appearance: none;\n  width: 100%;\n  height: 4px;\n  border-radius: 999px;\n  background: linear-gradient(\n    to right,\n    rgb(var(--md3e-primary-rgb)) 0%,\n    rgb(var(--md3e-primary-rgb)) var(--md3e-pct, 50%),\n    rgba(var(--md3e-specular-rgb), 0.16) var(--md3e-pct, 50%),\n    rgba(var(--md3e-specular-rgb), 0.16) 100%\n  );\n  outline: none;\n  cursor: pointer;\n}\n\n.md3e-range::-webkit-slider-thumb {\n  -webkit-appearance: none;\n  appearance: none;\n  width: 14px;\n  height: 14px;\n  border-radius: 50%;\n  background: #ffffff;\n  border: 2px solid rgb(var(--md3e-primary-rgb));\n  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.35);\n  cursor: pointer;\n  transition: transform 180ms var(--md3e-ease-spring);\n}\n\n.md3e-range::-webkit-slider-thumb:hover {\n  transform: scale(1.16);\n}\n\n/* Hairline-Divided Switch Rows */\n.md3e-switch-list {\n  display: flex;\n  flex-direction: column;\n}\n\n.md3e-switch-row {\n  display: flex;\n  align-items: center;\n  justify-content: space-between;\n  padding: 8px 0;\n  gap: 12px;\n}\n\n.md3e-switch-row + .md3e-switch-row {\n  border-top: 1px solid rgba(var(--md3e-specular-rgb), 0.07);\n}\n\n.md3e-switch-row:first-child {\n  padding-top: 2px;\n}\n\n.md3e-switch-row:last-child {\n  padding-bottom: 2px;\n}\n\n.md3e-switch-label {\n  font-size: 12.5px;\n  font-weight: 500;\n}\n\n.md3e-switch-desc {\n  font-size: 11px;\n  color: rgba(var(--md3e-on-surface-muted-rgb), 0.72);\n  margin-top: 2px;\n  line-height: 1.35;\n}\n\n.md3e-switch {\n  -webkit-appearance: none;\n  appearance: none;\n  position: relative;\n  width: 38px;\n  height: 22px;\n  border-radius: 999px;\n  background: rgba(var(--md3e-specular-rgb), 0.16);\n  border: 1px solid rgba(var(--md3e-specular-rgb), 0.18);\n  cursor: pointer;\n  flex-shrink: 0;\n  outline: none;\n  transition: background-color 180ms ease, border-color 180ms ease;\n}\n\n.md3e-switch::after {\n  content: \"\";\n  position: absolute;\n  top: 2px;\n  left: 2px;\n  width: 16px;\n  height: 16px;\n  border-radius: 50%;\n  background: rgba(var(--md3e-on-surface-rgb), 0.90);\n  transition: transform 240ms var(--md3e-ease-spring), background-color 180ms ease;\n}\n\n.md3e-switch:checked {\n  background: rgb(var(--md3e-primary-rgb));\n  border-color: rgb(var(--md3e-primary-rgb));\n}\n\n.md3e-switch:checked::after {\n  transform: translateX(16px);\n  background: var(--md3e-on-primary);\n}\n\n/* Preset Color Grid & Custom Color Row */\n.md3e-preset-grid {\n  display: grid;\n  grid-template-columns: repeat(4, 1fr);\n  gap: 7px;\n}\n\n.md3e-preset-card {\n  position: relative;\n  border-radius: 10px;\n  padding: 8px 6px;\n  border: 1px solid rgba(var(--md3e-specular-rgb), 0.10);\n  background: rgba(var(--md3e-specular-rgb), 0.04);\n  cursor: pointer;\n  display: flex;\n  flex-direction: column;\n  align-items: center;\n  gap: 6px;\n  transition: transform 200ms var(--md3e-ease-spring-fast), border-color 160ms ease, background-color 160ms ease;\n}\n\n.md3e-preset-card:hover {\n  transform: translateY(-1px);\n  background: rgba(var(--md3e-specular-rgb), 0.09);\n}\n\n.md3e-preset-card.is-active {\n  border-color: rgba(var(--md3e-primary-rgb), 0.65);\n  background: rgba(var(--md3e-primary-rgb), 0.16);\n}\n\n.md3e-preset-swatch {\n  width: 24px;\n  height: 24px;\n  border-radius: 50%;\n  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.28), inset 0 1px 0 rgba(255, 255, 255, 0.35);\n}\n\n.md3e-preset-name {\n  font-size: 11px;\n  font-weight: 500;\n  text-align: center;\n  color: var(--md3e-on-surface);\n}\n\n.md3e-color-picker-row {\n  margin-top: 10px;\n  padding: 8px 10px;\n  border-radius: 10px;\n  border: 1px solid rgba(var(--md3e-specular-rgb), 0.08);\n  background: rgba(var(--md3e-specular-rgb), 0.035);\n  display: flex;\n  align-items: center;\n  justify-content: space-between;\n  transition: border-color 180ms ease, background-color 180ms ease;\n}\n\n.md3e-color-picker-row.is-active {\n  border-color: rgba(var(--md3e-primary-rgb), 0.45);\n  background: rgba(var(--md3e-primary-rgb), 0.10);\n}\n\n.md3e-color-picker-label {\n  font-size: 12px;\n  font-weight: 500;\n}\n\n.md3e-color-picker-controls {\n  display: flex;\n  align-items: center;\n  gap: 8px;\n}\n\n.md3e-color-input {\n  width: 28px;\n  height: 22px;\n  padding: 0;\n  border: 1px solid rgba(var(--md3e-specular-rgb), 0.22);\n  border-radius: 6px;\n  background: transparent;\n  cursor: pointer;\n  overflow: hidden;\n}\n\n.md3e-color-input::-webkit-color-swatch-wrapper {\n  padding: 0;\n}\n\n.md3e-color-input::-webkit-color-swatch {\n  border: none;\n  border-radius: 5px;\n}\n\n.md3e-color-hex {\n  font-size: 11.5px;\n  color: rgba(var(--md3e-on-surface-muted-rgb), 0.82);\n  font-family: ui-monospace, SFMono-Regular, Consolas, monospace;\n}\n\n/* Text Input & Action Buttons */\n.md3e-input-row {\n  display: flex;\n  gap: 6px;\n}\n\n.md3e-action-row {\n  display: grid;\n  grid-template-columns: repeat(2, 1fr);\n  gap: 8px;\n}\n\n.md3e-input {\n  flex: 1;\n  min-width: 0;\n  padding: 7px 11px;\n  border-radius: 9px;\n  border: 1px solid rgba(var(--md3e-specular-rgb), 0.14);\n  background: rgba(var(--md3e-surface-lowest-rgb), 0.42);\n  color: var(--md3e-on-surface);\n  font-size: 12px;\n  outline: none;\n  transition: border-color 160ms ease;\n}\n\n.md3e-input:focus {\n  border-color: rgba(var(--md3e-primary-rgb), 0.72);\n}\n\n.md3e-btn {\n  padding: 7px 14px;\n  border-radius: 9px;\n  border: 1px solid rgba(var(--md3e-specular-rgb), 0.14);\n  background: rgba(var(--md3e-specular-rgb), 0.08);\n  color: var(--md3e-on-surface);\n  font-size: 12px;\n  font-weight: 500;\n  cursor: pointer;\n  text-align: center;\n  white-space: nowrap;\n  transition: transform 180ms var(--md3e-ease-spring-fast), background-color 160ms ease, border-color 160ms ease;\n}\n\n.md3e-btn:hover {\n  background: rgba(var(--md3e-specular-rgb), 0.14);\n}\n\n.md3e-btn:active {\n  transform: scale(0.96);\n}\n\n.md3e-btn-primary {\n  background: rgb(var(--md3e-primary-rgb));\n  color: var(--md3e-on-primary);\n  border-color: transparent;\n  font-weight: 600;\n}\n\n.md3e-btn-primary:hover {\n  background: rgba(var(--md3e-primary-rgb), 0.88);\n}\n\n/* Floating Glass Toast */\n#md3e-toast {\n  position: fixed;\n  left: 50%;\n  bottom: 108px;\n  transform: translate3d(-50%, 10px, 0) scale(0.96);\n  z-index: 100000;\n  padding: 9px 18px;\n  border-radius: 999px;\n  background: rgba(var(--md3e-surface-high-rgb), 0.86);\n  -webkit-backdrop-filter: blur(18px) saturate(1.4);\n  backdrop-filter: blur(18px) saturate(1.4);\n  border: 1px solid rgba(var(--md3e-specular-rgb), 0.18);\n  box-shadow: 0 10px 28px rgba(0, 0, 0, 0.36);\n  color: var(--md3e-on-surface);\n  font-size: 12.5px;\n  font-weight: 500;\n  pointer-events: none;\n  opacity: 0;\n  transition: opacity 180ms ease, transform 240ms var(--md3e-ease-spring), visibility 0ms linear 180ms;\n}\n\n#md3e-toast.is-visible {\n  visibility: visible;\n  opacity: 1;\n  transform: translate3d(-50%, 0, 0) scale(1);\n  transition: opacity 180ms ease, transform 240ms var(--md3e-ease-spring), visibility 0ms;\n}\n\n#md3e-toast:not(.is-visible) {\n  visibility: hidden;\n  -webkit-backdrop-filter: none !important;\n  backdrop-filter: none !important;\n}\n\n/* Light Mode Parity */\nbody.md3e-light #md3e-studio-panel {\n  background: linear-gradient(\n    155deg,\n    rgba(var(--md3e-surface-high-rgb), 0.88) 0%,\n    rgba(var(--md3e-surface-rgb), 0.84) 60%,\n    rgba(var(--md3e-surface-lowest-rgb), 0.90) 100%\n  );\n  border-color: rgba(15, 23, 42, 0.12);\n  box-shadow:\n    inset 0 1px 0 rgba(255, 255, 255, 0.80),\n    0 20px 48px -12px rgba(15, 23, 42, 0.22);\n}\n\nbody.md3e-light .md3e-studio-header {\n  border-bottom-color: rgba(15, 23, 42, 0.08);\n}\n\nbody.md3e-light .md3e-studio-tabs {\n  background: rgba(15, 23, 42, 0.05);\n  border-color: rgba(15, 23, 42, 0.07);\n}\n\nbody.md3e-light .md3e-tab-btn.is-active {\n  background: rgba(255, 255, 255, 0.86);\n  border-color: rgba(15, 23, 42, 0.08);\n  box-shadow: 0 1px 4px rgba(15, 23, 42, 0.10);\n}\n\nbody.md3e-light .md3e-card {\n  background: rgba(255, 255, 255, 0.44);\n  border-color: rgba(15, 23, 42, 0.08);\n}\n\nbody.md3e-light .md3e-section-reset {\n  border-color: rgba(15, 23, 42, 0.10);\n  background: rgba(15, 23, 42, 0.04);\n  color: rgba(15, 23, 42, 0.68);\n}\n\nbody.md3e-light .md3e-section-reset:hover {\n  border-color: rgba(15, 23, 42, 0.18);\n  background: rgba(15, 23, 42, 0.09);\n  color: rgba(15, 23, 42, 0.94);\n}\n\nbody.md3e-light .md3e-bg-preview-box {\n  border-color: rgba(15, 23, 42, 0.12);\n}\n\nbody.md3e-light .md3e-bg-preview-chip {\n  background: rgba(255, 255, 255, 0.78);\n  border-color: rgba(15, 23, 42, 0.10);\n}\n\nbody.md3e-light .md3e-seg-row {\n  background: rgba(15, 23, 42, 0.045);\n  border-color: rgba(15, 23, 42, 0.07);\n}\n\nbody.md3e-light .md3e-seg-btn.is-active {\n  background: rgba(var(--md3e-primary-rgb), 0.14);\n  border-color: rgba(var(--md3e-primary-rgb), 0.34);\n}\n\nbody.md3e-light .md3e-input {\n  background: rgba(255, 255, 255, 0.72);\n  border-color: rgba(15, 23, 42, 0.14);\n}\n\nbody.md3e-light .md3e-slider-val {\n  background: rgba(15, 23, 42, 0.06);\n}\n\nbody.md3e-light .md3e-range {\n  background: linear-gradient(\n    to right,\n    rgb(var(--md3e-primary-rgb)) 0%,\n    rgb(var(--md3e-primary-rgb)) var(--md3e-pct, 50%),\n    rgba(15, 23, 42, 0.14) var(--md3e-pct, 50%),\n    rgba(15, 23, 42, 0.14) 100%\n  );\n}\n\nbody.md3e-light .md3e-switch:not(:checked) {\n  background: rgba(15, 23, 42, 0.16);\n  border-color: rgba(15, 23, 42, 0.14);\n}\n\nbody.md3e-light .md3e-switch:checked {\n  background: rgb(var(--md3e-primary-rgb));\n  border-color: rgb(var(--md3e-primary-rgb));\n}\n\nbody.md3e-light .md3e-switch::after {\n  background: #ffffff;\n  box-shadow: 0 1px 3px rgba(15, 23, 42, 0.22);\n}\n\nbody.md3e-light .md3e-switch:checked::after {\n  background: var(--md3e-on-primary);\n}\n\nbody.md3e-light .md3e-preset-card:not(.is-active) {\n  background: rgba(255, 255, 255, 0.42);\n  border-color: rgba(15, 23, 42, 0.08);\n}\n\nbody.md3e-light .md3e-color-picker-row:not(.is-active) {\n  background: rgba(255, 255, 255, 0.42);\n  border-color: rgba(15, 23, 42, 0.08);\n}\n\nbody.md3e-light .md3e-btn {\n  background: rgba(15, 23, 42, 0.06);\n  border-color: rgba(15, 23, 42, 0.12);\n}\n\nbody.md3e-light .md3e-btn-primary {\n  background: rgb(var(--md3e-primary-rgb));\n  border-color: transparent;\n}\n\nbody.md3e-light #md3e-toast {\n  background: rgba(255, 255, 255, 0.90);\n  border-color: rgba(15, 23, 42, 0.12);\n  box-shadow: 0 10px 28px rgba(15, 23, 42, 0.16);\n}\n\n/* Perf-Boost (Balanced) iGPU blur tuning & strip nested header double-blur */\nbody.md3e-perf-boost:not(.md3e-glass-deep-frost):not(.md3e-glass-ultra-fast) #md3e-studio-panel {\n  -webkit-backdrop-filter: blur(12px) saturate(1.36);\n  backdrop-filter: blur(12px) saturate(1.36);\n}\n\nbody.md3e-perf-boost.md3e-vinyl-open:not(.md3e-glass-deep-frost):not(.md3e-glass-ultra-fast) #md3e-studio-panel,\nbody.md3e-perf-boost.vinyl-mode:not(.md3e-glass-deep-frost):not(.md3e-glass-ultra-fast) #md3e-studio-panel {\n  -webkit-backdrop-filter: none;\n  backdrop-filter: none;\n  background: linear-gradient(\n    160deg,\n    rgba(var(--md3e-surface-high-rgb), 0.88) 0%,\n    rgba(var(--md3e-surface-rgb), 0.82) 55%,\n    rgba(var(--md3e-surface-lowest-rgb), 0.90) 100%\n  );\n}\n\n/* Native special-bg themes: disable live Control Center backdrop-filter over 60FPS WebGL/Canvas */\nbody.md3e-player-native-bg-yield.md3e-vinyl-open #md3e-studio-panel,\nbody.md3e-player-native-bg-yield.vinyl-mode #md3e-studio-panel {\n  -webkit-backdrop-filter: none !important;\n  backdrop-filter: none !important;\n  background: linear-gradient(\n    160deg,\n    rgba(var(--md3e-surface-high-rgb), 0.90) 0%,\n    rgba(var(--md3e-surface-rgb), 0.86) 55%,\n    rgba(var(--md3e-surface-lowest-rgb), 0.92) 100%\n  ) !important;\n}\n\nbody.md3e-light.md3e-player-native-bg-yield.md3e-vinyl-open #md3e-studio-panel,\nbody.md3e-light.md3e-player-native-bg-yield.vinyl-mode #md3e-studio-panel {\n  background: linear-gradient(\n    160deg,\n    rgba(248, 250, 255, 0.94) 0%,\n    rgba(240, 244, 252, 0.92) 100%\n  ) !important;\n}\n\nbody.md3e-perf-boost:not(.md3e-glass-deep-frost):not(.md3e-glass-ultra-fast) .md3e-studio-header,\nbody.md3e-perf-boost:not(.md3e-glass-deep-frost):not(.md3e-glass-ultra-fast) .md3e-bg-preview-chip {\n  -webkit-backdrop-filter: none;\n  backdrop-filter: none;\n}\n\nbody.md3e-perf-boost:not(.md3e-glass-deep-frost):not(.md3e-glass-ultra-fast) #md3e-toast {\n  -webkit-backdrop-filter: blur(10px) saturate(1.32);\n  backdrop-filter: blur(10px) saturate(1.32);\n}\n\n/* Ultra-Fast Glass Mode (Zero Backdrop Blur) */\nbody.md3e-glass-ultra-fast #md3e-studio-panel {\n  -webkit-backdrop-filter: none;\n  backdrop-filter: none;\n  background: rgba(var(--md3e-surface-rgb), 0.94);\n}\n\nbody.md3e-glass-ultra-fast .md3e-bg-preview-chip,\nbody.md3e-glass-ultra-fast #md3e-toast {\n  -webkit-backdrop-filter: none;\n  backdrop-filter: none;\n  background: rgba(var(--md3e-surface-high-rgb), 0.94);\n}\n\nbody.md3e-light.md3e-glass-ultra-fast #md3e-studio-panel,\nbody.md3e-light.md3e-glass-ultra-fast #md3e-toast {\n  background: rgba(248, 250, 255, 0.96);\n}\n";
   var lastWallpaperRgb = null;
   var lastMenuSyncKey = '';
   var lastMenuSyncRgb = null;
@@ -12006,12 +15392,17 @@ MD3E.StudioUI = (function () {
   }
 
   function detectEcosystemFlags() {
-    var apb = Boolean(
-      (window.__advancedPlayBar && window.__advancedPlayBar.state && window.__advancedPlayBar.state.barEnabled) ||
-      document.getElementById('apb-style') ||
-      document.querySelector('.apb-blur-host') ||
-      (typeof loadedPlugins !== 'undefined' && (loadedPlugins['advanced-playbar'] || loadedPlugins.AdvancedPlayBar))
-    );
+    // AdvancedPlayBar always injects #apb-style even when its bar is disabled;
+    // prefer its explicit barEnabled state when available before falling back to DOM probes.
+    var apbState = window.__advancedPlayBar && window.__advancedPlayBar.state;
+    var apbStyleEl = document.getElementById('apb-style');
+    var apb = apbState
+      ? Boolean(apbState.barEnabled)
+      : Boolean(
+          (apbStyleEl && apbStyleEl.textContent && apbStyleEl.textContent.trim()) ||
+          document.querySelector('.apb-blur-host') ||
+          (typeof loadedPlugins !== 'undefined' && (loadedPlugins['advanced-playbar'] || loadedPlugins.AdvancedPlayBar))
+        );
     document.body.classList.toggle('apb-active', apb);
 
     var rnp = Boolean(
@@ -12054,7 +15445,11 @@ MD3E.StudioUI = (function () {
   }
 
   function syncNativeSkinPacket(palette, cfg) {
-    if (!cfg.nativeMenuTint) return;
+    if (!cfg.nativeMenuTint || !cfg.playerCustomBg) return;
+    try {
+      var curTheme = typeof localStorage !== 'undefined' && localStorage.getItem('currentTheme');
+      if (curTheme && curTheme !== 'dark' && curTheme !== 'light' && curTheme !== 'red') return;
+    } catch (e) {}
     if (typeof channel === 'undefined' || !channel || typeof channel.call !== 'function') return;
     var key = palette.mode + ':' + palette.primary.join(',');
     if (key === lastMenuSyncKey) return;
@@ -12102,7 +15497,13 @@ MD3E.StudioUI = (function () {
     toggleBodyClassIfNeeded('md3e-sidebar-glass', isImageBg && activeSidebarOpacity > 0);
     toggleBodyClassIfNeeded('md3e-sidebar-tinted', activeSidebarOpacity > 0 || (cfg.sidebarBrightness != null ? cfg.sidebarBrightness : 100) !== 100);
     toggleBodyClassIfNeeded('md3e-lyric-blur-off', cfg.lyricBlur === false);
+    toggleBodyClassIfNeeded('md3e-lyric-shadow-off', cfg.lyricShadow === false);
     toggleBodyClassIfNeeded('md3e-aurora-dynamic', Boolean(cfg.auroraDynamic) && cfg.motionIntensity !== 'reduced');
+    toggleBodyClassIfNeeded('md3e-player-bg-native', cfg.playerCustomBg === false);
+    toggleBodyClassIfNeeded('md3e-audio-reactive', Boolean(cfg.bgAudioReactive) && cfg.motionIntensity !== 'reduced');
+    toggleBodyClassIfNeeded('md3e-lyric-duet-on', cfg.lyricDuetAlign !== false);
+    toggleBodyClassIfNeeded('md3e-lyric-bg-vocals-on', cfg.lyricBgVocals !== false);
+    toggleBodyClassIfNeeded('md3e-lyric-romaji-on', Boolean(cfg.lyricRomaji));
   }
 
   function applyPaletteOnly(cfg, tracker) {
@@ -12128,6 +15529,9 @@ MD3E.StudioUI = (function () {
     var palette = applyPaletteOnly(cfg, tracker);
     MD3E.BgManager.syncFromConfig(cfg, tracker.highResCover);
     MD3E.BgManager.syncPlayerStageBackground(tracker.highResCover, cfg, tracker.coverImgEl);
+    if (typeof MD3E.BgManager.syncAudioReactive === 'function') {
+      MD3E.BgManager.syncAudioReactive(cfg);
+    }
     MD3E.MotionEngine.syncBodyClasses(cfg);
     MD3E.MotionEngine.syncAppleMusicPlayer(tracker.highResCover);
     return palette;
@@ -12219,9 +15623,10 @@ MD3E.StudioUI = (function () {
 
     applyPaletteOnly(initCfg, MD3E.CoverTracker.getState());
 
-    var KEY_GROUP_AURORA = { auroraDynamic: 1, auroraSpeed: 1, auroraFps: 1, auroraBrightness: 1, auroraContrast: 1, playerBgBrightness: 1, playerBgContrast: 1, playerBgScrim: 1 };
+    var KEY_GROUP_AURORA = { auroraDynamic: 1, auroraSpeed: 1, auroraFps: 1, auroraBrightness: 1, auroraContrast: 1, playerCustomBg: 1, playerBgMode: 1, playerBgBrightness: 1, playerBgContrast: 1, playerBgScrim: 1, bgAudioReactive: 1, bgAudioIntensity: 1 };
+    var KEY_GROUP_STAGE_LYRIC = { lyricAmllTtml: 1, lyricDuetAlign: 1, lyricBgVocals: 1, lyricRomaji: 1 };
     var KEY_GROUP_MOTION = { enableRipple: 1, enableGlare: 1, enableSlidingPill: 1, enableFlowProgress: 1, enableShapeMorph: 1 };
-    var KEY_GROUP_FLAGS = { lyricBlur: 1, filmGrain: 1, hideLogo: 1, floatingPlaybar: 1 };
+    var KEY_GROUP_FLAGS = { lyricBlur: 1, lyricShadow: 1, filmGrain: 1, hideLogo: 1, floatingPlaybar: 1 };
     var KEY_GROUP_WP = { bgBlur: 1, bgScrimOpacity: 1, bgScrimStyle: 1, bgBrightness: 1, bgSaturate: 1, bgFit: 1, bgPosition: 1, bgKenBurns: 1, bgParallax: 1 };
     var KEY_GROUP_GLASS = { glassBlur: 1, glassOpacity: 1, glassRim: 1, glassTint: 1, glassQuality: 1, cornerStyle: 1, sidebarOpacity: 1, sidebarBrightness: 1, sidebarCustomOpacity: 1, perfBoost: 1 };
 
@@ -12247,8 +15652,23 @@ MD3E.StudioUI = (function () {
       if (keysSubsetOf(remaining, KEY_GROUP_AURORA)) {
         applyBodyConfigFlags(cfg);
         MD3E.BgManager.applyVisualFilters(cfg);
+        if (remaining.indexOf('playerCustomBg') !== -1 || remaining.indexOf('playerBgMode') !== -1) {
+          var trCur = MD3E.CoverTracker.getState();
+          MD3E.BgManager.syncPlayerStageBackground(trCur.highResCover, cfg, trCur.coverImgEl);
+        }
+        if (remaining.indexOf('bgAudioReactive') !== -1 && typeof MD3E.BgManager.syncAudioReactive === 'function') {
+          MD3E.BgManager.syncAudioReactive(cfg);
+        }
         MD3E.BgManager.syncAuroraAnimationState();
         MD3E.StudioUI.updatePreviewBox();
+        return;
+      }
+
+      if (keysSubsetOf(remaining, KEY_GROUP_STAGE_LYRIC)) {
+        applyBodyConfigFlags(cfg);
+        if (MD3E.LyricEngine && typeof MD3E.LyricEngine.onStageOptionsChange === 'function') {
+          MD3E.LyricEngine.onStageOptionsChange(cfg);
+        }
         return;
       }
 
@@ -12287,6 +15707,12 @@ MD3E.StudioUI = (function () {
         return;
       }
 
+      if (remaining.indexOf('appleMusicPlayer') !== -1 || remaining.indexOf('vinylGlass') !== -1) {
+        applyBodyConfigFlags(cfg);
+        MD3E.MotionEngine.syncBodyClasses(cfg);
+        MD3E.MotionEngine.syncAppleMusicPlayer(MD3E.CoverTracker.getState().highResCover);
+      }
+
       scheduleApplyThemeState();
     });
 
@@ -12301,6 +15727,8 @@ MD3E.StudioUI = (function () {
       if (MD3E.ContextMenu) MD3E.ContextMenu.start();
       var flags = detectEcosystemFlags();
       MD3E.StudioUI.start(flags);
+      var lateEcoTimer = setTimeout(detectEcosystemFlags, 1500);
+      if (lateEcoTimer && typeof lateEcoTimer.unref === 'function') lateEcoTimer.unref();
     }, 180);
 
     function syncVisibilityState() {
@@ -12349,7 +15777,7 @@ MD3E.StudioUI = (function () {
     } catch (e) {}
 
     window.__MD3E_GLASS__ = {
-      version: "1.0.0-pre-release",
+      version: "1.0.12",
       Config: MD3E.Config,
       I18n: MD3E.I18n,
       ColorEngine: MD3E.ColorEngine,
