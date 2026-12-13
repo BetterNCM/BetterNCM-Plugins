@@ -1,0 +1,14 @@
+{
+	"$schema": "https://raw.githubusercontent.com/BetterNCM/BetterNCM-Plugins/refs/heads/master/manifest-schema.json",
+	"manifest_version": 1,
+	"name": "设置保存修复",
+	"slug": "SettingsSaveFix",
+	"version": "1.0.1",
+	"author": "apoint123",
+	"description": "修复网易云音乐关闭时插件与客户端设置无法保存的问题",
+	"preview": "preview.png",
+	"ncm3-compatible": true,
+	"ncm-version-req": ">=2.10.2",
+	"betterncm_version": ">=1.0.0",
+	"native_plugin": "settings_save_fix.dll"
+}
