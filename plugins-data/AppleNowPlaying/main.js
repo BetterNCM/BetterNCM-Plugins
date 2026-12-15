@@ -551,7 +551,7 @@ const oldForms="䀋萬與兩竝乘亂龜豫爭亙亞佛假會傳體餘倂侠價�
  let nativeFetch=null;
  function endpoint(value){
   const url=new URL(value);
-  const allowed=(url.hostname==='c.y.qq.com'&&['/soso/fcgi-bin/client_search_cp','/lyric/fcgi-bin/fcg_query_lyric_new.fcg'].includes(url.pathname))||
+  const allowed=(url.hostname==='c.y.qq.com'&&['/soso/fcgi-bin/client_search_cp','/splcloud/fcgi-bin/smartbox_new.fcg','/lyric/fcgi-bin/fcg_query_lyric_new.fcg'].includes(url.pathname))||
    (url.hostname==='u.y.qq.com'&&url.pathname==='/cgi-bin/musicu.fcg');
   if(url.protocol!=='https:'||url.username||url.password||url.port||!allowed)throw Error('Unsupported lyric endpoint');
   return url;
@@ -609,23 +609,46 @@ const oldForms="䀋萬與兩竝乘亂龜豫爭亙亞佛假會傳體餘倂侠價�
   });
  }
  function createClient(request=requestPublicJSON){
+  function candidate(s){
+   return {
+    mid:String(s.songmid||s.mid||''),id:String(s.songid||s.id||''),title:s.songname||s.title||'',
+    artist:(s.singer||[]).map(a=>a.name).filter(Boolean).join(' / '),
+    album:s.albumname||s.album?.name||'',durationMs:Number(s.interval||0)*1000,
+   };
+  }
+  async function musicu(module,method,param,signal){
+   const data={comm:{ct:24,cv:0,platform:'yqq.json'},req_0:{module,method,param}};
+   return request('https://u.y.qq.com/cgi-bin/musicu.fcg?format=jsonp&data='+encodeURIComponent(JSON.stringify(data)),signal);
+  }
   async function search(query,signal){
    const url=new URL('https://c.y.qq.com/soso/fcgi-bin/client_search_cp');
    url.search=new URLSearchParams({format:'jsonp',w:query,p:'1',n:'30'}).toString();
    const data=await request(url.href,signal);
    if(data?.code!==0)return [];
-   return (data.data?.song?.list||[]).map(s=>({
-    mid:String(s.songmid||s.mid||''),id:String(s.songid||s.id||''),title:s.songname||s.title||'',
-    artist:(s.singer||[]).map(a=>a.name).filter(Boolean).join(' / '),
-    album:s.albumname||s.album?.name||'',durationMs:Number(s.interval||0)*1000,
-   })).filter(s=>s.mid||/^\d+$/.test(s.id));
+   return (data.data?.song?.list||[]).map(candidate).filter(s=>s.mid||/^\d+$/.test(s.id));
+  }
+  async function suggestions(title,signal){
+   const url=new URL('https://c.y.qq.com/splcloud/fcgi-bin/smartbox_new.fcg');
+   url.search=new URLSearchParams({format:'jsonp',key:title}).toString();
+   const data=await request(url.href,signal);
+   const items=data?.data?.song?.itemlist;
+   if(data?.code!==0||!Array.isArray(items)||signal.aborted)return [];
+   // Suggestions can name only the guest singer. Verify the full credits and duration.
+   const matches=items.filter(s=>/^\d+$/.test(s?.id)&&metadataSimilarity(title,s.name)===1).slice(0,3);
+   const details=await Promise.all(matches.map(async item=>{
+    const result=await musicu('music.pf_song_detail_svr','get_song_detail_yqq',{song_id:Number(item.id)},signal).catch(()=>null);
+    const s=result?.req_0?.data?.track_info;
+    if(result?.code===0&&result.req_0?.code===0&&String(s?.id)===String(item.id)&&
+       (!item.mid||s.mid===item.mid)&&Array.isArray(s.singer))return candidate(s);
+   }));
+   return details.filter(Boolean);
   }
   async function lyrics(item,signal){
    try{
     if(/^\d+$/.test(item.id)){
-     const data={comm:{ct:24,cv:0,platform:'yqq.json'},req_0:{module:'music.musichallSong.PlayLyricInfo',method:'GetPlayLyricInfo',param:{songMID:item.mid,songID:Number(item.id),crypt:1,qrc:1,roma:1,trans:1}}};
-     const url='https://u.y.qq.com/cgi-bin/musicu.fcg?format=jsonp&data='+encodeURIComponent(JSON.stringify(data));
-     const response=await request(url,signal),p=response?.req_0?.data;
+     const response=await musicu('music.musichallSong.PlayLyricInfo','GetPlayLyricInfo',
+      {songMID:item.mid,songID:Number(item.id),crypt:1,qrc:1,roma:1,trans:1},signal);
+     const p=response?.req_0?.data;
      if(response?.code===0&&response.req_0.code===0&&String(p?.songID)===item.id&&p.lyric){
       const decode=async raw=>{
        if(!raw||typeof raw!=='string')return '';
@@ -647,7 +670,7 @@ const oldForms="䀋萬與兩竝乘亂龜豫爭亙亞佛假會傳體餘倂侠價�
    if(p?.code!==0||!p.lyric||!/^\[\d+:\d+(?:\.\d+)?\]/m.test(p.lyric))return null;
    return {content:p.lyric,format:'lrc',translation:p.trans||'',romanization:'',candidate:item,url:'https://y.qq.com/n/ryqq/songDetail/'+encodeURIComponent(item.mid)};
   }
-  async function fetchLyrics(track,parentSignal){
+  async function fetchLyrics(track,parentSignal,acceptQrc){
    if(!track?.title||!track.artist||parentSignal?.aborted)return null;
    const controller=new AbortController(),cancel=()=>controller.abort();
    parentSignal?.addEventListener('abort',cancel,{once:true});
@@ -656,14 +679,21 @@ const oldForms="䀋萬與兩竝乘亂龜豫爭亙亞佛假會傳體餘倂侠價�
    const available=()=>parentSignal?.aborted?null:fallback;
    try{
     const seen=new Set();
-    for(const query of [[track.title,track.artist,track.album].filter(Boolean).join(' '),track.title]){
+    const title=metadataForms(track.title).pop()||track.title;
+    const full=()=>search([track.title,track.artist,track.album].filter(Boolean).join(' '),controller.signal);
+    const byTitle=()=>suggestions(title,controller.signal);
+    const lookups=title!==track.title?[byTitle,full]:[full,byTitle];
+    for(const lookup of [...lookups,()=>search(title,controller.signal)]){
      if(controller.signal.aborted)return available();
-     let items;try{items=await search(query,controller.signal)}catch{if(controller.signal.aborted)return available();continue}
+     let items;try{items=await lookup()}catch{if(controller.signal.aborted)return available();continue}
      for(const item of rankCandidates(items,track).slice(0,3)){
       const key=item.mid||item.id;if(seen.has(key))continue;seen.add(key);
       try{
        const p=await lyrics(item,controller.signal);
-       if(p&&!controller.signal.aborted){if(p.format==='qrc')return p;fallback=fallback||p}
+       if(p&&!controller.signal.aborted){
+        if(p.format==='qrc'&&(!acceptQrc||acceptQrc(p)))return p;
+        fallback=fallback||p;
+       }
       }catch{if(controller.signal.aborted)return available()}
      }
     }
@@ -4333,6 +4363,7 @@ window.AppleNowPlayingExtView = class {
 
   configure(prefs, reduced) {
     const p = this.player;
+    this.settled = false;
     p.setEnableBlur(!reduced && prefs.lyricBlur);
     if (p.getEnableScale() !== (!reduced && prefs.lyricScale)) p.setEnableScale(!reduced && prefs.lyricScale);
     this.reduced = reduced;
@@ -4478,6 +4509,12 @@ window.AppleNowPlayingExtView = class {
     if (!this.ensureLayout()) return;
     const ms = Math.max(0, Math.round(timeMs));
     const delta = this.lastFrame === undefined ? 0 : Math.max(0, now - this.lastFrame);
+    this.lastFrame = now;
+    // Allow a final frame for paused animation effects after a seek or layout change.
+    const still = !seek && rate === 0 && this.rate === 0 && ms === this.lastTime &&
+      !p.isManualScrolling && !p.movingLines.size && p.bottomLine.lineTransforms.posY.idle;
+    if (still && this.settled) return;
+    this.settled = still;
     const discontinuity = seek || this.lastTime === undefined ||
       Math.abs(ms - this.lastTime - delta * (this.rate || 0)) > 180;
     const transportChanged = this.rate !== rate;
@@ -4487,7 +4524,6 @@ window.AppleNowPlayingExtView = class {
     if (this.reduced && this.hotIndex !== p.scrollToIndex) p.calcLayout(true);
     this.hotIndex = p.scrollToIndex;
     p.update(Math.min(delta, 64));
-    this.lastFrame = now;
     this.lastTime = ms;
     this.syncReleases(ms, rate, discontinuity);
     for (const index of p.bufferedLines) {
@@ -4581,6 +4617,13 @@ window.AppleNowPlayingExtView = class {
     screen: '<path d="M14 3h7v7m0-7-7 7m-4 11H3v-7m0 7 7-7"/>',
     screenIn: '<path d="M20 10h-6V4m0 6 7-7M4 14h6v6m-7 1 7-7"/>',
     close: '<path d="m6 6 12 12M18 6 6 18"/>',
+    layout: '<rect x="3" y="4" width="18" height="16" rx="3"/><path d="M10 4v16"/>',
+    image: '<rect x="3" y="3" width="18" height="18" rx="4"/><circle cx="9" cy="9" r="2"/><path d="m4 18 5-5 3 3 5-6 4 5"/>',
+    motion: '<path d="M3 12h3l3-8 5 16 3-8h4"/>',
+    timing: '<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>',
+    experiment: '<path d="M9 3h6m-5 0v6L4 19q-1 2 2 2h12q3 0 2-2L14 9V3M7 14h10"/>',
+    reset: '<path d="M4 5v6h6M4 11a8 8 0 1 1 2 7"/>',
+    chevron: '<path d="m9 6 6 6-6 6"/>',
   };
 
   function icon(name) {
@@ -4602,10 +4645,7 @@ window.AppleNowPlayingExtView = class {
   const number = (value) => value == null || value === '' || !Number.isFinite(Number(value)) ? undefined : Number(value);
   const FONT_SIZE_STOPS = Object.freeze([.42, .56, .70, .84, .98, 1.12, 1.26]);
   const FONT_SIZE_BASE = Object.freeze({ width: 3.15, height: 5.2 });
-  const fontSizeScale = (value) => FONT_SIZE_STOPS[
-    clamp(Math.round(number(value) ?? 0), 0, FONT_SIZE_STOPS.length - 1)
-  ];
-  const lyricSpringSettings = Object.freeze({ duration: 560, dampingRatio: .83 });
+  const sizeSlider = { group: '歌词', min: 0, max: FONT_SIZE_STOPS.length - 1, step: 1 };
   const panelSpringSettings = Object.freeze({ duration: 520, dampingRatio: .78 });
   const lyricPanelFadeSettings = Object.freeze({ outDuration: 200, inDuration: 180, slideInDelay: 90 });
   const pageTransitionSettings = Object.freeze({
@@ -4630,15 +4670,14 @@ window.AppleNowPlayingExtView = class {
     { group: '歌词', key: 'lyricFade', label: '歌词渐隐', value: true },
     { group: '歌词', key: 'lyricScale', label: '歌词缩放', value: true },
     { group: '歌词', key: 'lyricBlur', label: '歌词模糊', value: true },
-    { group: '歌词', key: 'fontSize', label: '原文字号', value: 3,
-      min: 0, max: 6, step: 1 },
-    { group: '歌词', key: 'translationSize', label: '译文相对字号', value: 64, min: 40, max: 100, step: 2 },
-    { group: '歌词', key: 'romanSize', label: '罗马音相对字号', value: 64, min: 40, max: 100, step: 2 },
-    { group: '歌词', key: 'backgroundVocalSize', label: '背景歌词大小', value: 50, min: 30, max: 100, step: 2 },
-    { group: '歌词', key: 'duetSize', label: '对唱歌词大小', value: 75, min: 30, max: 100, step: 2 },
+    { ...sizeSlider, key: 'fontSize', label: '原文字号', value: 3, sizeVar: 'font-size' },
+    { ...sizeSlider, key: 'translationSize', label: '译文字号', value: 1, sizeVar: 'translation-size' },
+    { ...sizeSlider, key: 'romanSize', label: '罗马音字号', value: 1, sizeVar: 'roman-size' },
+    { ...sizeSlider, key: 'backgroundVocalSize', label: '背景歌词字号', value: 0, sizeVar: 'background-vocal-size' },
+    { ...sizeSlider, key: 'duetSize', label: '对唱歌词字号', value: 2, sizeVar: 'duet-size' },
     { group: '歌词', key: 'alignment', label: '当前行位置', value: 'middle',
       options: [['upper', '靠上'], ['middle', '居中']] },
-    { group: '歌词', key: 'scrollbar', label: '手动滚动时显示歌词滚动条', value: true },
+    { group: '歌词', key: 'scrollbar', label: '手动浏览时显示滚动条', value: true },
     { group: '歌词', key: 'lyricLift', label: '歌词上浮', value: true },
     { group: '歌词', key: 'scrollStyle', label: '滚动方式', value: 'spring',
       options: [['normal', '平滑移动'], ['spring', '轻微回弹'], ['stagger', '逐行错开']] },
@@ -4650,9 +4689,9 @@ window.AppleNowPlayingExtView = class {
     { group: '外观', key: 'background', label: '背景', value: 'fluid',
       options: [['gradient', '渐变'], ['blur', '模糊封面'], ['solid', '纯色'], ['fluid', '流体'], ['fluid-static', '静态流体']] },
     { group: '外观', key: 'motion', label: '背景缓慢漂移', value: true, when: 'gradient' },
-    { group: '外观', key: 'gradientDim', label: '渐变暗化', value: 0, min: 0, max: 60, step: 2, when: 'gradient' },
-    { group: '外观', key: 'blur', label: '封面模糊', value: 60, min: 10, max: 100, step: 2, when: 'blur' },
-    { group: '外观', key: 'blurDim', label: '模糊背景暗化', value: 30, min: 0, max: 60, step: 2, when: 'blur' },
+    { group: '外观', key: 'gradientDim', label: '背景暗化', value: 0, min: 0, max: 60, step: 2, unit: '%', when: 'gradient' },
+    { group: '外观', key: 'blur', label: '模糊半径', value: 60, min: 10, max: 100, step: 2, unit: 'px', when: 'blur' },
+    { group: '外观', key: 'blurDim', label: '背景暗化', value: 30, min: 0, max: 60, step: 2, unit: '%', when: 'blur' },
     { group: '外观', key: 'coverShadow', label: '封面阴影', value: true },
     { group: '外观', key: 'textShadow', label: '文字阴影', value: true },
     { group: '外观', key: 'textGlow', label: '文字辉光', value: true },
@@ -4660,7 +4699,7 @@ window.AppleNowPlayingExtView = class {
       options: [['low', '性能'], ['balanced', '均衡'], ['high', '精细']] },
     { group: '外观', key: 'fluidFps', label: '流体帧率', value: '30', when: 'fluid',
       options: [['5', '5 FPS'], ['10', '10 FPS'], ['30', '30 FPS'], ['60', '60 FPS'], ['screen', '跟随屏幕']] },
-    { group: '外观', key: 'audioReactive', label: '跟随鼓点震动', value: false },
+    { group: '外观', key: 'audioReactive', label: '背景随音乐律动', value: false, when: ['gradient', 'blur', 'fluid'] },
     { group: '字体', key: 'customFont', label: '使用自定义字体', value: false },
     { group: '字体', key: 'fontPreset', label: '字体预设', value: 'system',
       options: [['system', '默认'], ['misans', 'MiSans'], ['source-sans', '思源黑体'], ['source-serif', '思源宋体'],
@@ -4717,44 +4756,34 @@ window.AppleNowPlayingExtView = class {
         return Math.round(clamp(position * 6 / (legacySizes.length - 1), definition.min, definition.max));
       }
     }
-    return clamp(number(value) ?? definition.value, definition.min, definition.max);
+    const bounded = clamp(number(value) ?? definition.value, definition.min, definition.max);
+    return definition.sizeVar ? Math.round(bounded) : bounded;
   }
 
   const savedPreferences = storedObject(preferencesKey);
   const hasLegacyLyricMotion = ['wordMotion', 'fillStyle', 'longNote'].some(key => key in savedPreferences);
-  const hasLegacyFontSize = typeof savedPreferences.fontSize === 'string';
-  let hasLegacyVocalSizes = false;
-  try {
-    hasLegacyVocalSizes = !localStorage.getItem(vocalSizePercentKey);
-    if (hasLegacyVocalSizes) {
-      // Old builds stored px in 12–72; this build stores a percentage of the main
-      // lyric size. Scale by 50/24 so the old defaults (24/36 px) land exactly on
-      // the new ones (50/75 %), leave the definition default alone when the user
-      // never saved a value, and treat anything that would overflow 100 as a
-      // percentage from an intermediate build instead of scaling it twice.
-      const migrateVocalSize = value => {
-        const legacy = number(value);
-        if (legacy === undefined) return undefined;
-        const scaled = Math.round(clamp(legacy, 12, 72) * 50 / 24);
-        return scaled > 100 ? Math.round(clamp(legacy, 30, 100)) : scaled;
-      };
-      const backgroundVocal = migrateVocalSize(savedPreferences.backgroundVocalSize);
-      const duet = migrateVocalSize(savedPreferences.duetSize);
-      if (backgroundVocal !== undefined) savedPreferences.backgroundVocalSize = backgroundVocal;
-      if (duet !== undefined) savedPreferences.duetSize = duet;
-      localStorage.setItem(vocalSizePercentKey, '1');
-    }
-  } catch (_) {
-    hasLegacyVocalSizes = false;
-  }
   if (typeof savedPreferences.lyricLift !== 'boolean') {
     if (savedPreferences.wordMotion === 'none') savedPreferences.lyricLift = false;
     if (['word', 'character', 'slide'].includes(savedPreferences.wordMotion)) savedPreferences.lyricLift = true;
   }
   const preferences = Object.fromEntries(settingDefinitions.map(definition =>
     [definition.key, settingValue(definition, savedPreferences[definition.key])]));
+  // Legacy percentages (30–100) and older vocal pixels (12–72) never overlap the seven stops.
+  const vocalPixels = !storedValue(vocalSizePercentKey);
+  let sizesChanged = savedPreferences.fontSize !== preferences.fontSize;
+  for (const { key, sizeVar, max } of settingDefinitions) {
+    if (!sizeVar || key === 'fontSize') continue;
+    const old = number(savedPreferences[key]);
+    if (old === undefined || old <= max) continue;
+    const vocal = key === 'backgroundVocalSize' || key === 'duetSize';
+    const percent = vocal && vocalPixels && old <= 48 ? Math.round(old * 50 / 24) : old;
+    const target = FONT_SIZE_STOPS[preferences.fontSize] * clamp(percent, vocal ? 30 : 40, 100) / 100;
+    preferences[key] = FONT_SIZE_STOPS.reduce((best, scale, index) =>
+      Math.abs(scale - target) <= Math.abs(FONT_SIZE_STOPS[best] - target) ? index : best, 0);
+    sizesChanged = true;
+  }
   const songOffsets = storedObject(offsetsKey);
-  if (hasLegacyLyricMotion || hasLegacyFontSize || hasLegacyVocalSizes || 'scheme' in savedPreferences || savedPreferences.background === 'none' ||
+  if (hasLegacyLyricMotion || sizesChanged || 'scheme' in savedPreferences || savedPreferences.background === 'none' ||
       'backingSize' in savedPreferences || 'blankBlur' in savedPreferences || 'blankDim' in savedPreferences) {
     saveObject(preferencesKey, preferences);
   }
@@ -4769,8 +4798,7 @@ window.AppleNowPlayingExtView = class {
     }
   }
 
-  // Both lyrics and queue use measured row heights. DOM stays bounded while
-  // their complete source data and stable scroll anchors remain available.
+  // Keep the visible queue anchored while measured row heights replace estimates.
   class AppleNowPlayingViewportList {
     constructor(scroller, content, createRow, estimate) {
       this.scroller = scroller;
@@ -4785,8 +4813,6 @@ window.AppleNowPlayingExtView = class {
       this.nodes = new Map();
       this.range = '';
       this.tops = [0];
-      this.padding = 0;
-      this.bottomPadding = 0;
       this.pinned = [];
     }
 
@@ -4808,12 +4834,7 @@ window.AppleNowPlayingExtView = class {
         if (changed) {
           this.layout();
           this.restore(anchor);
-          if (this.scrollMotion) {
-            const { index, align } = this.scrollMotion;
-            this.scrollTo(index, align, true);
-          }
           this.render();
-          this.afterMeasure?.();
         }
       });
       for (const node of this.nodes.values()) this.observer.observe(node);
@@ -4822,19 +4843,16 @@ window.AppleNowPlayingExtView = class {
     }
 
     disconnect() {
-      this.stopScroll();
       this.observer?.disconnect();
       this.observer = undefined;
     }
 
-    set(items, keyOf, resetHeights = false) {
+    set(items, keyOf) {
       const focused = [...this.nodes].find(([, node]) => node.contains(document.activeElement));
       const focusKey = focused ? this.keys[focused[0]] : undefined;
-      if (resetHeights) this.heights.clear();
       for (const node of this.nodes.values()) this.observer?.unobserve(node);
       this.nodes.clear();
       this.content.replaceChildren();
-      this.stopScroll();
       this.items = items;
       this.keys = items.map(keyOf);
       this.indices = new Map(this.keys.map((key, index) => [key, index]));
@@ -4853,11 +4871,11 @@ window.AppleNowPlayingExtView = class {
 
     layout() {
       this.range = '';
-      this.tops = [this.padding];
+      this.tops = [0];
       for (let index = 0; index < this.items.length; index++) {
         this.tops.push(this.tops[index] + (this.heights.get(this.keys[index]) || this.estimate(this.items[index])));
       }
-      this.content.style.height = (this.tops[this.items.length] + this.bottomPadding) + 'px';
+      this.content.style.height = this.tops[this.items.length] + 'px';
       for (const [index, node] of this.nodes) node.style.top = this.tops[index] + 'px';
     }
 
@@ -4884,7 +4902,7 @@ window.AppleNowPlayingExtView = class {
     render() {
       if (!this.items.length) return;
       const top = this.scroller.scrollTop;
-      const height = this.height || this.scroller.clientHeight || 600;
+      const height = this.scroller.clientHeight || 600;
       const start = this.indexAt(Math.max(0, top - height));
       const end = this.indexAt(top + height * 2);
       const range = [start, end, ...this.pinned].join(',');
@@ -4911,118 +4929,12 @@ window.AppleNowPlayingExtView = class {
       }
     }
 
-    stopScroll() {
-      if (!this.scrollMotion) return;
-      this.scrollMotion.animation?.cancel();
-      if (this.scrollMotion.column) this.content.style.removeProperty('transform');
-      for (const node of this.nodes.values()) node.style.removeProperty('transform');
-      this.scrollMotion = undefined;
-    }
-
-    scrollTo(index, align, smooth) {
+    scrollTo(index, align) {
       if (index < 0 || index >= this.items.length) return;
       this.pinned = [...new Set([...this.pinned, index])].slice(-12);
-      const from = this.scroller.scrollTop;
-      const target = this.targetTop(index, align);
-      const mode = this.scrollMode?.();
-      if (!mode || !smooth || reducedMotion.matches || Math.abs(target - from) > this.scroller.clientHeight) {
-        this.stopScroll();
-        this.scroller.scrollTop = target;
-        this.render();
-        return;
-      }
-      // Commit the new layout once. Carry each row's onscreen displacement
-      // and velocity across handoffs, including a second line before settling.
-      const previous = this.scrollMotion;
-      this.scroller.scrollTop = target;
-      const delta = this.scroller.scrollTop - from;
-      if (Math.abs(delta) < .5) return;
-      this.render();
-      if (mode === 'normal') {
-        const offset = (previous?.column?.offset || 0) + delta;
-        const frequency = 10.5;
-        const direction = -Math.sign(offset);
-        const velocity = direction * clamp(direction * (previous?.column?.velocity || 0), 0, frequency * Math.abs(offset));
-        this.stopScroll();
-        this.content.style.transform = 'translateY(' + offset.toFixed(2) + 'px)';
-        this.scrollMotion = { column: { offset, velocity }, last: performance.now(), index, align, frequency };
-        return;
-      }
-      if (mode === 'spring') {
-        const carried = previous ? new DOMMatrix(getComputedStyle(this.content).transform).m42 : 0;
-        const velocity = springVelocity(previous);
-        this.stopScroll();
-        const { duration, dampingRatio } = lyricSpringSettings;
-        const positions = springPositions(carried + delta, velocity, duration, dampingRatio);
-        const animation = this.content.animate(positions.map(y => ({ transform: 'translate3d(0,' + y + 'px,0)' })), {
-          duration, fill: 'backwards',
-        });
-        const motion = this.scrollMotion = { animation, positions, duration, index, align };
-        animation.finished.then(() => {
-          if (this.scrollMotion === motion) this.stopScroll();
-        }, () => {});
-        return;
-      }
-      const now = performance.now();
-      const direction = Math.sign(delta);
-      const first = this.indexAt(direction > 0 ? from : from + this.scroller.clientHeight);
-      const gap = Math.abs(this.items[index].time - (this.items[index - direction]?.time ?? 0));
-      const slow = clamp((gap - 700) / 2400, 0, 1);
-      const frequency = Math.sqrt(172 - 66 * slow);
-      const rows = new Map();
-      for (const [i, node] of this.nodes) {
-        const old = previous?.rows.get(i);
-        const offset = (old?.offset || 0) + delta;
-        const velocity = old?.velocity || 0;
-        const delay = Math.min(5, Math.max(0, (i - first) * direction)) * 36;
-        rows.set(i, { offset, velocity, delay });
-        node.style.transform = 'translateY(' + offset.toFixed(2) + 'px)';
-      }
-      this.scrollMotion = { rows, last: now, index, align, frequency, damping: .87 };
-    }
-
-    targetTop(index, align) {
       const height = this.heights.get(this.keys[index]) || this.estimate(this.items[index]);
-      return Math.max(0, this.tops[index] + height / 2 - this.scroller.clientHeight * align);
-    }
-
-    step(time) {
-      const motion = this.scrollMotion;
-      if (!motion || motion.animation) return;
-      const elapsed = Math.max(0, time - motion.last);
-      motion.last = Math.max(time, motion.last);
-      if (motion.column) {
-        const { column, frequency } = motion;
-        const dt = elapsed / 1000;
-        // Advance the actual position and velocity, including retargets mid-flight.
-        const slope = column.velocity + frequency * column.offset;
-        const envelope = Math.exp(-frequency * dt);
-        column.offset = envelope * (column.offset + slope * dt);
-        column.velocity = envelope * (column.velocity - frequency * slope * dt);
-        if (Math.abs(column.offset) < .12 && Math.abs(column.velocity) < 2) this.stopScroll();
-        else this.content.style.transform = 'translateY(' + column.offset.toFixed(2) + 'px)';
-        return;
-      }
-      const decay = motion.frequency * motion.damping;
-      const angular = motion.frequency * Math.sqrt(1 - motion.damping ** 2);
-      for (const [index, row] of motion.rows) {
-        const node = this.nodes.get(index);
-        if (!node) { motion.rows.delete(index); continue; }
-        const dt = Math.max(0, elapsed - row.delay) / 1000;
-        row.delay = Math.max(0, row.delay - elapsed);
-        if (!dt) continue;
-        const start = row.offset;
-        const envelope = Math.exp(-decay * dt);
-        const sineTerm = (row.velocity + decay * start) / angular;
-        const angle = angular * dt, cosine = Math.cos(angle), sine = Math.sin(angle);
-        row.offset = envelope * (start * cosine + sineTerm * sine);
-        row.velocity = -decay * row.offset + envelope * angular * (sineTerm * cosine - start * sine);
-        if (Math.abs(row.offset) < .12 && Math.abs(row.velocity) < 2) {
-          node.style.removeProperty('transform');
-          motion.rows.delete(index);
-        } else node.style.transform = 'translateY(' + row.offset.toFixed(2) + 'px)';
-      }
-      if (!motion.rows.size) this.scrollMotion = undefined;
+      this.scroller.scrollTop = Math.max(0, this.tops[index] + height / 2 - this.scroller.clientHeight * align);
+      this.render();
     }
   }
 
@@ -5079,11 +4991,13 @@ window.AppleNowPlayingExtView = class {
         const tile = document.createElement('canvas');
         tile.width = tile.height = 144;
         const ctx = tile.getContext('2d');
-        const gradient = ctx.createRadialGradient(72, 72, 0, 72, 72, 72);
+        const gradient = ctx.createRadialGradient(72, 72, 0, 72, 72, 66);
         gradient.addColorStop(0, color);
         gradient.addColorStop(.32, color);
         gradient.addColorStop(1, 'transparent');
         ctx.fillStyle = gradient;
+        // Soften the reusable stamps once; blurring the clipped canvas tints its edges in CEF.
+        ctx.filter = 'blur(2px)';
         ctx.fillRect(0, 0, 144, 144);
         return tile;
       });
@@ -5111,7 +5025,8 @@ window.AppleNowPlayingExtView = class {
       const fps = preferences.fluidFps === 'screen' ? 0 : Number(preferences.fluidFps);
       if (!this.dirty && (!moving || (fps && time + .5 < this.nextFrame))) return;
       const interval = fps ? 1000 / fps : 0;
-      this.nextFrame = interval && this.nextFrame > time - interval ? this.nextFrame + interval : time + interval;
+      this.nextFrame = !this.dirty && interval && this.nextFrame > time - interval
+        ? this.nextFrame + interval : time + interval;
       const edge = { low: 288, balanced: 448, high: 640 }[preferences.fluidQuality];
       const ratio = innerWidth / Math.max(1, innerHeight);
       const width = ratio >= 1 ? edge : Math.round(edge * ratio);
@@ -5161,7 +5076,7 @@ window.AppleNowPlayingExtView = class {
 
   function makeHost() {
     let runtime, root, store, watchedStore, storeOff;
-    let progressStream, progressSubscription, latestProgress, progressReceipt = 0;
+    let progressStream, progressOff, latestProgress, progressReceipt = 0;
     let changeListener, progressListener;
     let seekSequence = 0;
 
@@ -5240,22 +5155,40 @@ window.AppleNowPlayingExtView = class {
       return String(playing.resourceTrackId || getTrack(playing).id || '');
     }
 
+    // Optional module exports can change type or reject calls in another client build.
+    function optional(source, key, ...args) {
+      try {
+        if (typeof source?.[key] === 'function') return source[key](...args);
+      } catch (_) { /* Keep using the remaining host capabilities. */ }
+    }
+
+    function playerState(source) {
+      const state = optional(source, 'getState');
+      if (state?.playing && typeof state.playing === 'object' && !Array.isArray(state.playing)) return state;
+    }
+
+    function subscribe(source, listener) {
+      const subscription = optional(source, 'subscribe', listener);
+      if (typeof subscription === 'function') return () => invoke('unsubscribe', subscription);
+      if (typeof subscription?.unsubscribe === 'function') return () => optional(subscription, 'unsubscribe');
+    }
+
     function syncSubscriptions(currentStore, stream) {
       if (!changeListener) return;
       if (currentStore !== watchedStore) {
         storeOff?.();
         watchedStore = currentStore;
         latestProgress = undefined;
-        storeOff = currentStore?.subscribe?.(changeListener);
+        storeOff = subscribe(currentStore, changeListener);
       }
       if (stream === progressStream) return;
-      progressSubscription?.unsubscribe();
+      progressOff?.();
       progressStream = stream;
       latestProgress = undefined;
       // Use the host's shared progress observable without replacing native callbacks.
-      progressSubscription = stream?.subscribe?.(event => {
-        if (number(event?.current) === undefined) return;
-        const id = watchedStore?.getState()?.playing?.playId;
+      progressOff = subscribe(stream, event => {
+        if (stream !== progressStream || number(event?.current) === undefined) return;
+        const id = playerState(watchedStore)?.playing.playId;
         if (!id || String(id) !== String(event.playId)) return;
         latestProgress = event;
         progressListener?.(event, ++progressReceipt);
@@ -5266,8 +5199,8 @@ window.AppleNowPlayingExtView = class {
       const currentStore = findStore();
       const cache = modules();
       const audio = cache?.[148]?.exports;
-      syncSubscriptions(currentStore, audio?.e);
-      const state = currentStore?.getState();
+      const state = playerState(currentStore);
+      syncSubscriptions(currentStore, state && typeof audio?.e?.subscribe === 'function' ? audio.e : undefined);
       const playing = state?.playing || {};
       const track = getTrack(playing);
       const id = getId(playing);
@@ -5275,7 +5208,7 @@ window.AppleNowPlayingExtView = class {
       const sessionTrack = hostPlayId.split('_')[0];
       const playId = [id, String(track.id || ''), String(playing.onlineResourceId || '')].includes(sessionTrack) ? hostPlayId : '';
       const restoredPosition = number(playing.restoreResource?.current);
-      const lastAudioProgress = typeof audio?.b === 'function' ? audio.b() : undefined;
+      const lastAudioProgress = optional(audio, 'b');
       const audioProgress = [latestProgress, lastAudioProgress].find(event => playId && String(event?.playId) === playId);
       const nativePosition = number(audioProgress?.current);
       const playButton = control('play');
@@ -5290,7 +5223,7 @@ window.AppleNowPlayingExtView = class {
       const sliderMax = number(slider?.max || slider?.getAttribute('aria-valuemax'));
       const sliderValue = sliderMax > 0 ? number(slider?.value ?? slider?.getAttribute('aria-valuenow')) : undefined;
       const duration = id ? Math.max(0, number(playing.resourceDuration) || sliderMax || 0) : 0;
-      const sample = number(cache?.[109]?.exports?.b?.getValue?.()) ?? sliderValue;
+      const sample = number(optional(cache?.[109]?.exports?.b, 'getValue')) ?? sliderValue;
       const isPlaying = !!id && (typeof playing.playingState === 'number' ? playing.playingState === 2 :
         playButton?.classList.contains('play-pause-btn') || /pause|暂停/i.test(playLabel));
       // While paused the restore record may be the only authoritative position.
@@ -5306,17 +5239,19 @@ window.AppleNowPlayingExtView = class {
       const player = cache?.[4]?.exports?.AudioPlayer;
       const audioAvailable = typeof cache?.[148]?.exports?.a?.subscribe === 'function' &&
         typeof player?.subscribeAudioData === 'function' && typeof player?.setAudioDataEnableState === 'function';
-      const quality = id && number(playing.resourcePlayingQuality) !== undefined ? cache?.[41]?.exports?.e?.(playing.resourcePlayingQuality) : undefined;
+      const quality = id && number(playing.resourcePlayingQuality) !== undefined ?
+        optional(cache?.[41]?.exports, 'e', playing.resourcePlayingQuality) : undefined;
+      const qualityLabel = quality?.tagName || quality?.label;
       const currentEntry = playing.curPlaying || {};
       return {
-        id, playId, duration, position,
+        id, playId, duration, position, ready: !!state,
         audioReceipt: !usingRestore && audioProgress && audioProgress === latestProgress ? progressReceipt : 0,
-        hasAudioStream: !!playId && typeof audio?.e?.subscribe === 'function' && !usingRestore,
+        hasAudioStream: !!playId && !!progressOff && !usingRestore,
         songId: isSong && /^\d+$/.test(songId) ? songId : '',
         track, artistItems: playing.resourceArtists || track.artists || track.ar || [],
         albumItem: track.album || track.al || {},
         aliases: track.alias || [], translatedNames: track.transNames || track.tns || [],
-        quality: quality?.tagName || quality?.label || '',
+        quality: typeof qualityLabel === 'string' ? qualityLabel : '',
         queueSource: currentEntry.text || currentEntry.fromInfo?.sourceData?.name || '',
         queueSourceHref: currentEntry.href || '',
         confirmedPosition: restoredPosition !== undefined || nativePosition !== undefined,
@@ -5359,7 +5294,7 @@ window.AppleNowPlayingExtView = class {
     }
 
     function orderedQueue() {
-      const list = findStore()?.getState()?.playingList?.curPlayingList;
+      const list = playerState(findStore())?.playingList?.curPlayingList;
       return Array.isArray(list) ? list.map((entry, index) => ({ entry, index })).filter(item => item.entry)
         .sort((a, b) => (number(a.entry.displayOrder) ?? a.index) - (number(b.entry.displayOrder) ?? b.index))
         .map(item => item.entry) : [];
@@ -5392,14 +5327,23 @@ window.AppleNowPlayingExtView = class {
 
     return {
       read,
-      trackId: () => getId(findStore()?.getState()?.playing || {}),
+      ready: () => !!playerState(findStore()),
+      trackId: () => getId(playerState(findStore())?.playing || {}),
+      onTrackChange(id, callback) {
+        const store = findStore();
+        return subscribe(store, () => {
+          if (getId(playerState(store)?.playing || {}) !== id) callback();
+        });
+      },
       coverEntry: () => control('cover'),
       replacePage(enabled, onOpen) {
         // Verified native module 29/62: every vinyl helper enters this state stream.
         const native = modules()?.[29]?.exports;
         const stream = native?.d, states = native?.a;
         if (typeof stream?.next !== 'function' || typeof stream?.getValue !== 'function' ||
-            states?.opening !== 'opening' || states?.closed !== 'closed') return;
+            states?.opening !== 'opening' || states?.closed !== 'closed' || !playerState(findStore())) return;
+        const initial = optional(stream, 'getValue');
+        if (initial == null) return;
         const original = stream.next;
         const descriptor = Object.getOwnPropertyDescriptor(stream, 'next');
         let installed = true;
@@ -5425,7 +5369,7 @@ window.AppleNowPlayingExtView = class {
         try { stream.next = redirect; } catch (_) { return; }
         release.active = true;
         document.body.classList.add('apple-now-playing-replace-native');
-        if (stream.getValue() !== states.closed) {
+        if (initial !== states.closed) {
           original.call(stream, states.closed);
           queueMicrotask(() => { if (installed && enabled()) onOpen(); });
         }
@@ -5437,8 +5381,8 @@ window.AppleNowPlayingExtView = class {
         return () => {
           changeListener = progressListener = undefined;
           storeOff?.();
-          progressSubscription?.unsubscribe();
-          watchedStore = storeOff = progressStream = progressSubscription = latestProgress = undefined;
+          progressOff?.();
+          watchedStore = storeOff = progressStream = progressOff = latestProgress = undefined;
         };
       },
       click(name) {
@@ -5471,7 +5415,7 @@ window.AppleNowPlayingExtView = class {
         if (signal?.aborted) return Promise.reject(new Error('Cancelled'));
         const url = new URL(value);
         const allowed = url.hostname === 'c.y.qq.com' &&
-          ['/soso/fcgi-bin/client_search_cp', '/lyric/fcgi-bin/fcg_query_lyric_new.fcg'].includes(url.pathname) ||
+          ['/soso/fcgi-bin/client_search_cp', '/splcloud/fcgi-bin/smartbox_new.fcg', '/lyric/fcgi-bin/fcg_query_lyric_new.fcg'].includes(url.pathname) ||
           url.hostname === 'u.y.qq.com' && url.pathname === '/cgi-bin/musicu.fcg';
         if (url.protocol !== 'https:' || url.username || url.password || url.port || !allowed) return Promise.reject(new Error('Unsupported lyric endpoint'));
         const network = modules()?.[4]?.exports?.Network;
@@ -6082,11 +6026,11 @@ window.AppleNowPlayingExtView = class {
   const lifetime = new AbortController();
   let activity, frame, unwatchHost, lyricResize;
   let dirty = true, sampleAt = 0;
-  let backdropIndex = 0, paletteImage, coverKey;
+  let backdropIndex = 0, coverRequest;
   let lyrics = [], lyricRequest, lyricTrackId, restartLyrics = false;
   let lyricPrefetch, lyricPrefetchId, lyricPrefetchTask;
   let lyricFocus = -1, browseUntil = 0;
-  let tab = 'lyrics';
+  let tab = 'lyrics', beforeQueue;
   let queueReference, queueCurrent;
   let clock, displayed = 0, pendingSeek, deferredSeek, seekAlignment;
   let drag, dragEndTimer, pendingVolume, volumeGesture, volumeQueued, volumeTimer;
@@ -6097,7 +6041,7 @@ window.AppleNowPlayingExtView = class {
   let queueRows = [], metadataSignature = '';
   let details, detailRequest, detailTrackId;
   let previewPosition, copyMode = false, copyAnchor, rowMenuIndex = -1;
-  let previewView, previewRow, previewOptions;
+  let previewView, previewRow;
   let popupFocus, toastTimer, pageTransition, closing = false, nativeDialog, coverSaveRequest;
   let settingsOpen = false, settingsAnimation;
   let panelPositions = {}, controlsHidden = false, panelSlide, panelFade;
@@ -6111,7 +6055,7 @@ window.AppleNowPlayingExtView = class {
 
   function mount() {
     const style = document.createElement('style');
-    style.textContent = "/* src/styles/index.css */\n@property --anp-extspotify-mask-x { syntax: \"<length>\"; inherits: false; initial-value: 0px; }\n.amll-lyric-player.apple-now-playing-extspotify {\n  width: 100%;\n  height: 100%;\n  overflow: hidden;\n  max-width: 100%;\n  color: var(--amll-lp-color, white);\n  mix-blend-mode: plus-lighter;\n  font-size: var(--amll-lp-font-size, min(3.15vw, 5.2vh));\n}\n.amll-lyric-player.apple-now-playing-extspotify.dom {\n  --amll-lp-line-width-aspect: 0.8;\n  --amll-lp-line-padding-x: 1em;\n  --amll-lp-bg-line-scale: 0.7;\n  user-select: none;\n  box-sizing: content-box;\n  z-index: 1;\n  line-height: 1.2em;\n}\n.amll-lyric-player.apple-now-playing-extspotify.dom:hover .lyric-line {\n  filter: unset !important;\n}\n@media screen and (max-width: 768px) {\n  .amll-lyric-player.apple-now-playing-extspotify {\n    --amll-lp-line-width-aspect: 1;\n    --amll-lp-line-padding-x: 0;\n  }\n}\n.amll-lyric-player.apple-now-playing-extspotify .anp-lyric-column {\n  position: relative;\n  width: 100%;\n  height: 100%;\n}\n.amll-lyric-player.apple-now-playing-extspotify .anp-browsing-column {\n  will-change: transform;\n}\n\n/* src/styles/lyric-player.module.css */\n.lyric_player_lyricLine {\n  position: absolute;\n  backface-visibility: hidden;\n  transform-origin: left;\n  min-width: 0;\n  max-width: 100%;\n  width: 100%;\n  height: fit-content;\n  padding: 2vh 1em;\n  padding-right: 20%;\n  contain: content;\n  will-change: transform;\n  transition:\n    filter 0.2s,\n    background-color 0.25s,\n    box-shadow 0.25s;\n  box-sizing: border-box;\n  border-radius: 0.25em;\n}\n.lyric_player_lyricLine:not(:empty):hover {\n  background-color: var(--amll-lp-hover-bg-color, #fff1);\n}\n.lyric_player_lyricLine:not(:empty):active {\n  background-color: var(--amll-lp-hover-bg-color, #ffffff05);\n}\n.lyric_player_lyricBgLine {\n  opacity: 0;\n  font-size: max(calc(100% * var(--amll-lp-bg-line-scale, 70%)), 10px);\n  transition:\n    opacity 0.25s,\n    scale 0.5s,\n    filter 0.2s,\n    background-color 0.25s,\n    box-shadow 0.25s;\n  padding: 1vh calc(var(--amll-lp-line-padding-x, 1em) / var(--amll-lp-bg-line-scale, 0.7));\n}\n.lyric_player_lyricBgLine.lyric_player_active {\n  transition:\n    opacity 0.5s 0.25s,\n    scale 1.5s cubic-bezier(0, 1, 0, 1) 0.25s,\n    filter 0.2s,\n    background-color 0.25s,\n    box-shadow 0.25s;\n  opacity: 0.4;\n}\n.lyric_player_lyricDuetLine {\n  text-align: right;\n  transform-origin: right;\n  padding-left: 20%;\n  padding-right: 1em;\n}\n.lyric_player_lyricMainLine {\n  transition: opacity 0.3s 0.1s;\n  margin: -1em;\n  padding: 1em;\n}\n.lyric_player_lyricMainLine span {\n  display: inline-block;\n}\n.lyric_player_lyricMainLine > span,\n.lyric_player_lyricMainLine span.lyric_player_emphasizeWrapper {\n  white-space: pre-wrap;\n  display: inline-block;\n  padding: 1em;\n  margin: -1em;\n  will-change: transform;\n}\n:is(.lyric_player_lyricMainLine > span, .lyric_player_lyricMainLine span.lyric_player_emphasizeWrapper).lyric_player_emphasize,\n:is(.lyric_player_lyricMainLine > span, .lyric_player_lyricMainLine span.lyric_player_emphasizeWrapper) span.lyric_player_emphasize {\n  padding: 1em;\n  margin: -1em;\n  backface-visibility: hidden;\n}\n:is(:is(.lyric_player_lyricMainLine > span, .lyric_player_lyricMainLine span.lyric_player_emphasizeWrapper).lyric_player_emphasize, :is(.lyric_player_lyricMainLine > span, .lyric_player_lyricMainLine span.lyric_player_emphasizeWrapper) span.lyric_player_emphasize) > span {\n  padding: 1em;\n  margin: -1em;\n  will-change: transform;\n  backface-visibility: hidden;\n}\n.lyric_player_lyricSubLine {\n  font-size: max(0.5em, 10px);\n  line-height: 1.5em;\n  transition: opacity 0.2s 0.25s;\n  opacity: 0.3;\n}\n.lyric_player_disableSpring > .anp-lyric-column > * {\n  transition:\n    filter 0.25s,\n    transform 0.5s,\n    background-color 0.25s,\n    box-shadow 0.25s;\n}\n.lyric_player_interludeDots {\n  height: clamp(0.5em, 1vh, 3em);\n  transition: opacity 0.25s;\n  transform-origin: center;\n  width: fit-content;\n  padding: 2.5% 0.75em;\n  position: absolute;\n  display: flex;\n  gap: 0.25em;\n  left: 0;\n  opacity: 0;\n}\n.lyric_player_interludeDots.lyric_player_enabled {\n  opacity: 1;\n}\n.lyric_player_interludeDots > * {\n  width: clamp(0.5em, 1vh, 3em);\n  height: clamp(0.5em, 1vh, 3em);\n  display: inline-block;\n  border-radius: 50%;\n  aspect-ratio: 1 / 1;\n  background-color: var(--amll-lp-color, white);\n  margin-right: 4px;\n}\n.lyric_player_interludeDots.lyric_player_duet {\n  right: 0;\n  transform-origin: center;\n}\n@supports (mix-blend-mode: plus-lighter) {\n  .lyric_player_lyricSubLine {\n    opacity: 0.3;\n  }\n}\n.lyric_player_tmpDisableTransition {\n  transition: none !important;\n}\n.anp-browsing-column > .lyric_player_lyricLine {\n  will-change: auto;\n  backface-visibility: visible;\n}\n\n#apple-now-playing-launch {\n  all: unset; box-sizing: border-box; position: fixed; z-index: 9999;\n  bottom: 52px; right: 18px; width: 34px; height: 34px; display: grid;\n  place-items: center; cursor: pointer; color: white; border-radius: 11px;\n  background: #233342; box-shadow: 0 3px 14px #0003;\n}\n#apple-now-playing-launch:hover { background: #3e5568; }\n#apple-now-playing-launch svg { width: 19px; height: 19px; }\n#apple-now-playing-page {\n  position: fixed; inset: 0; z-index: 2147483600; isolation: isolate;\n  --apple-now-playing-gutter: clamp(20px, 5.5vw, 92px);\n  --apple-now-playing-column-gap: clamp(26px, 6vw, 100px);\n  --apple-now-playing-top: clamp(52px, 8vh, 102px);\n  --apple-now-playing-bottom: clamp(58px, 8vh, 102px);\n  --apple-now-playing-controls-space: 286px;\n  --apple-now-playing-cover-max: min(540px, max(146px, calc(100vh - var(--apple-now-playing-top) - var(--apple-now-playing-bottom) - var(--apple-now-playing-controls-space))));\n  display: grid; grid-template-columns: minmax(0, 40fr) minmax(0, 60fr); grid-template-rows: minmax(0, 1fr);\n  align-items: center; gap: var(--apple-now-playing-column-gap);\n  padding: var(--apple-now-playing-top) var(--apple-now-playing-gutter) var(--apple-now-playing-bottom); overflow: hidden;\n  background: transparent; color: var(--apple-now-playing-fg, #fafafa); box-sizing: border-box;\n  border: 0; border-radius: 0; margin: 0; box-shadow: none;\n  font: 600 16px/1.35 \"Segoe UI\", \"Microsoft YaHei UI\", sans-serif;\n  -webkit-app-region: no-drag;\n}\n#apple-now-playing-page[hidden], #apple-now-playing-page [hidden]:where(:not(.apple-now-playing-host-portal *)), #apple-now-playing-launch[hidden] { display: none !important; }\n#apple-now-playing-page :where(:not(.apple-now-playing-host-portal, .apple-now-playing-host-portal *)), #apple-now-playing-page :where(:not(.apple-now-playing-host-portal, .apple-now-playing-host-portal *))::before, #apple-now-playing-page :where(:not(.apple-now-playing-host-portal, .apple-now-playing-host-portal *))::after { box-sizing: border-box; }\n#apple-now-playing-page button:where(:not(.apple-now-playing-host-portal *)) {\n  font: inherit; color: inherit; letter-spacing: inherit; cursor: pointer; padding: 0;\n  border: none; background: transparent; text-align: center;\n}\n#apple-now-playing-page:focus { outline: none; }\n#apple-now-playing-page .apple-now-playing-grip:focus-visible { outline: none !important; }\n#apple-now-playing-page .apple-now-playing-grip:focus-visible::before { box-shadow: 0 0 0 3px var(--apple-now-playing-focus); }\n#apple-now-playing-page button:where(:not(.apple-now-playing-host-portal *)):disabled,\n#apple-now-playing-page [data-action=\"toggle-roman\"].is-line-only { opacity: .35; }\n#apple-now-playing-page button:where(:not(.apple-now-playing-host-portal *)):disabled { cursor: default; }\n#apple-now-playing-page button:where(:not(.apple-now-playing-host-portal *)):focus-visible, #apple-now-playing-page input:where(:not(.apple-now-playing-host-portal *)):focus-visible, #apple-now-playing-launch:focus-visible {\n  outline: 2px solid var(--apple-now-playing-fg); outline-offset: 3px;\n}\n#apple-now-playing-page svg:where(:not(.apple-now-playing-host-portal *)) { display: block; width: 1em; height: 1em; flex: none; }\n#apple-now-playing-page .apple-now-playing-backdrop {\n  position: absolute; inset: -5%; z-index: -1; opacity: 0;\n  background:\n    radial-gradient(ellipse at 2% 63%, var(--apple-now-playing-a, #484848), transparent 73%),\n    radial-gradient(ellipse at 52% 0%, var(--apple-now-playing-b, #585858), transparent 76%),\n    linear-gradient(122deg, var(--apple-now-playing-c, #383838), var(--apple-now-playing-base, #383838));\n}\n#apple-now-playing-page .apple-now-playing-backdrop.on { opacity: 1; }\n#apple-now-playing-page.is-active .apple-now-playing-backdrop {\n  transition: opacity .65s ease;\n}\n#apple-now-playing-page.is-active .apple-now-playing-backdrop:is(.on, .apple-now-playing-fading) {\n  animation: apple-now-playing-drift 38s ease-in-out infinite alternate;\n}\n#apple-now-playing-page .apple-now-playing-backdrop:nth-child(2) { animation-delay: -16s; }\n@keyframes apple-now-playing-drift {\n  from { transform: translate3d(-1.7%, -1%, 0) scale(1.02); }\n  to { transform: translate3d(1.7%, 1.2%, 0) scale(1.07); }\n}\n#apple-now-playing-page[data-panel=\"none\"] { grid-template-columns: minmax(0, 1fr); }\n#apple-now-playing-page[data-panel=\"none\"] .apple-now-playing-right { display: none; }\n#apple-now-playing-page[data-panel=\"none\"] .apple-now-playing-right.is-fading-out {\n  display: flex; position: absolute; z-index: -1; pointer-events: none;\n}\n/* CEF forwards this title-bar region to the native window hit-test. */\n#apple-now-playing-page .apple-now-playing-drag-bar { position: absolute; top: 0; left: 0; right: 0; height: clamp(44px, 7vh, 64px); z-index: 1; -webkit-app-region: drag; }\n#apple-now-playing-page button:where(:not(.apple-now-playing-host-portal *)), #apple-now-playing-page input:where(:not(.apple-now-playing-host-portal *)), #apple-now-playing-page select:where(:not(.apple-now-playing-host-portal *)), #apple-now-playing-page textarea:where(:not(.apple-now-playing-host-portal *)) { -webkit-app-region: no-drag; }\n#apple-now-playing-page:fullscreen .apple-now-playing-drag-bar { -webkit-app-region: no-drag; pointer-events: none; }\n#apple-now-playing-page .apple-now-playing-window-tools { position: absolute; top: 2.4vh; right: 2.8vw; z-index: 2; display: flex; gap: 12px; align-items: center; }\n#apple-now-playing-page .apple-now-playing-window-tools .apple-now-playing-icon { position: static; color: var(--apple-now-playing-muted); }\n#apple-now-playing-page .apple-now-playing-settings-button > svg { transform: scale(1.2); }\n#apple-now-playing-page .apple-now-playing-queue-toggle { color: var(--apple-now-playing-muted); }\n#apple-now-playing-page .apple-now-playing-queue-toggle[aria-pressed=\"true\"] { background: var(--apple-now-playing-selected); color: var(--apple-now-playing-selected-ink); }\nbody.apple-now-playing-replace-native #vinyl-page-container { display: none !important; }\n#apple-now-playing-page .apple-now-playing-grip {\n  position: absolute; z-index: 2; top: 2.1vh; left: 50%; transform: translateX(-50%);\n  width: 76px; height: 32px; display: grid; place-items: center;\n}\n#apple-now-playing-page .apple-now-playing-grip::before {\n  content: \"\"; width: 92%; height: 8px; background: var(--apple-now-playing-grip); border-radius: 999px;\n}\n#apple-now-playing-page .apple-now-playing-grip:hover::before { background: var(--apple-now-playing-muted); }\n#apple-now-playing-page .apple-now-playing-screen { color: var(--apple-now-playing-muted); }\n#apple-now-playing-page .apple-now-playing-left {\n  display: grid; gap: clamp(14px, 3.1vh, 34px); min-width: 0; min-height: 0;\n  width: min(100%, max(202px, var(--apple-now-playing-cover-max))); max-height: 100%;\n  justify-self: center; overflow-x: hidden; overflow-y: auto; scrollbar-width: none;\n}\n#apple-now-playing-page .apple-now-playing-left::-webkit-scrollbar { display: none; width: 0; height: 0; }\n#apple-now-playing-page .apple-now-playing-left.is-sliding { z-index: 1; }\n@media (min-width: 801px) and (min-height: 401px) {\n  #apple-now-playing-page[data-display=\"all\"][data-panel=\"none\"] .apple-now-playing-left {\n    width: min(calc((100% - var(--apple-now-playing-column-gap)) * .4), max(202px, var(--apple-now-playing-cover-max)));\n  }\n}\n#apple-now-playing-page .apple-now-playing-cover-slot { display: grid; place-items: center; min-width: 0; }\n#apple-now-playing-page .apple-now-playing-cover {\n  display: grid; place-items: center; width: min(100%, var(--apple-now-playing-cover-max)); aspect-ratio: 1;\n  overflow: hidden; border-radius: clamp(12px, 1.5vw, 23px); background: #ffffff14;\n  box-shadow: 0 13px 34px #0003; font-size: 52px; color: var(--apple-now-playing-muted); position: relative;\n  transform: scale(.93);\n}\n#apple-now-playing-page.is-active .apple-now-playing-cover { transition: transform .28s ease; }\n#apple-now-playing-page.is-playing .apple-now-playing-cover { transform: scale(1); }\n#apple-now-playing-page .apple-now-playing-cover img { width: 100%; height: 100%; object-fit: cover; position: absolute; inset: 0; }\n#apple-now-playing-page .apple-now-playing-controls { display: grid; gap: clamp(11px, 2.5vh, 26px); min-width: 0; }\n#apple-now-playing-page .apple-now-playing-meta { display: flex; align-items: center; min-width: 0; gap: clamp(6px, .8vw, 12px); position: relative; }\n#apple-now-playing-page .apple-now-playing-track { flex: 1; min-width: 0; }\n#apple-now-playing-page .apple-now-playing-title, #apple-now-playing-page .apple-now-playing-sub { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }\n#apple-now-playing-page .apple-now-playing-title { font-size: clamp(19px, 2.05vw, 35px); font-weight: 750; }\n#apple-now-playing-page .apple-now-playing-sub { font-size: clamp(13px, 1.4vw, 22px); color: #c3eeffb8; margin-top: 3px; }\n#apple-now-playing-page .apple-now-playing-icon {\n  width: clamp(32px, 2.9vw, 44px); height: clamp(32px, 2.9vw, 44px);\n  display: grid; place-items: center; border-radius: 28%; flex: none;\n  font-size: clamp(19px, 1.85vw, 30px);\n}\n#apple-now-playing-page .apple-now-playing-icon:hover { background: var(--apple-now-playing-hover); color: var(--apple-now-playing-fg); }\n#apple-now-playing-page .apple-now-playing-meta .apple-now-playing-icon { border-radius: 50%; background: var(--apple-now-playing-hover); font-size: clamp(16px,1.5vw,24px); }\n#apple-now-playing-page .apple-now-playing-meta .apple-now-playing-icon:hover { background: var(--apple-now-playing-track); }\n#apple-now-playing-page .apple-now-playing-favorite[aria-pressed=true] svg { fill: currentColor; }\n#apple-now-playing-page .apple-now-playing-menu {\n  position:absolute; right: 0; top: calc(100% + 8px); z-index: 4; padding: 5px;\n  background: #203442; border: 1px solid #ffffff25; border-radius: 12px; box-shadow: 0 8px 20px #0004;\n}\n#apple-now-playing-page .apple-now-playing-menu button { display: block; padding: 8px 12px; border-radius: 8px; white-space: nowrap; }\n#apple-now-playing-page .apple-now-playing-menu button:hover { background: var(--apple-now-playing-hover); }\n#apple-now-playing-page input:where(:not(.apple-now-playing-host-portal *))[type=range] {\n  -webkit-appearance: none; appearance: none; width: 100%; min-width: 0; height: 20px; margin: 0;\n  padding: 0; background: transparent; cursor: pointer;\n}\n#apple-now-playing-page input:where(:not(.apple-now-playing-host-portal *))[type=range]::-webkit-slider-runnable-track {\n  height: 9px; border-radius: 999px;\n  background: linear-gradient(to right,var(--apple-now-playing-fg) 0 var(--fill,0%),var(--apple-now-playing-track) var(--fill,0%) 100%);\n}\n#apple-now-playing-page input:where(:not(.apple-now-playing-host-portal *))[type=range]::-webkit-slider-thumb {\n  -webkit-appearance: none; width: 10px; height: 9px; border-radius: 50%; background: transparent;\n}\n#apple-now-playing-page input:where(:not(.apple-now-playing-host-portal *))[type=range]:hover::-webkit-slider-thumb, #apple-now-playing-page input:where(:not(.apple-now-playing-host-portal *))[type=range]:focus-visible::-webkit-slider-thumb {\n  background: white; transform: scale(1.3);\n}\n#apple-now-playing-page .apple-now-playing-timeline { position: relative; }\n#apple-now-playing-page .apple-now-playing-times {\n  display: grid; grid-template-columns: minmax(5ch, 1fr) minmax(0, max-content) minmax(5ch, 1fr);\n  align-items: center; column-gap: 4px; margin-top: 4px; color: var(--apple-now-playing-muted);\n  font-size: clamp(12px, 1.08vw, 17px); font-variant-numeric: tabular-nums;\n}\n#apple-now-playing-page .apple-now-playing-elapsed { grid-area: 1 / 1; justify-self: start; }\n#apple-now-playing-page .apple-now-playing-remaining { grid-area: 1 / 3; justify-self: end; }\n#apple-now-playing-page .apple-now-playing-times :is(.apple-now-playing-loading, .apple-now-playing-quality) {\n  grid-area: 1 / 2; justify-self: center; min-width: 0; max-width: 100%;\n  overflow: hidden; text-overflow: ellipsis; white-space: nowrap;\n}\n#apple-now-playing-page .apple-now-playing-loading { font-size: 11px; pointer-events: none; }\n#apple-now-playing-page .apple-now-playing-times .apple-now-playing-loading:not([hidden]) + .apple-now-playing-quality { display: none; }\n#apple-now-playing-page .apple-now-playing-play-area { display: grid; gap: 4px; min-width: 0; }\n#apple-now-playing-page .apple-now-playing-transport { display: flex; justify-content: space-between; align-items: center; }\n#apple-now-playing-page .apple-now-playing-transport .apple-now-playing-skip { font-size: clamp(28px,3vw,46px); width: 55px; height: 50px; }\n#apple-now-playing-page .apple-now-playing-transport .apple-now-playing-play { font-size: clamp(37px,3.45vw,54px); width: 63px; height: clamp(49px, 6.2vh, 66px); }\n#apple-now-playing-page .apple-now-playing-mode { color: #c3eeff9e; position: relative; }\n#apple-now-playing-page .apple-now-playing-mode[data-mode=playAi] > svg { transform: scale(1.25); }\n#apple-now-playing-page .apple-now-playing-mode:is([data-mode=playCycle], [data-mode=playOneCycle], [data-mode=playRandom]) { color: #fff; }\n#apple-now-playing-page .apple-now-playing-transport-spacer { width: clamp(32px, 2.9vw, 44px); }\n#apple-now-playing-page .apple-now-playing-mode[data-mode=playOneCycle]::after {\n  content: \"1\"; position: absolute; top: 4px; right: 2px; background: var(--apple-now-playing-selected); color: var(--apple-now-playing-selected-ink);\n  width: 12px; height: 12px; border-radius: 4px; font-size: 9px;\n}\n#apple-now-playing-page .apple-now-playing-volume { display: flex; gap: clamp(9px, 1.25vw, 20px); align-items: center; color: #c3eeff9e; margin-top: 2.3vh; font-size: 17px; }\n#apple-now-playing-page .apple-now-playing-volume {\n  --anp-volume-motion: 460ms cubic-bezier(.38, .66, .29, 1.4);\n  gap: clamp(10px, 1.3vw, 20px); font-size: 14px;\n}\n#apple-now-playing-page .apple-now-playing-volume.is-adjusting { --anp-volume-motion: 240ms cubic-bezier(.32, .41, .52, .94); }\n#apple-now-playing-page .apple-now-playing-volume > svg { transform: scale(1.2); transition: transform var(--anp-volume-motion), color var(--anp-volume-motion); }\n#apple-now-playing-page .apple-now-playing-volume.is-adjusting > svg { transform: scale(1.5); color: var(--apple-now-playing-fg); }\n#apple-now-playing-page .apple-now-playing-volume-control { position: relative; flex: 1; min-width: 0; height: 28px; border-radius: 999px; }\n#apple-now-playing-page .apple-now-playing-volume-track {\n  position: absolute; left: 0; right: 0; top: 50%; transform: translateY(-50%);\n  height: 10px; border-radius: 999px; overflow: hidden; background: var(--apple-now-playing-track);\n  transition: height var(--anp-volume-motion);\n}\n#apple-now-playing-page .apple-now-playing-volume.is-adjusting .apple-now-playing-volume-track { height: 19.44px; }\n#apple-now-playing-page .apple-now-playing-volume-fill {\n  display: block; width: var(--fill, 0%); height: 100%; background: var(--apple-now-playing-fg, #f7fbff);\n  opacity: .78; transition: opacity var(--anp-volume-motion);\n}\n#apple-now-playing-page .apple-now-playing-volume.is-adjusting .apple-now-playing-volume-fill { opacity: 1; }\n#apple-now-playing-page .apple-now-playing-volume-control .apple-now-playing-volume-input { position: absolute; inset: 0; height: 100%; opacity: 0; }\n#apple-now-playing-page .apple-now-playing-volume-track { pointer-events: none; }\n#apple-now-playing-page .apple-now-playing-volume-control .apple-now-playing-volume-input { z-index: 1; }\n#apple-now-playing-page .apple-now-playing-volume-input:focus-visible + .apple-now-playing-volume-track { box-shadow: 0 0 0 2px var(--apple-now-playing-focus); }\n#apple-now-playing-page .apple-now-playing-right { position: relative; align-self: stretch; min-height: 0; min-width: 0; }\n#apple-now-playing-page .apple-now-playing-lyrics, #apple-now-playing-page .apple-now-playing-queue { position: absolute; inset: 0; overflow: auto; overscroll-behavior: contain; }\n#apple-now-playing-page .apple-now-playing-lyrics {\n  -webkit-mask-image: linear-gradient(transparent,black 10%,black 89%,transparent);\n}\n#apple-now-playing-page .apple-now-playing-lyrics::-webkit-scrollbar, #apple-now-playing-page .apple-now-playing-queue::-webkit-scrollbar { width: 4px; }\n#apple-now-playing-page .apple-now-playing-lyrics::-webkit-scrollbar-thumb, #apple-now-playing-page .apple-now-playing-queue::-webkit-scrollbar-thumb { background: var(--apple-now-playing-grip); border-radius: 8px; }\n#apple-now-playing-page .apple-now-playing-lyrics-list { padding: 0 clamp(13px,2.2vw,34px) 0 0; display: flex; flex-direction: column; }\n#apple-now-playing-page .apple-now-playing-lyrics-list::before, #apple-now-playing-page .apple-now-playing-lyrics-list::after { content: \"\"; display:block; height: var(--apple-now-playing-lyric-pad, 32vh); flex: none; }\n#apple-now-playing-page .apple-now-playing-lyrics-list .apple-now-playing-line {\n  display: block; align-self: stretch; width: 100%; text-align: left; border-radius: clamp(14px,1.65vw,25px);\n  flex: none; font-size: var(--apple-now-playing-font-size, min(3.15vw, 5.2vh)); font-weight: 760; line-height: 1.23;\n  padding: clamp(10px,2vh,23px) clamp(13px,1.6vw,24px); color: #e4f7ff72;\n  overflow-wrap: anywhere; transition: color .3s ease, background-color .2s ease;\n}\n#apple-now-playing-page .apple-now-playing-lyrics-list .apple-now-playing-line.right { text-align: right; }\n#apple-now-playing-page .apple-now-playing-lyrics-list .apple-now-playing-line:hover { background-color: #def8ff17; color: #f4fcffb5; }\n#apple-now-playing-page .apple-now-playing-lyrics-list .apple-now-playing-line.near { color: #e4f7ffa1; }\n#apple-now-playing-page .apple-now-playing-lyrics-list .apple-now-playing-line.current { color: #fff; }\n#apple-now-playing-page .apple-now-playing-lyrics-list .apple-now-playing-line:focus-visible { outline-offset: -3px; }\n#apple-now-playing-page .apple-now-playing-lyric-translation { display: block; font-size: .62em; font-weight: 700; margin-top: .35em; opacity: .72; }\n#apple-now-playing-page .apple-now-playing-line.current .apple-now-playing-lyric-translation { color: #dbf2ff8e; opacity: 1; }\n#apple-now-playing-page .apple-now-playing-status { position: absolute; inset: 0; box-sizing: border-box; width: 100%; padding: 0 clamp(18px, 4vw, 56px); display: grid; grid-template-columns: minmax(0, 1fr); place-content: center; place-items: center; color: var(--apple-now-playing-muted); pointer-events: none; font-size: var(--apple-now-playing-font-size, min(3.15vw, 5.2vh)); font-weight: 760; line-height: 1.2; text-align: center; white-space: normal; overflow-wrap: anywhere; }\n#apple-now-playing-page .apple-now-playing-status[data-loading=\"true\"] { background-image: linear-gradient(100deg, var(--apple-now-playing-muted) 0 35%, var(--apple-now-playing-fg) 50%, var(--apple-now-playing-muted) 65% 100%); background-size: 240% 100%; background-repeat: repeat; -webkit-background-clip: text; background-clip: text; -webkit-text-fill-color: transparent; color: transparent; animation: apple-now-playing-status-enter .5s cubic-bezier(.2,.7,.2,1) both, apple-now-playing-status-sweep 2.6s linear infinite; }\n@keyframes apple-now-playing-status-enter { from { opacity: 0; transform: translateY(6px); filter: blur(6px); } to { opacity: 1; transform: none; filter: blur(0); } }\n@keyframes apple-now-playing-status-sweep { from { background-position: 180% 50%; } to { background-position: -80% 50%; } }\n#apple-now-playing-page .apple-now-playing-tabs { display: flex; gap: clamp(10px,1.5vw,22px); position: absolute; right: 2.8vw; bottom: 3.6vh; color: #d4f1ffaf; opacity: 0; transition: opacity .45s ease; padding: 26px 22px 18px 30px; margin: -26px -22px -18px -30px; }\n#apple-now-playing-page .apple-now-playing-tabs.is-peeking { opacity: 1; }\n@media (hover: none) { #apple-now-playing-page .apple-now-playing-tabs { opacity: 1; } }\n#apple-now-playing-page .apple-now-playing-tabs [aria-pressed=true] { background: var(--apple-now-playing-selected); color: var(--apple-now-playing-selected-ink); }\n#apple-now-playing-page .apple-now-playing-queue { padding: 3vh 20px 0 0; }\n#apple-now-playing-page .apple-now-playing-queue h2 { font-size: clamp(22px,2.6vw,40px); margin: 0 0 14px; }\n#apple-now-playing-page .apple-now-playing-queue .apple-now-playing-queue-row {\n  display: flex; gap: 12px; align-items: center; width: 100%; text-align: left; padding: 10px 12px;\n  border-radius: 12px; min-height: 50px; font-size: 16px;\n}\n#apple-now-playing-page .apple-now-playing-queue-row:hover, #apple-now-playing-page .apple-now-playing-queue-row[aria-current=true] { background: var(--apple-now-playing-hover); }\n#apple-now-playing-page .apple-now-playing-queue-song { flex: 1; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }\n#apple-now-playing-page .apple-now-playing-queue-artist { font-size: 13px; color: #d4f1ffb0; padding-left: 10px; }\n@media (max-height: 640px) {\n  #apple-now-playing-page {\n    --apple-now-playing-top: 47px; --apple-now-playing-bottom: 55px;\n    --apple-now-playing-controls-space: 204px;\n    --apple-now-playing-cover-max: min(390px, max(110px, calc(100vh - var(--apple-now-playing-top) - var(--apple-now-playing-bottom) - var(--apple-now-playing-controls-space))));\n  }\n  #apple-now-playing-page .apple-now-playing-left { gap: 10px; }\n  #apple-now-playing-page .apple-now-playing-controls { gap: 8px; }\n  #apple-now-playing-page .apple-now-playing-volume { margin-top: 0; }\n  #apple-now-playing-page .apple-now-playing-transport .apple-now-playing-skip, #apple-now-playing-page .apple-now-playing-transport .apple-now-playing-play { height: 40px; }\n}\n@media (max-width: 800px), (max-height: 400px) {\n  #apple-now-playing-page {\n    --apple-now-playing-gutter: clamp(14px, 7vw, 46px);\n    --apple-now-playing-cover-max: min(420px, max(125px, calc(100vh - var(--apple-now-playing-top) - var(--apple-now-playing-bottom) - var(--apple-now-playing-controls-space))));\n    grid-template-columns: minmax(0, 1fr); grid-template-rows: auto minmax(92px, 1fr);\n    align-items: start; gap: clamp(8px, 2vh, 16px);\n  }\n  #apple-now-playing-page[data-panel=\"none\"] { grid-template-rows: minmax(0, 1fr); align-items: center; }\n  #apple-now-playing-page:not([data-panel=\"none\"]) .apple-now-playing-left {\n    width: min(100%, 470px); grid-template-columns: auto minmax(0, 1fr);\n    align-items: center; gap: 6px 12px; overflow: visible;\n  }\n  #apple-now-playing-page:not([data-panel=\"none\"]) .apple-now-playing-cover { width: clamp(40px, 7.5vh, 68px); border-radius: 9px; font-size: 23px; }\n  #apple-now-playing-page:not([data-panel=\"none\"]) .apple-now-playing-controls { display: contents; }\n  #apple-now-playing-page:not([data-panel=\"none\"]) :is(.apple-now-playing-timeline, .apple-now-playing-play-area, .apple-now-playing-volume) { grid-column: 1 / -1; }\n  #apple-now-playing-page:not([data-panel=\"none\"]) .apple-now-playing-transport .apple-now-playing-icon { height: 36px; }\n  #apple-now-playing-page:not([data-panel=\"none\"]) .apple-now-playing-volume { margin-top: 0; }\n  #apple-now-playing-page .apple-now-playing-title { font-size: clamp(17px, 4vw, 23px); }\n  #apple-now-playing-page .apple-now-playing-lyrics-list .apple-now-playing-line { font-size: var(--apple-now-playing-font-size, min(3.15vw, 5.2vh)); padding: 10px 9px; }\n  #apple-now-playing-page .apple-now-playing-tabs { right: var(--apple-now-playing-gutter); bottom: 9px; }\n  #apple-now-playing-page .apple-now-playing-queue { padding: 0 4px; }\n}\n@media (max-height: 400px) {\n  #apple-now-playing-page:not([data-panel=\"none\"]) .apple-now-playing-left {\n    grid-template-columns: 40px minmax(0, 1fr) minmax(100px, 1fr);\n  }\n  #apple-now-playing-page:not([data-panel=\"none\"]) .apple-now-playing-timeline { grid-column: 3; grid-row: 1; }\n  #apple-now-playing-page:not([data-panel=\"none\"]) .apple-now-playing-play-area { grid-column: 1 / 3; }\n  #apple-now-playing-page:not([data-panel=\"none\"]) .apple-now-playing-volume { grid-column: 3; }\n  #apple-now-playing-page .apple-now-playing-transport .apple-now-playing-skip, #apple-now-playing-page .apple-now-playing-transport .apple-now-playing-play { width: 36px; }\n  #apple-now-playing-page .apple-now-playing-volume { align-self: end; margin-bottom: 6px; }\n}\n@media (prefers-reduced-motion: reduce) {\n  #apple-now-playing-page.is-active .apple-now-playing-backdrop { animation: none !important; }\n  #apple-now-playing-page :where(:not(.apple-now-playing-host-portal, .apple-now-playing-host-portal *)), #apple-now-playing-page :where(:not(.apple-now-playing-host-portal, .apple-now-playing-host-portal *))::before { transition: none !important; }\n}\n#apple-now-playing-page .apple-now-playing-backdrop.apple-now-playing-cover-glow {\n  background: var(--apple-now-playing-base, #383838);\n  overflow: hidden;\n}\n#apple-now-playing-page .apple-now-playing-cover-glow::before {\n  content: \"\"; position: absolute; inset: -12%;\n  background: linear-gradient(115deg,#0003,#0008), var(--apple-now-playing-image) center / cover;\n  filter: blur(65px) saturate(1.35);\n}\n#apple-now-playing-page .apple-now-playing-queue-header { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 14px; }\n#apple-now-playing-page .apple-now-playing-queue-header h2 { margin: 0; }\n#apple-now-playing-page .apple-now-playing-queue-header button {\n  flex: none; padding: 8px 12px; border-radius: 999px; color: #e1f7ff; background: #e1f7ff19; font-size: 13px;\n}\n#apple-now-playing-page .apple-now-playing-queue-header button:hover { background: var(--apple-now-playing-track); }\n#apple-now-playing-page .apple-now-playing-backing { display: block; margin-top: .22em; text-align: right; }\n#apple-now-playing-page .apple-now-playing-duet { font-size: var(--apple-now-playing-duet-size); }\n#apple-now-playing-page .apple-now-playing-backing,\n#apple-now-playing-page .apple-now-playing-backing-vocal { font-size: var(--apple-now-playing-background-vocal-size); }\n.apple-now-playing-settings {\n  --anp-config-accent: #d12c37;\n  --anp-config-surface: #fff;\n  --anp-config-border: #dce3eb;\n  --anp-config-text: #233044;\n  --anp-config-muted: #586779;\n  --anp-config-hover: #fff0f1;\n  display: grid; gap: 24px; width: 100%; min-width: 0; box-sizing: border-box;\n  padding: 12px 4px 24px; color: var(--anp-config-text); text-align: start;\n}\n.apple-now-playing-settings h2 { margin: 0; font-size: 24px; font-weight: 700; line-height: 1.35; }\n.apple-now-playing-settings .anp-config-version { color: var(--anp-config-muted); font-size: .68em; font-weight: 500; }\n.apple-now-playing-settings .anp-config-section { display: grid; gap: 10px; min-width: 0; }\n.apple-now-playing-settings h3 {\n  display: flex; align-items: center; gap: 8px; margin: 0 0 2px; padding-inline-start: 2px;\n  font-size: 17px; font-weight: 650; line-height: 1.35;\n}\n.apple-now-playing-settings h3::before {\n  content: \"\"; flex: none; width: 4px; height: 16px; border-radius: 2px; background: var(--anp-config-accent);\n}\n.apple-now-playing-settings .anp-config-card {\n  display: flex; flex-wrap: wrap; align-items: center; gap: 14px; box-sizing: border-box; min-height: 68px;\n  padding: 12px 16px; margin: 0; border: 1px solid var(--anp-config-border); border-radius: 12px;\n  background: var(--anp-config-surface);\n}\n.apple-now-playing-settings label.anp-config-card { cursor: pointer; }\n.apple-now-playing-settings .anp-config-icon { flex: none; color: var(--anp-config-muted); }\n.apple-now-playing-settings .anp-config-icon svg { display: block; width: 21px; height: 21px; }\n.apple-now-playing-settings .anp-config-copy { display: grid; flex: 1 1 140px; min-width: 0; gap: 3px; overflow-wrap: anywhere; }\n.apple-now-playing-settings strong { color: var(--anp-config-text); font-size: 15px; font-weight: 600; line-height: 1.4; }\n.apple-now-playing-settings small, .apple-now-playing-settings output { color: var(--anp-config-muted); font-size: 13px; line-height: 1.45; }\n.apple-now-playing-settings .anp-config-action {\n  margin-inline-start: auto; padding: 7px 12px; border: 1px solid var(--anp-config-border); border-radius: 8px;\n  background: transparent; color: var(--anp-config-accent); font: inherit; font-size: 13px;\n  line-height: 1.4; text-decoration: none; cursor: pointer;\n}\n.apple-now-playing-settings .anp-config-action:hover { background: var(--anp-config-hover); }\n.apple-now-playing-settings .anp-config-action:disabled { opacity: .55; cursor: default; }\n.apple-now-playing-settings [data-refresh-lyrics]:disabled { cursor: wait; }\n.apple-now-playing-settings .anp-config-result { flex-basis: 100%; padding-inline-start: 35px; }\n.apple-now-playing-settings .anp-source-config { display: grid; align-items: stretch; gap: 10px; }\n.apple-now-playing-settings [data-lyric-source-order] { display: grid; gap: 6px; margin: 0; padding: 0; list-style: none; }\n.apple-now-playing-settings [data-lyric-source-order] li {\n  display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; padding: 6px 0; font-size: 13px; overflow-wrap: anywhere;\n}\n.apple-now-playing-settings [data-lyric-source-order] li + li { border-top: 1px solid var(--anp-config-border); }\n.apple-now-playing-settings .anp-source-move { display: flex; gap: 5px; margin-inline-start: auto; }\n.apple-now-playing-settings .anp-source-move .anp-config-action { margin: 0; padding: 4px 8px; }\n.apple-now-playing-settings .anp-source-config form { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 8px; }\n.apple-now-playing-settings .anp-source-config label { display: grid; gap: 4px; min-width: 0; font-size: 13px; }\n.apple-now-playing-settings .anp-source-config :is(input, select) {\n  min-width: 0; width: 100%; box-sizing: border-box; padding: 6px 8px; font: inherit; color: var(--anp-config-text);\n  background: var(--anp-config-surface); border: 1px solid var(--anp-config-border); border-radius: 6px;\n}\n.apple-now-playing-settings .anp-source-config :is(input, select):focus-visible { outline: 2px solid var(--anp-config-accent); outline-offset: 2px; }\n.apple-now-playing-settings .anp-source-config :is(.anp-source-url, button[type=submit]) { grid-column: 1 / -1; }\n.apple-now-playing-settings .anp-source-config button[type=submit] { justify-self: start; margin: 0; }\n.apple-now-playing-settings form[data-lyric-source-add] { grid-template-columns: minmax(0, 1fr); }\n.apple-now-playing-settings .anp-source-format { grid-template-columns: max-content minmax(0, 1fr); align-items: center; gap: 8px; }\n.apple-now-playing-settings [data-lyric-source-add] button[type=submit] { justify-self: stretch; }\n.apple-now-playing-settings [data-lyric-source-import] { padding-top: 10px; border-top: 1px solid var(--anp-config-border); }\n.apple-now-playing-settings .anp-config-switch {\n  -webkit-appearance: none; appearance: none; position: relative; flex: none; width: 42px; height: 24px;\n  margin: 0 0 0 auto; padding: 0; border: 0; border-radius: 999px; background: #a8b3c0; cursor: pointer;\n}\n.apple-now-playing-settings .anp-config-switch::after {\n  content: \"\"; position: absolute; top: 3px; left: 3px; width: 18px; height: 18px;\n  border-radius: 50%; background: white; box-shadow: 0 1px 3px #16203533;\n}\n.apple-now-playing-settings .anp-config-switch:checked { background: var(--anp-config-accent); }\n.apple-now-playing-settings .anp-config-switch:checked::after { transform: translateX(18px); }\n.apple-now-playing-settings :is(.anp-config-switch, .anp-config-action):focus-visible {\n  outline: 2px solid var(--anp-config-accent); outline-offset: 3px;\n}\n@media (prefers-color-scheme: dark) {\n  .apple-now-playing-settings {\n    --anp-config-accent: #ff858b;\n    --anp-config-surface: #222b38;\n    --anp-config-border: #3b4758;\n    --anp-config-text: #e8eff7;\n    --anp-config-muted: #b6c3d3;\n    --anp-config-hover: #432b35;\n  }\n}\n\n/* V2 reading surfaces and appearance preferences stay inside the plugin. */\n#apple-now-playing-page {\n  --apple-now-playing-base: #383838;\n  --apple-now-playing-fg: #fafafa;\n  --apple-now-playing-muted: #dededed1;\n  --apple-now-playing-idle: #dedede73;\n  --apple-now-playing-near: #dededea8;\n  --apple-now-playing-unlit: #fafafaa3;\n  --apple-now-playing-surface: #171717fa;\n  --apple-now-playing-hover: #dedede26;\n  --apple-now-playing-track: #dedede52;\n  --apple-now-playing-selected: #dfdfdff0;\n  --apple-now-playing-selected-ink: #181818;\n  --apple-now-playing-grip: #dedede7a;\n  --apple-now-playing-focus: #dedede66;\n  --apple-now-playing-word-halo: rgba(250,250,250,.35);\n  --apple-now-playing-meta-halo: rgba(222,222,222,.20);\n  color: var(--apple-now-playing-fg);\n}\n#apple-now-playing-page .apple-now-playing-backdrop { z-index: -3; }\n#apple-now-playing-page .apple-now-playing-page-background {\n  position: absolute; inset: 0; z-index: -2; pointer-events: none; isolation: isolate;\n  background: var(--apple-now-playing-base, #383838);\n}\n#apple-now-playing-page .apple-now-playing-page-background::before, #apple-now-playing-page .apple-now-playing-page-background::after {\n  content: \"\"; position: absolute; inset: 0; pointer-events: none; z-index: -2;\n}\n#apple-now-playing-page .apple-now-playing-page-background::after { background: rgb(0 0 0 / var(--apple-now-playing-background-dim, 0)); }\n#apple-now-playing-page:not([data-background=\"gradient\"]) .apple-now-playing-backdrop,\n#apple-now-playing-page[data-motion=\"false\"] .apple-now-playing-backdrop { animation: none !important; }\n#apple-now-playing-page[data-background=\"blur\"] .apple-now-playing-backdrop {\n  background: var(--apple-now-playing-image) center / cover, var(--apple-now-playing-base);\n  filter: blur(var(--apple-now-playing-background-blur, 60px)); transform: scale(1.12);\n}\n#apple-now-playing-page[data-background=\"blur\"] .apple-now-playing-backdrop::before { display: none; }\n#apple-now-playing-page[data-background=\"solid\"] .apple-now-playing-backdrop { background: var(--apple-now-playing-c, #383838); }\n#apple-now-playing-page .apple-now-playing-right { display: flex; flex-direction: column; min-height: 0; }\n#apple-now-playing-page .apple-now-playing-lyrics:focus { outline: none; }\n#apple-now-playing-page .apple-now-playing-panel-content { position: relative; flex: 1; min-height: 0; }\n#apple-now-playing-page .apple-now-playing-lyric-actions { display: flex; align-items: center; gap: inherit; }\n#apple-now-playing-page .apple-now-playing-offset button, #apple-now-playing-page .apple-now-playing-copy-tools button, #apple-now-playing-page .apple-now-playing-settings-actions button {\n  padding: 6px 9px; border-radius: 8px; line-height: 1.2;\n}\n#apple-now-playing-page .apple-now-playing-offset button:hover, #apple-now-playing-page .apple-now-playing-copy-tools button:hover,\n#apple-now-playing-page .apple-now-playing-settings-actions button:hover { background: var(--apple-now-playing-hover); }\n#apple-now-playing-page .apple-now-playing-settings-actions { display: flex; flex-wrap: wrap; gap: 8px; padding-top: 8px; }\n#apple-now-playing-page .apple-now-playing-settings-actions button { background: var(--apple-now-playing-hover); }\n#apple-now-playing-page .apple-now-playing-settings-actions .apple-now-playing-setting-help { flex: 0 0 100%; margin: 0; }\n#apple-now-playing-page .apple-now-playing-lyric-settings .apple-now-playing-pref-row { flex-wrap: wrap; }\n#apple-now-playing-page .apple-now-playing-lyric-settings .apple-now-playing-pref-caption { flex: 1; min-width: 88px; }\n#apple-now-playing-page .apple-now-playing-offset { display: flex; align-items: center; gap: 2px; }\n#apple-now-playing-page .apple-now-playing-offset-value { min-width: 44px; font-variant-numeric: tabular-nums; white-space: nowrap; text-align: center; }\n#apple-now-playing-page .apple-now-playing-lyrics-list, #apple-now-playing-page .apple-now-playing-queue-list { position: relative; display: block; padding: 0; }\n#apple-now-playing-page .apple-now-playing-lyrics-list::before, #apple-now-playing-page .apple-now-playing-lyrics-list::after { display: none; }\n#apple-now-playing-page .apple-now-playing-lyrics-list > *, #apple-now-playing-page .apple-now-playing-queue-list > * {\n  position: absolute; left: 0; right: 0; width: 100%;\n}\n#apple-now-playing-page .apple-now-playing-lyrics-list .apple-now-playing-line {\n  font-size: var(--apple-now-playing-font-size, min(3.15vw, 5.2vh));\n  color: var(--apple-now-playing-idle); margin: 0;\n}\n#apple-now-playing-page .apple-now-playing-lyrics-list .apple-now-playing-line.near { color: var(--apple-now-playing-near); }\n#apple-now-playing-page .apple-now-playing-lyrics-list .apple-now-playing-line.current { color: var(--apple-now-playing-fg); }\n#apple-now-playing-page .apple-now-playing-lyrics-list .apple-now-playing-line:hover { background: var(--apple-now-playing-hover); color: var(--apple-now-playing-near); }\n#apple-now-playing-page .apple-now-playing-lyrics-list .apple-now-playing-line.current:hover { color: var(--apple-now-playing-fg); }\n#apple-now-playing-page .apple-now-playing-lyric-translation, #apple-now-playing-page .apple-now-playing-line.current .apple-now-playing-lyric-translation {\n  font-size: var(--apple-now-playing-translation-size, .64em); color: var(--apple-now-playing-muted);\n}\n#apple-now-playing-page .apple-now-playing-lyric-roman { display: block; font-size: var(--apple-now-playing-roman-size, .64em); color: var(--apple-now-playing-muted); margin-top: .25em; }\n#apple-now-playing-page .apple-now-playing-backing { color: var(--apple-now-playing-idle); }\n#apple-now-playing-page .apple-now-playing-backing .vocal-active { color: var(--apple-now-playing-fg); }\n#apple-now-playing-page .apple-now-playing-interlude { height: 76px; display: flex !important; align-items: center; gap: 12px; }\n#apple-now-playing-page .apple-now-playing-dots { display: flex; gap: 12px; align-items: center; transform: scale(0); opacity: 0; transform-origin: left center; }\n#apple-now-playing-page .apple-now-playing-interlude i { display: block; width: 12px; height: 12px; border-radius: 100%; background: var(--apple-now-playing-fg); opacity: 0; }\n/* Keep the gutter fixed so revealing the thumb cannot rewrap lyrics. */\n#apple-now-playing-page .apple-now-playing-lyrics::-webkit-scrollbar,\n#apple-now-playing-page .apple-now-playing-lyrics::-webkit-scrollbar-track,\n#apple-now-playing-page .apple-now-playing-lyrics:not(.apple-now-playing-user-scrolling)::-webkit-scrollbar-thumb { background: transparent; border: 0; box-shadow: none; }\n#apple-now-playing-page[data-scrollbar=\"false\"] .apple-now-playing-lyrics { scrollbar-width: none; }\n#apple-now-playing-page[data-scrollbar=\"false\"] .apple-now-playing-lyrics::-webkit-scrollbar { display: none; width: 0; }\n#apple-now-playing-page .apple-now-playing-queue { padding: 0 8px; display: flex; flex-direction: column; overflow: hidden; }\n#apple-now-playing-page .apple-now-playing-queue-scroll { min-height: 0; flex: 1; overflow: auto; overscroll-behavior: contain; }\n#apple-now-playing-page .apple-now-playing-queue-source { color: var(--apple-now-playing-muted); font-size: 13px; margin-bottom: 12px; }\n#apple-now-playing-page .apple-now-playing-queue-heading { padding: 8px 12px; font-size: 13px; color: var(--apple-now-playing-muted); }\n#apple-now-playing-page .apple-now-playing-queue-row { color: var(--apple-now-playing-fg); min-height: 58px !important; }\n#apple-now-playing-page .apple-now-playing-queue-row[aria-current=\"true\"], #apple-now-playing-page .apple-now-playing-queue-row:hover { background: var(--apple-now-playing-hover); }\n#apple-now-playing-page .apple-now-playing-queue-artist { color: var(--apple-now-playing-muted); }\n#apple-now-playing-page .apple-now-playing-queue-header button { color: var(--apple-now-playing-fg); background: var(--apple-now-playing-hover); }\n#apple-now-playing-page .apple-now-playing-track .apple-now-playing-title {\n  display: block; max-width: 100%; text-align: left; color: var(--apple-now-playing-fg);\n}\n#apple-now-playing-page .apple-now-playing-title:disabled { cursor: default; opacity: 1; }\n#apple-now-playing-page .apple-now-playing-sub { color: var(--apple-now-playing-muted); }\n#apple-now-playing-page .apple-now-playing-sub button { display: inline; max-width: 100%; text-align: left; vertical-align: baseline; }\n#apple-now-playing-page .apple-now-playing-sub button:hover, #apple-now-playing-page .apple-now-playing-title:not(:disabled):hover { text-decoration: underline; }\n#apple-now-playing-page .apple-now-playing-alias { color: var(--apple-now-playing-muted); font-size: .8em; white-space: nowrap; text-overflow: ellipsis; overflow: hidden; margin-top: 4px; }\n#apple-now-playing-page .apple-now-playing-quality { color: var(--apple-now-playing-muted); font-size: 10px; line-height: 1.5; }\n#apple-now-playing-page .apple-now-playing-cover-slot { position: relative; isolation: isolate; }\n#apple-now-playing-page .apple-now-playing-left {\n  box-sizing: border-box; padding: 12px; margin: 0;\n  max-width: 100%;\n}\n#apple-now-playing-page .apple-now-playing-cover { box-shadow: 0 5px 15px #00000018; }\n#apple-now-playing-page[data-cover-shadow=\"true\"] .apple-now-playing-cover { box-shadow: 0 8px 22px #00000029, 0 2px 6px #00000012; }\n/* Shade the visible glyphs after ellipsis clipping. Keep each metadata line independent. */\n#apple-now-playing-page[data-text-shadow=\"true\"] { --apple-now-playing-meta-shadow: drop-shadow(0 1px 1px rgba(0, 0, 0, .38)); }\n#apple-now-playing-page[data-text-glow=\"true\"] { --apple-now-playing-meta-glow: drop-shadow(0 0 1.25px var(--apple-now-playing-meta-halo)); }\n#apple-now-playing-page[data-text-shadow=\"true\"] :is(.apple-now-playing-title, .apple-now-playing-alias, .apple-now-playing-sub) { filter: var(--apple-now-playing-meta-shadow); }\n#apple-now-playing-page[data-text-glow=\"true\"] :is(.apple-now-playing-title, .apple-now-playing-alias, .apple-now-playing-sub) { filter: var(--apple-now-playing-meta-glow); }\n#apple-now-playing-page[data-text-shadow=\"true\"][data-text-glow=\"true\"] :is(.apple-now-playing-title, .apple-now-playing-alias, .apple-now-playing-sub) {\n  filter: var(--apple-now-playing-meta-glow) var(--apple-now-playing-meta-shadow);\n}\n#apple-now-playing-page .apple-now-playing-menu, #apple-now-playing-page .apple-now-playing-row-menu {\n  position: fixed; z-index: 20; top: 60px; left: 16px; right: auto;\n  min-width: 210px; max-width: min(330px, calc(100vw - 24px)); max-height: min(560px, 78vh);\n  overflow: auto; background: var(--apple-now-playing-surface); color: var(--apple-now-playing-fg);\n  padding: 6px; border: 1px solid #80808044; border-radius: 12px; box-shadow: 0 10px 35px #0004;\n}\n#apple-now-playing-page .apple-now-playing-menu button, #apple-now-playing-page .apple-now-playing-row-menu button {\n  display: block; text-align: left; padding: 9px 12px; border-radius: 7px;\n  width: 100%; white-space: normal; font-size: 13px;\n}\n#apple-now-playing-page .apple-now-playing-menu button:hover, #apple-now-playing-page .apple-now-playing-row-menu button:hover { background: var(--apple-now-playing-hover); }\n#apple-now-playing-page .apple-now-playing-settings-panel {\n  position: absolute; z-index: 25; top: 54px; right: 18px; width: min(390px, calc(100% - 36px));\n  max-height: calc(100% - 75px); display: flex; flex-direction: column; overflow: hidden;\n  background: var(--apple-now-playing-surface); color: var(--apple-now-playing-fg); border-radius: 16px; box-shadow: 0 12px 50px #0006;\n  border: 1px solid #80808044;\n}\n#apple-now-playing-page .apple-now-playing-settings-header { display: flex; padding: 18px; align-items: center; gap: 12px; }\n#apple-now-playing-page .apple-now-playing-settings-header h2 { font-size: 18px; margin: 0; flex: 1; }\n#apple-now-playing-page .apple-now-playing-settings-header button { padding: 5px 8px; border-radius: 6px; }\n#apple-now-playing-page .apple-now-playing-preferences { overflow: auto; padding: 0 18px 18px; min-height: 0; font-size: 13px; }\n#apple-now-playing-page .apple-now-playing-preferences fieldset { border: 0; margin: 0; padding: 10px 0 14px; }\n#apple-now-playing-page .apple-now-playing-preferences legend { color: var(--apple-now-playing-muted); font-size: 12px; padding: 6px 0; }\n#apple-now-playing-page .apple-now-playing-pref-row { display: flex; align-items: center; gap: 8px; min-height: 40px; padding: 4px 0; }\n#apple-now-playing-page .apple-now-playing-pref-row label { display: flex; align-items: center; gap: 10px; flex: 1; min-width: 0; }\n#apple-now-playing-page .apple-now-playing-pref-row label > span { flex: 1; }\n#apple-now-playing-page .apple-now-playing-pref-row input[type=\"range\"] { width: 85px; height: 20px; }\n#apple-now-playing-page .apple-now-playing-pref-row input[type=\"range\"]::-webkit-slider-runnable-track { height: 4px; background: #8887; }\n#apple-now-playing-page .apple-now-playing-pref-row input[type=\"range\"]::-webkit-slider-thumb { width: 12px; height: 12px; background: var(--apple-now-playing-fg); margin-top: -4px; }\n#apple-now-playing-page .apple-now-playing-pref-row .apple-now-playing-font-slider { position: relative; display: grid; grid-template-columns: 1fr; gap: 8px; flex: 1; min-width: 120px; padding-top: 2px; --anp-font-pos: 50%; }\n#apple-now-playing-page .apple-now-playing-pref-row .apple-now-playing-font-scale { position: relative; height: 14px; margin: 0 5px; font-size: 11px; line-height: 1; color: var(--apple-now-playing-fg); }\n#apple-now-playing-page .apple-now-playing-pref-row .apple-now-playing-font-scale > span { position: absolute; top: 0; white-space: nowrap; transform: translateX(-50%); }\n#apple-now-playing-page .apple-now-playing-pref-row .apple-now-playing-font-scale > span[data-position=\"0\"] { left: 0; transform: none; }\n#apple-now-playing-page .apple-now-playing-pref-row .apple-now-playing-font-scale > span[data-position=\"50\"] { left: 50%; }\n#apple-now-playing-page .apple-now-playing-pref-row .apple-now-playing-font-scale > span[data-position=\"100\"] { left: 100%; transform: translateX(-100%); }\n#apple-now-playing-page .apple-now-playing-pref-row .apple-now-playing-font-track { position: relative; height: 4px; margin: 0 6px; border-radius: 999px; background: var(--apple-now-playing-track); }\n#apple-now-playing-page .apple-now-playing-pref-row .apple-now-playing-font-dot { position: absolute; top: 50%; left: var(--anp-font-pos); width: 12px; height: 12px; border-radius: 50%; background: var(--apple-now-playing-fg); box-shadow: 0 1px 3px #0003; transform: translate(-50%, -50%); }\n#apple-now-playing-page .apple-now-playing-pref-row .apple-now-playing-font-slider input[type=\"range\"] { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: pointer; }\n#apple-now-playing-page .apple-now-playing-pref-row.apple-now-playing-font-row .apple-now-playing-pref-value { display: none; }\n#apple-now-playing-page .apple-now-playing-pref-row select {\n  font: inherit; padding: 5px 6px; color: var(--apple-now-playing-fg); background: var(--apple-now-playing-surface);\n  border: 1px solid #8886; border-radius: 6px; max-width: 160px;\n}\n#apple-now-playing-page .apple-now-playing-pref-row > button { font-size: 11px; color: var(--apple-now-playing-muted); padding: 5px; }\n#apple-now-playing-page .apple-now-playing-pref-value { font-size: 11px; font-variant-numeric: tabular-nums; min-width: 26px; }\n#apple-now-playing-page .apple-now-playing-copy-view { position: absolute; inset: 0; display: flex; flex-direction: column; gap: 14px; }\n#apple-now-playing-page .apple-now-playing-copy-tools { display: flex; flex-wrap: wrap; gap: 10px; font-size: 13px; }\n#apple-now-playing-page .apple-now-playing-copy-text {\n  width: 100%; min-height: 0; flex: 1; resize: none; border: 0; border-radius: 12px;\n  padding: 16px; background: var(--apple-now-playing-hover); color: var(--apple-now-playing-fg); font: inherit; font-size: 17px; line-height: 1.7; font-weight: 400;\n  user-select: text; -webkit-user-select: text;\n}\n#apple-now-playing-page .apple-now-playing-preview {\n  position: fixed; z-index: 30; transform: translate(-50%, -100%); width: 290px; max-width: calc(100vw - 24px);\n  max-height: 42vh; overflow: hidden; padding: 14px 16px; border-radius: 12px;\n  box-shadow: 0 8px 30px #0005; background: var(--apple-now-playing-surface); color: var(--apple-now-playing-fg);\n  font-size: 17px; pointer-events: none; text-align: left;\n}\n#apple-now-playing-page .apple-now-playing-preview-time { color: var(--apple-now-playing-muted); font-size: 12px; margin-bottom: 6px; font-variant-numeric: tabular-nums; }\n#apple-now-playing-page .apple-now-playing-toast {\n  position: absolute; z-index: 40; bottom: 28px; left: 50%; transform: translateX(-50%);\n  padding: 10px 18px; border-radius: 10px; background: var(--apple-now-playing-surface); box-shadow: 0 3px 18px #0003;\n  font-size: 13px; max-width: calc(100% - 32px);\n}\n#apple-now-playing-page .apple-now-playing-clipboard { position: fixed; left: 16px; top: 16px; width: 2px; height: 2px; opacity: .01; }\n#apple-now-playing-page .apple-now-playing-cover-flight {\n  position: fixed; z-index: 50; pointer-events: none; transform-origin: top left; overflow: hidden;\n}\n#apple-now-playing-page .apple-now-playing-cover-flight img { display: block; width: 100%; height: 100%; object-fit: cover; }\n#apple-now-playing-page .apple-now-playing-cover.shared-art { background-position: center; background-size: cover; }\n#apple-now-playing-page .apple-now-playing-cover.shared-art > svg { visibility: hidden; }\n#apple-now-playing-page .apple-now-playing-cover::after, #apple-now-playing-page .apple-now-playing-cover-flight-edge {\n  content: \"\"; position: absolute; inset: 0; border-radius: inherit; pointer-events: none; box-shadow: inset 0 0 0 1px #ffffff24;\n}\nimg.apple-now-playing-shared-thumbnail { visibility: hidden !important; }\n#apple-now-playing-page.is-opening .apple-now-playing-cover { transition: none; }\n#apple-now-playing-page.cover-moving .apple-now-playing-cover { visibility: hidden; }\n#apple-now-playing-page.is-closing { overscroll-behavior: none; touch-action: none; }\n#apple-now-playing-page.is-active.is-closing .apple-now-playing-backdrop { animation-play-state: paused; }\n#apple-now-playing-page.is-closing .apple-now-playing-drag-bar { -webkit-app-region: no-drag; }\n#apple-now-playing-page.is-closing::after {\n  content: \"\"; position: absolute; inset: 0; z-index: 90; -webkit-app-region: no-drag;\n}\n#apple-now-playing-page.is-closing::backdrop { background: transparent; }\n#apple-now-playing-page[data-display=\"lyrics\"]:not([data-panel=\"none\"]) {\n  grid-template-columns: minmax(0, 1fr); grid-template-rows: minmax(0, 1fr) auto; gap: 14px;\n}\n#apple-now-playing-page[data-display=\"lyrics\"]:not([data-panel=\"none\"]) .apple-now-playing-left {\n  grid-row: 2; width: min(100%, 560px); overflow: visible;\n}\n#apple-now-playing-page[data-display=\"lyrics\"]:not([data-panel=\"none\"]) .apple-now-playing-cover-slot,\n#apple-now-playing-page[data-display=\"lyrics\"]:not([data-panel=\"none\"]) .apple-now-playing-meta { display: none; }\n#apple-now-playing-page[data-display=\"lyrics\"]:not([data-panel=\"none\"]) .apple-now-playing-controls { gap: 7px; }\n#apple-now-playing-page[data-display=\"lyrics\"]:not([data-panel=\"none\"]) .apple-now-playing-volume { margin-top: 0; }\n#apple-now-playing-page[data-display=\"lyrics\"]:not([data-panel=\"none\"]) .apple-now-playing-right { grid-row: 1; width: min(100%, 1100px); justify-self: center; }\n#apple-now-playing-page .apple-now-playing-times, #apple-now-playing-page .apple-now-playing-mode, #apple-now-playing-page .apple-now-playing-volume, #apple-now-playing-page .apple-now-playing-tabs, #apple-now-playing-page .apple-now-playing-screen { color: var(--apple-now-playing-muted); }\n#apple-now-playing-page .apple-now-playing-mode:is([data-mode=playCycle], [data-mode=playOneCycle], [data-mode=playRandom]) { color: var(--apple-now-playing-fg); }\n#apple-now-playing-page select:where(:not(.apple-now-playing-host-portal *)):focus-visible, #apple-now-playing-page textarea:where(:not(.apple-now-playing-host-portal *)):focus-visible { outline: 2px solid var(--apple-now-playing-fg); outline-offset: 3px; }\n@media (max-width: 800px), (max-height: 400px) {\n  #apple-now-playing-page .apple-now-playing-lyrics-list .apple-now-playing-line { font-size: var(--apple-now-playing-font-size, min(3.15vw, 5.2vh)); }\n  #apple-now-playing-page .apple-now-playing-offset button { padding: 5px 6px; }\n  #apple-now-playing-page.controls-hidden:not([data-panel=\"none\"]) .apple-now-playing-left { display: none; }\n  #apple-now-playing-page.controls-hidden:not([data-panel=\"none\"]) { grid-template-rows: minmax(0, 1fr); }\n  #apple-now-playing-page.controls-hidden:not([data-panel=\"none\"]) .apple-now-playing-right { grid-row: 1; }\n  #apple-now-playing-page[data-display=\"lyrics\"]:not([data-panel=\"none\"]) .apple-now-playing-controls { display: grid; }\n  #apple-now-playing-page[data-display=\"lyrics\"]:not([data-panel=\"none\"]) .apple-now-playing-left { display: block; }\n  #apple-now-playing-page[data-display=\"lyrics\"].controls-hidden:not([data-panel=\"none\"]) .apple-now-playing-left { display: none; }\n}\n\n\n/* V3 advanced effects remain optional and scoped to this page. */\n#apple-now-playing-page .apple-now-playing-backgrounds {\n  position: absolute; inset: 0; z-index: -3; overflow: hidden; pointer-events: none;\n}\n#apple-now-playing-page[data-audio-reactive=\"true\"] .apple-now-playing-backgrounds {\n  transform: scale(calc(1 + var(--apple-now-playing-audio-pulse, 0) * .035));\n  filter: brightness(calc(1 + var(--apple-now-playing-audio-pulse, 0) * .08));\n}\n#apple-now-playing-page .apple-now-playing-backgrounds .apple-now-playing-backdrop { z-index: 0; }\n#apple-now-playing-page .apple-now-playing-fluid {\n  position: absolute; inset: -96px; width: calc(100% + 192px); height: calc(100% + 192px); display: block; z-index: 1;\n  filter: blur(24px) saturate(1.15);\n}\n#apple-now-playing-page:is([data-background=\"fluid\"], [data-background=\"fluid-static\"]) .apple-now-playing-backdrop { display: none; }\n/* Each source timing fragment moves its base ink, sweep and glow together. */\n#apple-now-playing-page :is(.apple-now-playing-word, .apple-now-playing-roman-word) {\n  position: relative; display: inline-block; max-width: 100%; vertical-align: baseline;\n  white-space: pre-wrap; overflow-wrap: anywhere;\n}\n#apple-now-playing-page[data-lyric-lift=\"true\"] .apple-now-playing-line:is(.current, .departing) .apple-now-playing-word {\n  transform: translateY(var(--apple-now-playing-word-lift, 0em));\n}\n#apple-now-playing-page .apple-now-playing-motion-glyph { display: inline-block; vertical-align: baseline; max-width: 100%; }\n#apple-now-playing-page[data-lyric-lift=\"true\"] .apple-now-playing-line:is(.current, .departing) .apple-now-playing-motion-glyph {\n  transform: var(--apple-now-playing-glyph-transform, none);\n}\n#apple-now-playing-page .apple-now-playing-ink {\n  display: block; -webkit-text-fill-color: currentColor;\n}\n#apple-now-playing-page .apple-now-playing-line .apple-now-playing-ink,\n#apple-now-playing-page .apple-now-playing-preview .apple-now-playing-ink { color: var(--apple-now-playing-unlit); }\n#apple-now-playing-page .apple-now-playing-line .apple-now-playing-roman-word > .apple-now-playing-ink,\n#apple-now-playing-page .apple-now-playing-preview .apple-now-playing-roman-word > .apple-now-playing-ink { color: var(--apple-now-playing-unlit); }\n\n#apple-now-playing-page :is(.apple-now-playing-lit, .apple-now-playing-glow-mask) {\n  display: block; position: absolute; inset: 0; pointer-events: none;\n  -webkit-mask-image: var(--apple-now-playing-ink-mask, linear-gradient(transparent,transparent));\n  -webkit-mask-size: var(--apple-now-playing-mask-size, 100% 100%);\n  -webkit-mask-position: var(--apple-now-playing-mask-position, left top);\n  -webkit-mask-repeat: no-repeat;\n}\n#apple-now-playing-page :is(.apple-now-playing-lit, .apple-now-playing-glow-mask)::before { content: attr(data-text); }\n#apple-now-playing-page .apple-now-playing-split-ink::before { content: none; }\n#apple-now-playing-page .apple-now-playing-motion-glyph[data-text]::before { content: attr(data-text); }\n#apple-now-playing-page .apple-now-playing-lit {\n  color: var(--apple-now-playing-fg); -webkit-text-fill-color: currentColor;\n  opacity: 0;\n}\n#apple-now-playing-page .apple-now-playing-line:is(.current, .departing) .apple-now-playing-lit {\n  opacity: var(--apple-now-playing-ink-opacity, 1);\n}\n#apple-now-playing-page .apple-now-playing-preview .apple-now-playing-lit { opacity: 1; }\n\n#apple-now-playing-page .apple-now-playing-line, #apple-now-playing-page .apple-now-playing-ink, #apple-now-playing-page .apple-now-playing-lit, #apple-now-playing-page .apple-now-playing-lit::before { text-shadow: none; }\n#apple-now-playing-page[data-text-shadow=\"true\"] .apple-now-playing-ink { text-shadow: 0 2px 4px #0005; }\n/* Blur a masked copy of the sung ink. The foreground keeps crisp edges. */\n#apple-now-playing-page .apple-now-playing-word-glow {\n  display: none; position: absolute; inset: 0; pointer-events: none;\n  color: var(--apple-now-playing-fg); -webkit-text-fill-color: currentColor;\n  filter: blur(.067em);\n  opacity: calc(var(--apple-now-playing-text-glow, 0) * var(--apple-now-playing-ink-opacity, 1));\n}\n#apple-now-playing-page .apple-now-playing-line:is(.current, .departing) .apple-now-playing-word-glow { display: block; }\n#apple-now-playing-page .apple-now-playing-split-glow { opacity: var(--apple-now-playing-ink-opacity, 1); }\n#apple-now-playing-page .apple-now-playing-word-glow .apple-now-playing-motion-glyph {\n  opacity: var(--apple-now-playing-text-glow, 0);\n  text-shadow: 0 0 0 currentColor;\n}\n#apple-now-playing-page[data-text-glow=\"true\"] .apple-now-playing-word-glow { --apple-now-playing-text-glow: .18; }\n#apple-now-playing-page[data-text-glow=\"true\"] .apple-now-playing-line.current .apple-now-playing-original:not(.apple-now-playing-timed) { text-shadow: 0 0 7px var(--apple-now-playing-focus); }\n#apple-now-playing-page .apple-now-playing-font-chooser { display: flex; flex-wrap: wrap; gap: 8px; padding: 10px 0; align-items: center; }\n#apple-now-playing-page .apple-now-playing-font-chooser select {\n  max-width: 100%; min-width: 120px; padding: 6px; font: inherit;\n  background: var(--apple-now-playing-surface); color: var(--apple-now-playing-fg); border: 1px solid #8886; border-radius: 6px;\n}\n#apple-now-playing-page .apple-now-playing-font-chooser button { padding: 6px; background: var(--apple-now-playing-hover); border-radius: 6px; }\n#apple-now-playing-page .apple-now-playing-font-status, #apple-now-playing-page .apple-now-playing-audio-status {\n  flex-basis: 100%; color: var(--apple-now-playing-muted); font-size: 11px; line-height: 1.5; padding: 4px 0;\n}\n#apple-now-playing-page .apple-now-playing-pref-row input[type=\"text\"] {\n  width: 170px; max-width: 65%; padding: 6px; border: 1px solid #8886; border-radius: 6px;\n  font: inherit; color: var(--apple-now-playing-fg); background: var(--apple-now-playing-surface);\n}\n#apple-now-playing-page .apple-now-playing-pref-row input[data-preference=\"globalOffset\"] { width: 74px; }\n#apple-now-playing-page .apple-now-playing-source-panel {\n  position: absolute; z-index: 25; top: 54px; right: 18px; width: min(470px, calc(100% - 36px));\n  max-height: calc(100% - 75px); display: flex; flex-direction: column; overflow: hidden;\n  background: var(--apple-now-playing-surface); color: var(--apple-now-playing-fg); border-radius: 16px;\n  border: 1px solid #80808044; box-shadow: 0 12px 50px #0006;\n}\n#apple-now-playing-page .apple-now-playing-source-content { overflow: auto; padding: 0 18px 18px; min-height: 0; font-size: 13px; }\n#apple-now-playing-page .apple-now-playing-source-entry { display: flex; flex-direction: column; gap: 5px; margin-bottom: 16px; overflow-wrap: anywhere; }\n#apple-now-playing-page .apple-now-playing-source-entry strong { font-size: 11px; color: var(--apple-now-playing-muted); font-weight: 500; }\n#apple-now-playing-page .apple-now-playing-source-entry span { font-weight: 500; user-select: text; -webkit-user-select: text; }\n#apple-now-playing-page .apple-now-playing-queue-menu {\n  position: fixed; z-index: 24; min-width: 200px; max-width: calc(100% - 20px); max-height: 70vh; overflow: auto;\n  background: var(--apple-now-playing-surface); border: 1px solid #80808044; border-radius: 12px; box-shadow: 0 8px 28px #0005; padding: 6px;\n}\n#apple-now-playing-page .apple-now-playing-queue-menu button {\n  display: block; padding: 10px 12px; border-radius: 6px; font-size: 13px; width: 100%; text-align: left;\n}\n#apple-now-playing-page .apple-now-playing-queue-menu button:hover { background: var(--apple-now-playing-hover); }\n#apple-now-playing-page .apple-now-playing-queue-item .apple-now-playing-queue-row { padding-right: 42px; }\n#apple-now-playing-page .apple-now-playing-queue-edit {\n  position: absolute; top: 12px; right: 3px; width: 32px; height: 32px; border-radius: 7px;\n}\n#apple-now-playing-page .apple-now-playing-queue-edit:hover { background: var(--apple-now-playing-hover); }\n#apple-now-playing-page .apple-now-playing-queue-item.drag-before { box-shadow: inset 0 2px var(--apple-now-playing-fg); }\n#apple-now-playing-page .apple-now-playing-queue-item.drag-after { box-shadow: inset 0 -2px var(--apple-now-playing-fg); }\n@media (max-height: 400px) {\n  #apple-now-playing-page[data-panel=\"none\"] .apple-now-playing-left {\n    width: min(100%, 650px); grid-template-columns: 40px minmax(0, 1fr) minmax(120px, 1fr);\n    align-items: center; gap: 6px 12px;\n  }\n  #apple-now-playing-page[data-panel=\"none\"] .apple-now-playing-cover { width: 40px; border-radius: 9px; font-size: 23px; }\n  #apple-now-playing-page[data-panel=\"none\"] .apple-now-playing-controls { display: contents; }\n  #apple-now-playing-page[data-panel=\"none\"] .apple-now-playing-meta { grid-column: 2; grid-row: 1; }\n  #apple-now-playing-page[data-panel=\"none\"] .apple-now-playing-timeline { grid-column: 3; grid-row: 1; }\n  #apple-now-playing-page[data-panel=\"none\"] .apple-now-playing-play-area { grid-column: 1 / 3; grid-row: 2; }\n  #apple-now-playing-page[data-panel=\"none\"] .apple-now-playing-volume { grid-column: 3; grid-row: 2; margin-top: 0; }\n}\n@media (prefers-reduced-motion: reduce) {\n  #apple-now-playing-page .apple-now-playing-backgrounds { transform: none; filter: none; }\n  #apple-now-playing-page[data-lyric-lift] .apple-now-playing-line:is(.current, .departing) :is(.apple-now-playing-word, .apple-now-playing-roman-word, .apple-now-playing-motion-glyph) { transform: none; }\n  #apple-now-playing-page .apple-now-playing-line:is(.current, .departing) .apple-now-playing-word-glow { opacity: var(--apple-now-playing-text-glow, 0); }\n}\n\n/* Stable layout and independent lyric reading effects. The outer row remains\n   owned by ViewportList; its measured height never includes visual scaling. */\n#apple-now-playing-page .apple-now-playing-original { display: block; line-height: 1.38; font-weight: 500; font-kerning: none; font-variant-ligatures: none; }\n#apple-now-playing-page[data-original-bold=\"true\"] .apple-now-playing-original { font-weight: 760; }\n#apple-now-playing-page .apple-now-playing-lyric-translation, #apple-now-playing-page .apple-now-playing-lyric-roman { font-weight: 400; line-height: 1.34; opacity: 1; }\n#apple-now-playing-page .apple-now-playing-reading-unit {\n  display: inline-flex; flex-direction: column; align-items: flex-start; vertical-align: top;\n  max-width: 100%; margin-inline-end: .045em;\n}\n#apple-now-playing-page .apple-now-playing-reading-unit > span { max-width: 100%; }\n#apple-now-playing-page .apple-now-playing-reading-unit > .apple-now-playing-lyric-roman { margin: -.04em 0 .32em; }\n#apple-now-playing-page .apple-now-playing-reading-unit .apple-now-playing-roman-word { white-space: normal; }\n#apple-now-playing-page .apple-now-playing-line-content {\n  display: block; transform-origin: left center;\n  transition: transform .35s ease, filter .38s ease, opacity .35s ease;\n}\n#apple-now-playing-page .apple-now-playing-line.right .apple-now-playing-line-content { transform-origin: right center; }\n#apple-now-playing-page .apple-now-playing-line:is(.current, .departing) .apple-now-playing-line-content { transition-property: transform; }\n#apple-now-playing-page[data-lyric-scale=\"true\"] .apple-now-playing-line:not(.current, .departing) .apple-now-playing-line-content { transform: scale(.98); }\n#apple-now-playing-page[data-lyric-fade=\"true\"] .apple-now-playing-line-content { opacity: var(--apple-now-playing-line-opacity, 1); }\n#apple-now-playing-page[data-lyric-fade=\"true\"] .apple-now-playing-lyrics { -webkit-mask-image: linear-gradient(transparent 0%,rgba(0,0,0,.22) 5.6%,black 14%,black 86%,rgba(0,0,0,.18) 94.75%,transparent 100%); }\n#apple-now-playing-page[data-lyric-fade=\"false\"] .apple-now-playing-lyrics, #apple-now-playing-page[data-lyric-browsing=\"true\"] .apple-now-playing-lyrics { -webkit-mask-image: none; }\n#apple-now-playing-page[data-lyric-blur=\"true\"] .apple-now-playing-line-content { filter: blur(var(--apple-now-playing-line-blur, 0)); }\n#apple-now-playing-page[data-lyric-browsing=\"true\"] .apple-now-playing-line-content { filter: none; opacity: 1; }\n@media (prefers-reduced-motion: reduce) {\n  #apple-now-playing-page .apple-now-playing-line-content, #apple-now-playing-page .apple-now-playing-lit { transition: none !important; }\n}\n\n/* Native dialogs retain their own component styles and event ownership. */\n#apple-now-playing-page .apple-now-playing-host-portal { position: fixed; top: 0; left: 0; width: 0; height: 0; z-index: 1000; pointer-events: none; }\n#apple-now-playing-page .apple-now-playing-host-portal[data-modal=\"true\"] { right: 0; bottom: 0; width: auto; height: auto; -webkit-app-region: no-drag; }\n#apple-now-playing-page .apple-now-playing-host-portal .cmd-portal { pointer-events: auto; -webkit-app-region: no-drag; }\n#apple-now-playing-page .apple-now-playing-host-portal [data-testid=\"tid_toast_wrapper\"] > * { -webkit-app-region: no-drag; }\n\n/* Settings keep category navigation outside the scrolling content. */\n#apple-now-playing-page .apple-now-playing-settings-panel {\n  width: min(508px, calc(100% - 28px)); right: 14px;\n  height: min(620px, calc(100% - 75px));\n  background: var(--apple-now-playing-settings-glass, var(--apple-now-playing-surface));\n  backdrop-filter: blur(26px) saturate(1.15);\n  border-color: var(--apple-now-playing-focus); border-radius: 18px;\n}\n#apple-now-playing-page .apple-now-playing-settings-panel[aria-hidden=\"true\"] { pointer-events: none; }\n#apple-now-playing-page .apple-now-playing-settings-panel .apple-now-playing-settings-header {\n  flex: none; padding: 13px 16px; border-bottom: 1px solid var(--apple-now-playing-hover);\n}\n#apple-now-playing-page .apple-now-playing-settings-panel .apple-now-playing-settings-header h2 { font-size: 18px; font-weight: 700; }\n#apple-now-playing-page .apple-now-playing-settings-panel .apple-now-playing-settings-header button {\n  font-size: 13px; font-weight: 600; color: var(--apple-now-playing-muted);\n  padding: 6px 11px; border-radius: 999px; background: var(--apple-now-playing-hover);\n}\n#apple-now-playing-page .apple-now-playing-settings-panel .apple-now-playing-settings-header .apple-now-playing-settings-close {\n  width: 30px; height: 30px; padding: 6px; border-radius: 50%;\n}\n#apple-now-playing-page .apple-now-playing-settings-close svg { width: 18px; height: 18px; }\n#apple-now-playing-page .apple-now-playing-settings-body {\n  display: grid; grid-template-columns: 112px minmax(0, 1fr); flex: 1; min-height: 0;\n}\n#apple-now-playing-page .apple-now-playing-settings-nav {\n  display: flex; flex-direction: column; gap: 4px; padding: 12px 8px;\n  min-height: 0; overflow: auto; border-right: 1px solid var(--apple-now-playing-hover);\n}\n#apple-now-playing-page .apple-now-playing-settings-nav button {\n  flex: none; min-height: 38px; padding: 9px 8px; text-align: left; border-radius: 9px;\n  font-size: 13px; font-weight: 500; color: var(--apple-now-playing-muted); white-space: nowrap;\n}\n#apple-now-playing-page .apple-now-playing-settings-nav button:hover { background: var(--apple-now-playing-hover); color: var(--apple-now-playing-fg); }\n#apple-now-playing-page .apple-now-playing-settings-nav button[aria-selected=\"true\"] {\n  color: var(--apple-now-playing-fg); background: var(--apple-now-playing-hover); font-weight: 650;\n}\n#apple-now-playing-page .apple-now-playing-preferences {\n  padding: 12px 16px 16px; font-size: 13px; font-weight: 500; overscroll-behavior: contain;\n}\n#apple-now-playing-page .apple-now-playing-settings-category h4 { margin: 24px 0 4px; font-size: 12px; color: var(--apple-now-playing-muted); }\n#apple-now-playing-page .apple-now-playing-setting-help { margin: 6px 0 12px; color: var(--apple-now-playing-muted); font-size: 12px; line-height: 1.6; }\n#apple-now-playing-page .apple-now-playing-preferences::-webkit-scrollbar { width: 4px; }\n#apple-now-playing-page .apple-now-playing-preferences::-webkit-scrollbar-thumb { background: var(--apple-now-playing-grip); border-radius: 8px; }\n#apple-now-playing-page .apple-now-playing-preferences .apple-now-playing-settings-card {\n  min-width: 0; margin: 0 0 12px; padding: 0;\n  border: 0; border-radius: 0; background: transparent;\n}\n#apple-now-playing-page .apple-now-playing-preferences .apple-now-playing-settings-card:last-child { margin-bottom: 0; }\n#apple-now-playing-page .apple-now-playing-preferences .apple-now-playing-settings-card legend {\n  width: 100%; padding: 0; margin: 0 0 4px;\n  font-size: 12px; font-weight: 600; line-height: 1.5; color: var(--apple-now-playing-muted);\n}\n#apple-now-playing-page .apple-now-playing-settings-card legend + * { clear: both; }\n#apple-now-playing-page .apple-now-playing-settings-card .apple-now-playing-pref-row { clear: both; min-height: 42px; padding: 9px 0; gap: 8px; }\n#apple-now-playing-page .apple-now-playing-settings-card .apple-now-playing-pref-row.is-disabled { opacity: .6; }\n#apple-now-playing-page .apple-now-playing-settings-card .apple-now-playing-pref-row + .apple-now-playing-pref-row { border-top: 1px solid var(--apple-now-playing-hover); }\n#apple-now-playing-page .apple-now-playing-settings-card .apple-now-playing-pref-row label { gap: 8px; }\n#apple-now-playing-page .apple-now-playing-settings-card .apple-now-playing-pref-row label > span { line-height: 1.45; }\n#apple-now-playing-page .apple-now-playing-settings-card .apple-now-playing-pref-row input[type=\"checkbox\"] {\n  appearance: none; -webkit-appearance: none; position: relative;\n  flex: none; width: 34px; height: 20px; margin: 0; padding: 0;\n  border: 0; border-radius: 999px; cursor: pointer; background: var(--apple-now-playing-track);\n  box-shadow: inset 0 0 0 1px var(--apple-now-playing-hover); transition: background-color .18s ease;\n}\n#apple-now-playing-page .apple-now-playing-settings-card .apple-now-playing-pref-row input[type=\"checkbox\"]::after {\n  content: \"\"; display: block; position: absolute; left: 2px; top: 2px;\n  width: 16px; height: 16px; border-radius: 50%; background: var(--apple-now-playing-muted);\n  box-shadow: 0 1px 3px #0003; transition: transform .18s ease, background-color .18s ease;\n}\n#apple-now-playing-page .apple-now-playing-settings-card .apple-now-playing-pref-row input[type=\"checkbox\"]:checked { background: var(--apple-now-playing-selected); }\n#apple-now-playing-page .apple-now-playing-settings-card .apple-now-playing-pref-row input[type=\"checkbox\"]:checked::after {\n  transform: translateX(14px); background: var(--apple-now-playing-selected-ink);\n}\n#apple-now-playing-page .apple-now-playing-settings-card .apple-now-playing-pref-row input:disabled { cursor: default; }\n#apple-now-playing-page .apple-now-playing-settings-card .apple-now-playing-pref-row select {\n  min-height: 28px; max-width: 155px; padding: 4px 8px; font-size: 12px;\n  background: var(--apple-now-playing-hover); border: 0; border-radius: 8px;\n}\n#apple-now-playing-page .apple-now-playing-settings-card .apple-now-playing-pref-row input[type=\"range\"] { width: 78px; accent-color: var(--apple-now-playing-muted); }\n#apple-now-playing-page .apple-now-playing-settings-card .apple-now-playing-pref-row input[type=\"range\"]::-webkit-slider-runnable-track { background: var(--apple-now-playing-track); }\n#apple-now-playing-page .apple-now-playing-settings-card .apple-now-playing-pref-value { font-size: 11px; min-width: 30px; text-align: right; color: var(--apple-now-playing-muted); }\n#apple-now-playing-page .apple-now-playing-settings-card .apple-now-playing-pref-row > button { padding: 4px; font-size: 10px; opacity: .85; }\n#apple-now-playing-page .apple-now-playing-settings-card .apple-now-playing-pref-segmented > label { flex: 1; }\n#apple-now-playing-page .apple-now-playing-settings-card .apple-now-playing-pref-segmented { flex-wrap: wrap; gap: 6px 10px; }\n#apple-now-playing-page .apple-now-playing-pref-segmented .apple-now-playing-segmented { flex-shrink: 0; }\n#apple-now-playing-page .apple-now-playing-segmented {\n  display: flex; align-items: stretch; padding: 2px; gap: 2px; border-radius: 9px;\n  background: var(--apple-now-playing-hover); min-width: 0; flex: 0 1 auto;\n}\n#apple-now-playing-page .apple-now-playing-segmented button {\n  flex: 0 0 auto; min-width: max-content; padding: 5px 8px; border-radius: 7px;\n  font-size: 11px; font-weight: 600; white-space: nowrap; color: var(--apple-now-playing-muted);\n}\n#apple-now-playing-page .apple-now-playing-segmented button[aria-checked=\"true\"] {\n  color: var(--apple-now-playing-selected-ink); background: var(--apple-now-playing-selected);\n  box-shadow: 0 1px 4px #0002;\n}\n#apple-now-playing-page .apple-now-playing-settings-card .apple-now-playing-pref-wide { flex-wrap: wrap; }\n#apple-now-playing-page .apple-now-playing-settings-card .apple-now-playing-pref-wide > label { flex-basis: 100%; }\n#apple-now-playing-page .apple-now-playing-settings-card .apple-now-playing-pref-wide .apple-now-playing-segmented { flex: 1 1 100%; }\n#apple-now-playing-page .apple-now-playing-settings-card .apple-now-playing-settings-actions { padding: 8px 0 0; }\n#apple-now-playing-page .apple-now-playing-settings-card .apple-now-playing-settings-actions button { flex: 1; padding: 8px 10px; font-size: 12px; }\n#apple-now-playing-page .apple-now-playing-settings-card .apple-now-playing-offset { gap: 1px; }\n#apple-now-playing-page .apple-now-playing-settings-card .apple-now-playing-offset button { padding: 5px 6px; font-size: 11px; }\n#apple-now-playing-page .apple-now-playing-settings-card .apple-now-playing-font-chooser { padding-bottom: 0; }\n#apple-now-playing-page .apple-now-playing-settings-card .apple-now-playing-font-chooser button { padding: 7px 9px; font-size: 12px; }\n#apple-now-playing-page .apple-now-playing-settings-card .apple-now-playing-font-chooser select { min-height: 30px; background: var(--apple-now-playing-hover); border: 0; border-radius: 8px; color: var(--apple-now-playing-fg); }\n#apple-now-playing-page .apple-now-playing-settings-card .apple-now-playing-font-status, #apple-now-playing-page .apple-now-playing-settings-card .apple-now-playing-audio-status { font-size: 11px; line-height: 1.5; }\n#apple-now-playing-page .apple-now-playing-settings-card .apple-now-playing-pref-row input[type=\"text\"] { min-width: 0; max-width: 190px; width: 54%; background: var(--apple-now-playing-hover); border-color: var(--apple-now-playing-hover); }\n@media (max-width: 380px) {\n  #apple-now-playing-page .apple-now-playing-settings-panel { right: 8px; width: calc(100% - 16px); }\n  #apple-now-playing-page .apple-now-playing-settings-card .apple-now-playing-pref-segmented { flex-wrap: wrap; }\n  #apple-now-playing-page .apple-now-playing-settings-card .apple-now-playing-pref-segmented > label { flex-basis: 100%; }\n  #apple-now-playing-page .apple-now-playing-settings-card .apple-now-playing-pref-segmented .apple-now-playing-segmented { flex: 1 1 100%; }\n  #apple-now-playing-page .apple-now-playing-settings-card .apple-now-playing-pref-row input[type=\"range\"] { width: 64px; }\n  #apple-now-playing-page .apple-now-playing-settings-card .apple-now-playing-pref-row select { max-width: 140px; }\n}\n@media (prefers-reduced-motion: reduce) {\n  #apple-now-playing-page .apple-now-playing-settings-card input[type=\"checkbox\"], #apple-now-playing-page .apple-now-playing-settings-card input[type=\"checkbox\"]::after { transition: none; }\n}\n\n\n/* Plugin-owned dropdowns stay inside the immersive page, above clipped cards. */\n#apple-now-playing-page .apple-now-playing-dropdown { display: inline-flex; min-width: 0; max-width: 100%; vertical-align: middle; }\n#apple-now-playing-page .apple-now-playing-pref-row label > .apple-now-playing-dropdown { flex: 0 1 auto; max-width: 165px; }\n#apple-now-playing-page .apple-now-playing-dropdown-trigger {\n  display: inline-flex; align-items: center; gap: 14px; justify-content: space-between;\n  min-width: 105px; min-height: 30px; max-width: 100%; padding: 5px 10px;\n  border-radius: 9px; background: var(--apple-now-playing-hover); color: var(--apple-now-playing-fg); font-size: 12px;\n}\n#apple-now-playing-page .apple-now-playing-dropdown-caption { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }\n#apple-now-playing-page .apple-now-playing-dropdown-trigger::after {\n  content: ''; flex: none; width: 7px; height: 7px; border-right: 1.5px solid currentColor;\n  border-bottom: 1.5px solid currentColor; transform: translateY(-2px) rotate(45deg); opacity: .85;\n}\n#apple-now-playing-page .apple-now-playing-dropdown-trigger:hover, #apple-now-playing-page .apple-now-playing-dropdown-trigger[aria-expanded=\"true\"] {\n  background: var(--apple-now-playing-track); color: var(--apple-now-playing-fg);\n}\n#apple-now-playing-page .apple-now-playing-dropdown-list {\n  position: fixed; z-index: 90; overflow: auto; overscroll-behavior: contain;\n  padding: 6px; border: 1px solid var(--apple-now-playing-focus); border-radius: 12px;\n  background: var(--apple-now-playing-surface); color: var(--apple-now-playing-fg);\n  backdrop-filter: blur(26px) saturate(1.15); box-shadow: 0 12px 32px #0005;\n  font-size: 13px; font-weight: 500; line-height: 1.35; -webkit-app-region: no-drag;\n}\n#apple-now-playing-page .apple-now-playing-dropdown-list::-webkit-scrollbar { width: 4px; }\n#apple-now-playing-page .apple-now-playing-dropdown-list::-webkit-scrollbar-thumb { background: var(--apple-now-playing-grip); border-radius: 8px; }\n#apple-now-playing-page .apple-now-playing-dropdown-list .apple-now-playing-dropdown-option {\n  display: flex; align-items: center; justify-content: space-between; gap: 12px;\n  width: 100%; min-height: 34px; padding: 8px 10px; border-radius: 7px;\n  text-align: left; color: var(--apple-now-playing-fg); white-space: normal; overflow-wrap: anywhere;\n}\n#apple-now-playing-page .apple-now-playing-dropdown-option[aria-selected=\"true\"]::after { content: '✓'; color: var(--apple-now-playing-muted); flex: none; }\n#apple-now-playing-page .apple-now-playing-dropdown-list .apple-now-playing-option-active { background: var(--apple-now-playing-hover); }\n#apple-now-playing-page .apple-now-playing-dropdown-option[aria-selected=\"true\"] { font-weight: 650; }\n#apple-now-playing-page .apple-now-playing-dropdown-list .apple-now-playing-option-active[aria-selected=\"true\"] { background: var(--apple-now-playing-selected); color: var(--apple-now-playing-selected-ink); }\n#apple-now-playing-page .apple-now-playing-dropdown-list .apple-now-playing-option-active[aria-selected=\"true\"]::after { color: inherit; }\n#apple-now-playing-page .apple-now-playing-font-chooser .apple-now-playing-dropdown { flex: 1 1 130px; }\n#apple-now-playing-page .apple-now-playing-font-chooser .apple-now-playing-dropdown-trigger { width: 100%; }\n#apple-now-playing-page .apple-now-playing-settings-card .apple-now-playing-pref-range {\n  display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 6px 12px;\n}\n#apple-now-playing-page .apple-now-playing-pref-range > label {\n  grid-column: 1 / -1; display: flex; flex-direction: column; align-items: stretch; width: 100%;\n}\n#apple-now-playing-page .apple-now-playing-settings-card .apple-now-playing-pref-range input[type=\"range\"] { width: 100%; }\n#apple-now-playing-page .apple-now-playing-settings-card .apple-now-playing-pref-range output { text-align: left; }\n#apple-now-playing-page .apple-now-playing-pref-text > label { flex-direction: column; align-items: stretch; }\n#apple-now-playing-page .apple-now-playing-settings-card .apple-now-playing-pref-text input[type=\"text\"] { width: 100%; max-width: none; }\n@media (max-width: 700px) {\n  #apple-now-playing-page .apple-now-playing-settings-body { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr); }\n  #apple-now-playing-page .apple-now-playing-settings-nav {\n    flex-direction: row; flex-wrap: wrap; padding: 9px 12px; gap: 4px;\n    border-right: 0; border-bottom: 1px solid var(--apple-now-playing-hover);\n  }\n  #apple-now-playing-page .apple-now-playing-settings-nav button { min-height: 36px; padding: 8px 10px; font-size: 12px; text-align: center; }\n  #apple-now-playing-page .apple-now-playing-preferences { padding: 10px 14px 14px; }\n}\n@media (max-height: 500px) {\n  #apple-now-playing-page .apple-now-playing-settings-panel { top: 14px; max-height: calc(100% - 28px); height: calc(100% - 28px); }\n}\n/* Use rounded, theme-colored keyboard feedback instead of native white boxes. */\n#apple-now-playing-page :is(button, input, select, textarea, [tabindex]):where(:not(.apple-now-playing-host-portal *)):focus,\n#apple-now-playing-page :is(button, input, select, textarea, [tabindex]):where(:not(.apple-now-playing-host-portal *)):focus-visible {\n  outline: none !important; outline-offset: 0 !important;\n}\n#apple-now-playing-page :is(button, input, textarea):where(:not(.apple-now-playing-host-portal *)):focus-visible {\n  box-shadow: inset 0 0 0 1px var(--apple-now-playing-focus), 0 0 10px var(--apple-now-playing-hover);\n}\n#apple-now-playing-page .apple-now-playing-dropdown-list:focus { outline: none; }\n#apple-now-playing-launch:focus-visible { outline: none; box-shadow: 0 0 10px #ffffff35; }\n\n/* The embedded player measures and positions its own rows. */\n#apple-now-playing-page .apple-now-playing-lyrics { overflow: hidden; }\n#apple-now-playing-page .apple-now-playing-amll-host { position: absolute; inset: 0; }\n#apple-now-playing-page .apple-now-playing-extspotify {\n  --amll-lp-font-size: var(--apple-now-playing-font-size, min(3.15vw, 5.2vh));\n  --amll-lp-color: var(--apple-now-playing-fg);\n  --amll-lp-hover-bg-color: var(--apple-now-playing-hover);\n  font-family: inherit;\n  font-weight: 500;\n}\n#apple-now-playing-page[data-original-bold=\"true\"] .apple-now-playing-extspotify .lyric_player_lyricMainLine { font-weight: 760; }\n#apple-now-playing-page .apple-now-playing-extspotify .anp-translation { font-size: var(--apple-now-playing-translation-size); }\n#apple-now-playing-page .apple-now-playing-extspotify .anp-roman { font-size: var(--apple-now-playing-roman-size); }\n#apple-now-playing-page .apple-now-playing-extspotify .lyric_player_lyricDuetLine { font-size: var(--apple-now-playing-duet-size); }\n#apple-now-playing-page .apple-now-playing-extspotify .anp-background-vocal { font-size: var(--apple-now-playing-background-vocal-size); }\n#apple-now-playing-page .apple-now-playing-extspotify [role=\"button\"]:focus-visible { outline: 2px solid currentColor; outline-offset: -3px; }\n#apple-now-playing-page .apple-now-playing-browse-rail {\n  position: absolute; inset: 8% 0 8% auto; width: 8px; overflow: hidden;\n  pointer-events: none; opacity: 0; touch-action: none; z-index: 2;\n}\n#apple-now-playing-page .apple-now-playing-browse-rail i {\n  position: absolute; right: 1px; top: var(--scroll-fraction, 0%); transform: translateY(calc(0% - var(--scroll-fraction, 0%)));\n  width: 3px; height: 9%; min-height: 16px; border-radius: 3px; background: currentColor;\n}\n#apple-now-playing-page .apple-now-playing-user-scrolling .apple-now-playing-browse-rail,\n#apple-now-playing-page .apple-now-playing-browse-rail:active { pointer-events: auto; opacity: .55; }\n#apple-now-playing-page .apple-now-playing-extspotify .anp-roman-timed { opacity: .75; }\n#apple-now-playing-page .apple-now-playing-extspotify .lyric_player_active > .anp-roman-timed { opacity: .90; }\n#apple-now-playing-page .apple-now-playing-extspotify .anp-roman-timed > span {\n  display: inline-block; white-space: pre; padding: .3em; margin: -.3em;\n}\n#apple-now-playing-page .apple-now-playing-extspotify .anp-grouped-readings {\n  display: flex; flex-wrap: wrap; align-items: flex-start; gap: .32em .22em;\n}\n#apple-now-playing-page .apple-now-playing-extspotify .lyric_player_lyricDuetLine > .anp-grouped-readings {\n  justify-content: flex-end;\n}\n#apple-now-playing-page .apple-now-playing-extspotify .anp-grouped-readings > .anp-reading-group {\n  /* shortcut: an overlong group stays intact, add fitting if it exceeds supported lyric widths. */\n  display: grid; grid-template-columns: max-content; justify-items: center; row-gap: .06em;\n  flex: none; margin: 0; padding: 0; white-space: nowrap; will-change: auto;\n}\n#apple-now-playing-page .apple-now-playing-extspotify :is(.anp-reading-base, .anp-reading-caption) {\n  display: block; text-align: center; white-space: nowrap;\n}\n#apple-now-playing-page .apple-now-playing-extspotify .anp-reading-base span:not(.anp-tail-ink) {\n  padding: 0; margin: 0; white-space: nowrap;\n}\n#apple-now-playing-page .apple-now-playing-extspotify .anp-reading-base > span:not(.anp-tail-ink) {\n  padding: .28em .035em; margin: -.28em 0; will-change: transform;\n}\n#apple-now-playing-page .apple-now-playing-extspotify .lyric_player_lyricMainLine span.anp-descender-space {\n  padding-bottom: .4em; margin-bottom: -.4em;\n}\n#apple-now-playing-page .apple-now-playing-extspotify .anp-reading-caption {\n  font-size: var(--apple-now-playing-roman-size, .64em); font-weight: 500; line-height: 1.3;\n  opacity: .38;\n}\n#apple-now-playing-page .apple-now-playing-extspotify .anp-reading-caption:is(.anp-reading-lit, .anp-reading-sweep) { opacity: .9; }\n#apple-now-playing-page .apple-now-playing-extspotify .anp-tail-ink {\n  display: inline-block;\n  will-change: text-shadow;\n  transition: text-shadow 0.25s ease-out;\n}\n@media (max-width: 760px) {\n  #apple-now-playing-page .apple-now-playing-extspotify {\n    --amll-lp-font-size: var(--apple-now-playing-font-size, min(3.15vw, 5.2vh));\n  }\n}\n\n#apple-now-playing-page .apple-now-playing-preview-lyrics .amll-lyric-player {\n  --amll-lp-font-size: 17px;\n  height: auto;\n  min-height: 1.3em;\n  position: relative;\n  pointer-events: none;\n}\n#apple-now-playing-page .apple-now-playing-preview-lyrics .lyric_player_lyricLine {\n  position: relative;\n  width: 100%;\n  min-width: 0;\n  max-width: 100%;\n  padding: .15em 0;\n  transform: none !important;\n  filter: none !important;\n}\n#apple-now-playing-page .apple-now-playing-preview-lyrics .lyric_player_lyricDuetLine { font-size: 1em; }\n#apple-now-playing-page .apple-now-playing-preview-lyrics .anp-background-vocal { font-size: .78em; }\n#apple-now-playing-page .apple-now-playing-preview-lyrics :is(.lyric_player_interludeDots, .lyric_player_bottomLine) { display: none; }\n\n#apple-now-playing-page[data-lyric-lift=\"false\"] .apple-now-playing-extspotify :is(.lyric_player_lyricMainLine, .anp-roman-timed) span {\n  transform: none !important;\n}\n\n/* The renderer normally blurs rows inline. Clear the filter on the first\n   wheel/touch frame and restore the user's blur setting when following resumes. */\n#apple-now-playing-page[data-lyric-browsing=\"true\"] .apple-now-playing-amll-host .lyric_player_lyricLine {\n  filter: none !important;\n  transition: none !important;\n}\n#apple-now-playing-page .anp-reading-row .lyric_player_lyricMainLine > span:not(.anp-reading-group),\n#apple-now-playing-page .anp-reading-row .anp-reading-base,\n#apple-now-playing-page .anp-reading-row .anp-roman-timed > span { opacity: var(--dark-mask-alpha, .2); }\n#apple-now-playing-page .anp-reading-row .lyric_player_lyricMainLine span { will-change: auto; backface-visibility: visible; }\n#apple-now-playing-page[data-lyric-browsing=\"true\"] .anp-reading-row.anp-played-row .lyric_player_lyricMainLine > span:not(.anp-reading-group),\n#apple-now-playing-page[data-lyric-browsing=\"true\"] .anp-reading-row.anp-played-row .anp-reading-base,\n#apple-now-playing-page[data-lyric-browsing=\"true\"] .anp-reading-row.anp-played-row .anp-roman-timed > span { opacity: .85; }\n\n#apple-now-playing-page[data-text-shadow=\"true\"] .apple-now-playing-extspotify {\n  --anp-lyric-shadow: 0 .045em .085em rgba(0,0,0,.68);\n}\n#apple-now-playing-page[data-text-glow=\"true\"] .apple-now-playing-extspotify .lyric_player_active {\n  --anp-lyric-glow: 0 0 3px var(--apple-now-playing-word-halo);\n}\n#apple-now-playing-page:is([data-text-shadow=\"true\"], [data-text-glow=\"true\"]) .apple-now-playing-extspotify .lyric_player_lyricLine > div {\n  --anp-word-decoration: var(--anp-lyric-shadow, 0 0 transparent), var(--anp-lyric-glow, 0 0 transparent);\n  text-shadow: var(--anp-word-decoration);\n}\n";
+    style.textContent = "/* src/styles/index.css */\n@property --anp-extspotify-mask-x { syntax: \"<length>\"; inherits: false; initial-value: 0px; }\n.amll-lyric-player.apple-now-playing-extspotify {\n  width: 100%;\n  height: 100%;\n  overflow: hidden;\n  max-width: 100%;\n  color: var(--amll-lp-color, white);\n  mix-blend-mode: plus-lighter;\n  font-size: var(--amll-lp-font-size, min(3.15vw, 5.2vh));\n}\n.amll-lyric-player.apple-now-playing-extspotify.dom {\n  --amll-lp-line-width-aspect: 0.8;\n  --amll-lp-line-padding-x: 1em;\n  --amll-lp-bg-line-scale: 0.7;\n  user-select: none;\n  box-sizing: content-box;\n  z-index: 1;\n  line-height: 1.2em;\n}\n.amll-lyric-player.apple-now-playing-extspotify.dom:hover .lyric-line {\n  filter: unset !important;\n}\n@media screen and (max-width: 768px) {\n  .amll-lyric-player.apple-now-playing-extspotify {\n    --amll-lp-line-width-aspect: 1;\n    --amll-lp-line-padding-x: 0;\n  }\n}\n.amll-lyric-player.apple-now-playing-extspotify .anp-lyric-column {\n  position: relative;\n  width: 100%;\n  height: 100%;\n}\n.amll-lyric-player.apple-now-playing-extspotify .anp-browsing-column {\n  will-change: transform;\n}\n\n/* src/styles/lyric-player.module.css */\n.lyric_player_lyricLine {\n  position: absolute;\n  backface-visibility: hidden;\n  transform-origin: left;\n  min-width: 0;\n  max-width: 100%;\n  width: 100%;\n  height: fit-content;\n  padding: 2vh 1em;\n  padding-right: 20%;\n  contain: content;\n  will-change: transform;\n  transition:\n    filter 0.2s,\n    background-color 0.25s,\n    box-shadow 0.25s;\n  box-sizing: border-box;\n  border-radius: 0.25em;\n}\n.lyric_player_lyricLine:not(:empty):hover {\n  background-color: var(--amll-lp-hover-bg-color, #fff1);\n}\n.lyric_player_lyricLine:not(:empty):active {\n  background-color: var(--amll-lp-hover-bg-color, #ffffff05);\n}\n.lyric_player_lyricBgLine {\n  opacity: 0;\n  font-size: max(calc(100% * var(--amll-lp-bg-line-scale, 70%)), 10px);\n  transition:\n    opacity 0.25s,\n    scale 0.5s,\n    filter 0.2s,\n    background-color 0.25s,\n    box-shadow 0.25s;\n  padding: 1vh calc(var(--amll-lp-line-padding-x, 1em) / var(--amll-lp-bg-line-scale, 0.7));\n}\n.lyric_player_lyricBgLine.lyric_player_active {\n  transition:\n    opacity 0.5s 0.25s,\n    scale 1.5s cubic-bezier(0, 1, 0, 1) 0.25s,\n    filter 0.2s,\n    background-color 0.25s,\n    box-shadow 0.25s;\n  opacity: 0.4;\n}\n.lyric_player_lyricDuetLine {\n  text-align: right;\n  transform-origin: right;\n  padding-left: 20%;\n  padding-right: 1em;\n}\n.lyric_player_lyricMainLine {\n  transition: opacity 0.3s 0.1s;\n  margin: -1em;\n  padding: 1em;\n}\n.lyric_player_lyricMainLine span {\n  display: inline-block;\n}\n.lyric_player_lyricMainLine > span,\n.lyric_player_lyricMainLine span.lyric_player_emphasizeWrapper {\n  white-space: pre-wrap;\n  display: inline-block;\n  padding: 1em;\n  margin: -1em;\n  will-change: transform;\n}\n:is(.lyric_player_lyricMainLine > span, .lyric_player_lyricMainLine span.lyric_player_emphasizeWrapper).lyric_player_emphasize,\n:is(.lyric_player_lyricMainLine > span, .lyric_player_lyricMainLine span.lyric_player_emphasizeWrapper) span.lyric_player_emphasize {\n  padding: 1em;\n  margin: -1em;\n  backface-visibility: hidden;\n}\n:is(:is(.lyric_player_lyricMainLine > span, .lyric_player_lyricMainLine span.lyric_player_emphasizeWrapper).lyric_player_emphasize, :is(.lyric_player_lyricMainLine > span, .lyric_player_lyricMainLine span.lyric_player_emphasizeWrapper) span.lyric_player_emphasize) > span {\n  padding: 1em;\n  margin: -1em;\n  will-change: transform;\n  backface-visibility: hidden;\n}\n.lyric_player_lyricSubLine {\n  font-size: max(0.5em, 10px);\n  line-height: 1.5em;\n  transition: opacity 0.2s 0.25s;\n  opacity: 0.3;\n}\n.lyric_player_disableSpring > .anp-lyric-column > * {\n  transition:\n    filter 0.25s,\n    transform 0.5s,\n    background-color 0.25s,\n    box-shadow 0.25s;\n}\n.lyric_player_interludeDots {\n  height: clamp(0.5em, 1vh, 3em);\n  transition: opacity 0.25s;\n  transform-origin: center;\n  width: fit-content;\n  padding: 2.5% 0.75em;\n  position: absolute;\n  display: flex;\n  gap: 0.25em;\n  left: 0;\n  opacity: 0;\n}\n.lyric_player_interludeDots.lyric_player_enabled {\n  opacity: 1;\n}\n.lyric_player_interludeDots > * {\n  width: clamp(0.5em, 1vh, 3em);\n  height: clamp(0.5em, 1vh, 3em);\n  display: inline-block;\n  border-radius: 50%;\n  aspect-ratio: 1 / 1;\n  background-color: var(--amll-lp-color, white);\n  margin-right: 4px;\n}\n.lyric_player_interludeDots.lyric_player_duet {\n  right: 0;\n  transform-origin: center;\n}\n@supports (mix-blend-mode: plus-lighter) {\n  .lyric_player_lyricSubLine {\n    opacity: 0.3;\n  }\n}\n.lyric_player_tmpDisableTransition {\n  transition: none !important;\n}\n.anp-browsing-column > .lyric_player_lyricLine {\n  will-change: auto;\n  backface-visibility: visible;\n}\n\n#apple-now-playing-launch {\n  all: unset; box-sizing: border-box; position: fixed; z-index: 9999;\n  bottom: 52px; right: 18px; width: 34px; height: 34px; display: grid;\n  place-items: center; cursor: pointer; color: white; border-radius: 11px;\n  background: #233342; box-shadow: 0 3px 14px #0003;\n}\n#apple-now-playing-launch:hover { background: #3e5568; }\n#apple-now-playing-launch svg { width: 19px; height: 19px; }\n#apple-now-playing-page {\n  position: fixed; inset: 0; z-index: 2147483600; isolation: isolate;\n  --apple-now-playing-gutter: clamp(20px, 5.5vw, 92px);\n  --apple-now-playing-column-gap: clamp(26px, 6vw, 100px);\n  --apple-now-playing-top: clamp(52px, 8vh, 102px);\n  --apple-now-playing-bottom: clamp(58px, 8vh, 102px);\n  --apple-now-playing-controls-space: 286px;\n  --apple-now-playing-cover-max: min(540px, max(146px, calc(100vh - var(--apple-now-playing-top) - var(--apple-now-playing-bottom) - var(--apple-now-playing-controls-space))));\n  display: grid; grid-template-columns: minmax(0, 40fr) minmax(0, 60fr); grid-template-rows: minmax(0, 1fr);\n  align-items: center; gap: var(--apple-now-playing-column-gap);\n  padding: var(--apple-now-playing-top) var(--apple-now-playing-gutter) var(--apple-now-playing-bottom); overflow: hidden;\n  background: transparent; color: var(--apple-now-playing-fg, #fafafa); box-sizing: border-box;\n  border: 0; border-radius: 0; margin: 0; box-shadow: none;\n  font: 600 16px/1.35 \"Segoe UI\", \"Microsoft YaHei UI\", sans-serif;\n  -webkit-app-region: no-drag;\n}\n#apple-now-playing-page[hidden], #apple-now-playing-page [hidden]:where(:not(.apple-now-playing-host-portal *)), #apple-now-playing-launch[hidden] { display: none !important; }\n#apple-now-playing-page :where(:not(.apple-now-playing-host-portal, .apple-now-playing-host-portal *)), #apple-now-playing-page :where(:not(.apple-now-playing-host-portal, .apple-now-playing-host-portal *))::before, #apple-now-playing-page :where(:not(.apple-now-playing-host-portal, .apple-now-playing-host-portal *))::after { box-sizing: border-box; }\n#apple-now-playing-page button:where(:not(.apple-now-playing-host-portal *)) {\n  font: inherit; color: inherit; letter-spacing: inherit; cursor: pointer; padding: 0;\n  border: none; background: transparent; text-align: center;\n}\n#apple-now-playing-page:focus { outline: none; }\n#apple-now-playing-page .apple-now-playing-grip:focus-visible { outline: none !important; }\n#apple-now-playing-page .apple-now-playing-grip:focus-visible::before { box-shadow: 0 0 0 3px var(--apple-now-playing-focus); }\n#apple-now-playing-page button:where(:not(.apple-now-playing-host-portal *)):disabled { opacity: .35; cursor: default; }\n#apple-now-playing-page button:where(:not(.apple-now-playing-host-portal *)):focus-visible, #apple-now-playing-page input:where(:not(.apple-now-playing-host-portal *)):focus-visible, #apple-now-playing-launch:focus-visible {\n  outline: 2px solid var(--apple-now-playing-fg); outline-offset: 3px;\n}\n#apple-now-playing-page svg:where(:not(.apple-now-playing-host-portal *)) { display: block; width: 1em; height: 1em; flex: none; }\n#apple-now-playing-page .apple-now-playing-backdrop {\n  position: absolute; inset: -5%; z-index: -1; opacity: 0;\n  background:\n    radial-gradient(ellipse at 2% 63%, var(--apple-now-playing-a, #484848), transparent 73%),\n    radial-gradient(ellipse at 52% 0%, var(--apple-now-playing-b, #585858), transparent 76%),\n    linear-gradient(122deg, var(--apple-now-playing-c, #383838), var(--apple-now-playing-base, #383838));\n}\n#apple-now-playing-page .apple-now-playing-backdrop.on { opacity: 1; }\n#apple-now-playing-page.is-active .apple-now-playing-backdrop {\n  transition: opacity .65s ease;\n}\n#apple-now-playing-page.is-active .apple-now-playing-backdrop:is(.on, .apple-now-playing-fading) {\n  animation: apple-now-playing-drift 38s ease-in-out infinite alternate;\n}\n#apple-now-playing-page .apple-now-playing-backdrop:nth-child(2) { animation-delay: -16s; }\n@keyframes apple-now-playing-drift {\n  from { transform: translate3d(-1.7%, -1%, 0) scale(1.02); }\n  to { transform: translate3d(1.7%, 1.2%, 0) scale(1.07); }\n}\n#apple-now-playing-page[data-panel=\"none\"] { grid-template-columns: minmax(0, 1fr); }\n#apple-now-playing-page[data-panel=\"none\"] .apple-now-playing-right { display: none; }\n#apple-now-playing-page[data-panel=\"none\"] .apple-now-playing-right.is-fading-out {\n  display: flex; position: absolute; z-index: -1; pointer-events: none;\n}\n/* CEF forwards this title-bar region to the native window hit-test. */\n#apple-now-playing-page .apple-now-playing-drag-bar { position: absolute; top: 0; left: 0; right: 0; height: clamp(44px, 7vh, 64px); z-index: 1; -webkit-app-region: drag; }\n#apple-now-playing-page button:where(:not(.apple-now-playing-host-portal *)), #apple-now-playing-page input:where(:not(.apple-now-playing-host-portal *)), #apple-now-playing-page select:where(:not(.apple-now-playing-host-portal *)), #apple-now-playing-page textarea:where(:not(.apple-now-playing-host-portal *)) { -webkit-app-region: no-drag; }\n#apple-now-playing-page:fullscreen .apple-now-playing-drag-bar { -webkit-app-region: no-drag; pointer-events: none; }\n#apple-now-playing-page .apple-now-playing-window-tools { position: absolute; top: 2.4vh; right: 2.8vw; z-index: 2; display: flex; gap: 12px; align-items: center; }\n#apple-now-playing-page .apple-now-playing-window-tools .apple-now-playing-icon { position: static; color: var(--apple-now-playing-muted); }\n#apple-now-playing-page .apple-now-playing-settings-button > svg { transform: scale(1.2); }\n#apple-now-playing-page .apple-now-playing-queue-toggle { color: var(--apple-now-playing-muted); }\n#apple-now-playing-page .apple-now-playing-queue-toggle[aria-pressed=\"true\"] { background: var(--apple-now-playing-selected); color: var(--apple-now-playing-selected-ink); }\nbody.apple-now-playing-replace-native #vinyl-page-container { display: none !important; }\n#apple-now-playing-page .apple-now-playing-grip {\n  position: absolute; z-index: 2; top: 2.1vh; left: 50%; transform: translateX(-50%);\n  width: 76px; height: 32px; display: grid; place-items: center;\n}\n#apple-now-playing-page .apple-now-playing-grip::before {\n  content: \"\"; width: 92%; height: 8px; background: var(--apple-now-playing-grip); border-radius: 999px;\n}\n#apple-now-playing-page .apple-now-playing-grip:hover::before { background: var(--apple-now-playing-muted); }\n#apple-now-playing-page .apple-now-playing-screen { color: var(--apple-now-playing-muted); }\n#apple-now-playing-page .apple-now-playing-left {\n  display: grid; gap: clamp(14px, 3.1vh, 34px); min-width: 0; min-height: 0;\n  width: min(100%, max(202px, var(--apple-now-playing-cover-max))); max-height: 100%;\n  justify-self: center; overflow-x: hidden; overflow-y: auto; scrollbar-width: none;\n}\n#apple-now-playing-page .apple-now-playing-left::-webkit-scrollbar { display: none; width: 0; height: 0; }\n#apple-now-playing-page .apple-now-playing-left.is-sliding { z-index: 1; }\n@media (min-width: 801px) and (min-height: 401px) {\n  #apple-now-playing-page[data-display=\"all\"][data-panel=\"none\"] .apple-now-playing-left {\n    width: min(calc((100% - var(--apple-now-playing-column-gap)) * .4), max(202px, var(--apple-now-playing-cover-max)));\n  }\n}\n#apple-now-playing-page .apple-now-playing-cover-slot { display: grid; place-items: center; min-width: 0; }\n#apple-now-playing-page .apple-now-playing-cover {\n  display: grid; place-items: center; width: min(100%, var(--apple-now-playing-cover-max)); aspect-ratio: 1;\n  overflow: hidden; border-radius: clamp(12px, 1.5vw, 23px); background: #ffffff14;\n  box-shadow: 0 13px 34px #0003; font-size: 52px; color: var(--apple-now-playing-muted); position: relative;\n  transform: scale(.93);\n}\n#apple-now-playing-page.is-active .apple-now-playing-cover { transition: transform .28s ease; }\n#apple-now-playing-page.is-playing .apple-now-playing-cover { transform: scale(1); }\n#apple-now-playing-page .apple-now-playing-cover img { width: 100%; height: 100%; object-fit: cover; position: absolute; inset: 0; }\n#apple-now-playing-page .apple-now-playing-controls { display: grid; gap: clamp(11px, 2.5vh, 26px); min-width: 0; }\n#apple-now-playing-page .apple-now-playing-meta { display: flex; align-items: center; min-width: 0; gap: clamp(6px, .8vw, 12px); position: relative; }\n#apple-now-playing-page .apple-now-playing-track { flex: 1; min-width: 0; }\n#apple-now-playing-page .apple-now-playing-title, #apple-now-playing-page .apple-now-playing-sub { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }\n#apple-now-playing-page .apple-now-playing-title { font-size: clamp(19px, 2.05vw, 35px); font-weight: 750; }\n#apple-now-playing-page .apple-now-playing-sub { font-size: clamp(13px, 1.4vw, 22px); color: #c3eeffb8; margin-top: 3px; }\n#apple-now-playing-page .apple-now-playing-icon {\n  width: clamp(32px, 2.9vw, 44px); height: clamp(32px, 2.9vw, 44px);\n  display: grid; place-items: center; border-radius: 28%; flex: none;\n  font-size: clamp(19px, 1.85vw, 30px);\n}\n#apple-now-playing-page .apple-now-playing-icon:hover { background: var(--apple-now-playing-hover); color: var(--apple-now-playing-fg); }\n#apple-now-playing-page .apple-now-playing-meta .apple-now-playing-icon { border-radius: 50%; background: var(--apple-now-playing-hover); font-size: clamp(16px,1.5vw,24px); }\n#apple-now-playing-page .apple-now-playing-meta .apple-now-playing-icon:hover { background: var(--apple-now-playing-track); }\n#apple-now-playing-page .apple-now-playing-favorite[aria-pressed=true] svg { fill: currentColor; }\n#apple-now-playing-page input:where(:not(.apple-now-playing-host-portal *))[type=range] {\n  -webkit-appearance: none; appearance: none; width: 100%; min-width: 0; height: 20px; margin: 0;\n  padding: 0; background: transparent; cursor: pointer;\n}\n#apple-now-playing-page input:where(:not(.apple-now-playing-host-portal *))[type=range]::-webkit-slider-runnable-track {\n  height: 9px; border-radius: 999px;\n  background: linear-gradient(to right,var(--apple-now-playing-fg) 0 var(--fill,0%),var(--apple-now-playing-track) var(--fill,0%) 100%);\n}\n#apple-now-playing-page input:where(:not(.apple-now-playing-host-portal *))[type=range]::-webkit-slider-thumb {\n  -webkit-appearance: none; width: 10px; height: 9px; border-radius: 50%; background: transparent;\n}\n#apple-now-playing-page input:where(:not(.apple-now-playing-host-portal *))[type=range]:hover::-webkit-slider-thumb, #apple-now-playing-page input:where(:not(.apple-now-playing-host-portal *))[type=range]:focus-visible::-webkit-slider-thumb {\n  background: white; transform: scale(1.3);\n}\n#apple-now-playing-page .apple-now-playing-timeline { position: relative; }\n#apple-now-playing-page .apple-now-playing-times {\n  display: grid; grid-template-columns: minmax(5ch, 1fr) minmax(0, max-content) minmax(5ch, 1fr);\n  align-items: center; column-gap: 4px; margin-top: 4px; color: var(--apple-now-playing-muted);\n  font-size: clamp(12px, 1.08vw, 17px); font-variant-numeric: tabular-nums;\n}\n#apple-now-playing-page .apple-now-playing-elapsed { grid-area: 1 / 1; justify-self: start; }\n#apple-now-playing-page .apple-now-playing-remaining { grid-area: 1 / 3; justify-self: end; }\n#apple-now-playing-page .apple-now-playing-times :is(.apple-now-playing-loading, .apple-now-playing-quality) {\n  grid-area: 1 / 2; justify-self: center; min-width: 0; max-width: 100%;\n  overflow: hidden; text-overflow: ellipsis; white-space: nowrap;\n}\n#apple-now-playing-page .apple-now-playing-loading { font-size: 11px; pointer-events: none; }\n#apple-now-playing-page .apple-now-playing-times .apple-now-playing-loading:not([hidden]) + .apple-now-playing-quality { display: none; }\n#apple-now-playing-page .apple-now-playing-play-area { display: grid; gap: 4px; min-width: 0; }\n#apple-now-playing-page .apple-now-playing-transport { display: flex; justify-content: space-between; align-items: center; }\n#apple-now-playing-page .apple-now-playing-transport .apple-now-playing-skip { font-size: clamp(28px,3vw,46px); width: 55px; height: 50px; }\n#apple-now-playing-page .apple-now-playing-transport .apple-now-playing-play { font-size: clamp(37px,3.45vw,54px); width: 63px; height: clamp(49px, 6.2vh, 66px); }\n#apple-now-playing-page .apple-now-playing-mode { color: #c3eeff9e; position: relative; }\n#apple-now-playing-page .apple-now-playing-mode[data-mode=playAi] > svg { transform: scale(1.25); }\n#apple-now-playing-page .apple-now-playing-mode:is([data-mode=playCycle], [data-mode=playOneCycle], [data-mode=playRandom]) { color: #fff; }\n#apple-now-playing-page .apple-now-playing-transport-spacer { width: clamp(32px, 2.9vw, 44px); }\n#apple-now-playing-page .apple-now-playing-mode[data-mode=playOneCycle]::after {\n  content: \"1\"; position: absolute; top: 4px; right: 2px; background: var(--apple-now-playing-selected); color: var(--apple-now-playing-selected-ink);\n  width: 12px; height: 12px; border-radius: 4px; font-size: 9px;\n}\n#apple-now-playing-page .apple-now-playing-volume { display: flex; gap: clamp(9px, 1.25vw, 20px); align-items: center; color: #c3eeff9e; margin-top: 2.3vh; font-size: 17px; }\n#apple-now-playing-page .apple-now-playing-volume {\n  --anp-volume-motion: 460ms cubic-bezier(.38, .66, .29, 1.4);\n  gap: clamp(10px, 1.3vw, 20px); font-size: 14px;\n}\n#apple-now-playing-page .apple-now-playing-volume.is-adjusting { --anp-volume-motion: 240ms cubic-bezier(.32, .41, .52, .94); }\n#apple-now-playing-page .apple-now-playing-volume > svg { transform: scale(1.2); transition: transform var(--anp-volume-motion), color var(--anp-volume-motion); }\n#apple-now-playing-page .apple-now-playing-volume.is-adjusting > svg { transform: scale(1.5); color: var(--apple-now-playing-fg); }\n#apple-now-playing-page .apple-now-playing-volume-control { position: relative; flex: 1; min-width: 0; height: 28px; border-radius: 999px; }\n#apple-now-playing-page .apple-now-playing-volume-track {\n  position: absolute; left: 0; right: 0; top: 50%; transform: translateY(-50%);\n  height: 10px; border-radius: 999px; overflow: hidden; background: var(--apple-now-playing-track);\n  transition: height var(--anp-volume-motion);\n}\n#apple-now-playing-page .apple-now-playing-volume.is-adjusting .apple-now-playing-volume-track { height: 19.44px; }\n#apple-now-playing-page .apple-now-playing-volume-fill {\n  display: block; width: var(--fill, 0%); height: 100%; background: var(--apple-now-playing-fg, #f7fbff);\n  opacity: .78; transition: opacity var(--anp-volume-motion);\n}\n#apple-now-playing-page .apple-now-playing-volume.is-adjusting .apple-now-playing-volume-fill { opacity: 1; }\n#apple-now-playing-page .apple-now-playing-volume-control .apple-now-playing-volume-input { position: absolute; inset: 0; height: 100%; opacity: 0; }\n#apple-now-playing-page .apple-now-playing-volume-track { pointer-events: none; }\n#apple-now-playing-page .apple-now-playing-volume-control .apple-now-playing-volume-input { z-index: 1; }\n#apple-now-playing-page .apple-now-playing-volume-input:focus-visible + .apple-now-playing-volume-track { box-shadow: 0 0 0 2px var(--apple-now-playing-focus); }\n#apple-now-playing-page .apple-now-playing-right { position: relative; align-self: stretch; min-height: 0; min-width: 0; }\n#apple-now-playing-page .apple-now-playing-lyrics, #apple-now-playing-page .apple-now-playing-queue { position: absolute; inset: 0; overflow: auto; overscroll-behavior: contain; }\n#apple-now-playing-page .apple-now-playing-lyrics {\n  -webkit-mask-image: linear-gradient(transparent,black 10%,black 89%,transparent);\n}\n#apple-now-playing-page .apple-now-playing-lyrics::-webkit-scrollbar, #apple-now-playing-page .apple-now-playing-queue::-webkit-scrollbar { width: 4px; }\n#apple-now-playing-page .apple-now-playing-lyrics::-webkit-scrollbar-thumb, #apple-now-playing-page .apple-now-playing-queue::-webkit-scrollbar-thumb { background: var(--apple-now-playing-grip); border-radius: 8px; }\n#apple-now-playing-page .apple-now-playing-lyrics-list { padding: 0 clamp(13px,2.2vw,34px) 0 0; display: flex; flex-direction: column; }\n#apple-now-playing-page .apple-now-playing-lyrics-list::before, #apple-now-playing-page .apple-now-playing-lyrics-list::after { content: \"\"; display:block; height: var(--apple-now-playing-lyric-pad, 32vh); flex: none; }\n#apple-now-playing-page .apple-now-playing-lyrics-list .apple-now-playing-line {\n  display: block; align-self: stretch; width: 100%; text-align: left; border-radius: clamp(14px,1.65vw,25px);\n  flex: none; font-size: var(--apple-now-playing-font-size, min(3.15vw, 5.2vh)); font-weight: 760; line-height: 1.23;\n  padding: clamp(10px,2vh,23px) clamp(13px,1.6vw,24px); color: #e4f7ff72;\n  overflow-wrap: anywhere; transition: color .3s ease, background-color .2s ease;\n}\n#apple-now-playing-page .apple-now-playing-lyrics-list .apple-now-playing-line.right { text-align: right; }\n#apple-now-playing-page .apple-now-playing-lyrics-list .apple-now-playing-line:hover { background-color: #def8ff17; color: #f4fcffb5; }\n#apple-now-playing-page .apple-now-playing-lyrics-list .apple-now-playing-line.near { color: #e4f7ffa1; }\n#apple-now-playing-page .apple-now-playing-lyrics-list .apple-now-playing-line.current { color: #fff; }\n#apple-now-playing-page .apple-now-playing-lyrics-list .apple-now-playing-line:focus-visible { outline-offset: -3px; }\n#apple-now-playing-page .apple-now-playing-lyric-translation { display: block; font-size: .62em; font-weight: 700; margin-top: .35em; opacity: .72; }\n#apple-now-playing-page .apple-now-playing-line.current .apple-now-playing-lyric-translation { color: #dbf2ff8e; opacity: 1; }\n#apple-now-playing-page .apple-now-playing-lyric-state {\n  position: absolute; inset: 0; padding: 0 clamp(18px, 4vw, 56px); pointer-events: none;\n  display: grid; grid-template-columns: minmax(0, 1fr); place-content: center; place-items: center; gap: clamp(6px, 1.5vh, 14px);\n  color: var(--apple-now-playing-muted); text-align: center;\n}\n#apple-now-playing-page .apple-now-playing-status {\n  font-size: max(16px, var(--apple-now-playing-font-size, min(3.15vw, 5.2vh)));\n  font-weight: 760; line-height: 1.2; white-space: normal; overflow-wrap: anywhere;\n}\n#apple-now-playing-page .apple-now-playing-status-song { display: none; }\n#apple-now-playing-page:is([data-display=\"lyrics\"], [data-lyric-settings]) .apple-now-playing-status-song:not(:empty) {\n  display: block; max-width: 100%; overflow: hidden; white-space: nowrap; text-overflow: ellipsis;\n  color: var(--apple-now-playing-fg); font-size: clamp(14px, 1.5vw, 20px);\n}\n#apple-now-playing-page .apple-now-playing-lyric-state button {\n  pointer-events: auto; padding: 8px 20px; border-radius: 18px; font-size: 14px;\n  color: var(--apple-now-playing-fg); background: var(--apple-now-playing-hover);\n}\n#apple-now-playing-page .apple-now-playing-lyric-state button[aria-disabled=\"true\"] { cursor: wait; opacity: .7; }\n#apple-now-playing-page .apple-now-playing-lyric-state button[aria-disabled=\"false\"]:hover {\n  background: var(--apple-now-playing-selected); color: var(--apple-now-playing-selected-ink);\n}\n#apple-now-playing-page .apple-now-playing-status[data-loading=\"true\"] { background-image: linear-gradient(100deg, var(--apple-now-playing-muted) 0 35%, var(--apple-now-playing-fg) 50%, var(--apple-now-playing-muted) 65% 100%); background-size: 240% 100%; background-repeat: repeat; -webkit-background-clip: text; background-clip: text; -webkit-text-fill-color: transparent; color: transparent; animation: apple-now-playing-status-enter .5s cubic-bezier(.2,.7,.2,1) both, apple-now-playing-status-sweep 2.6s linear infinite; }\n@keyframes apple-now-playing-status-enter { from { opacity: 0; transform: translateY(6px); filter: blur(6px); } to { opacity: 1; transform: none; filter: blur(0); } }\n@keyframes apple-now-playing-status-sweep { from { background-position: 180% 50%; } to { background-position: -80% 50%; } }\n#apple-now-playing-page .apple-now-playing-tabs { display: flex; gap: clamp(10px,1.5vw,22px); position: absolute; right: 2.8vw; bottom: 3.6vh; color: #d4f1ffaf; padding: 26px 22px 18px 30px; margin: -26px -22px -18px -30px; }\n@media (hover: hover) {\n  #apple-now-playing-page .apple-now-playing-tabs > * { transition: opacity .45s ease; }\n  #apple-now-playing-page .apple-now-playing-tabs:not(.is-peeking) > button { opacity: .8; }\n  #apple-now-playing-page .apple-now-playing-tabs:not(.is-peeking) .apple-now-playing-lyric-actions { opacity: 0; pointer-events: none; }\n}\n#apple-now-playing-page .apple-now-playing-tabs [aria-pressed=true] { background: var(--apple-now-playing-selected); color: var(--apple-now-playing-selected-ink); }\n#apple-now-playing-page .apple-now-playing-queue { padding: 3vh 20px 0 0; }\n#apple-now-playing-page .apple-now-playing-queue h2 { font-size: clamp(22px,2.6vw,40px); margin: 0 0 14px; }\n#apple-now-playing-page .apple-now-playing-queue .apple-now-playing-queue-row {\n  display: flex; gap: 12px; align-items: center; width: 100%; text-align: left; padding: 10px 12px;\n  border-radius: 12px; min-height: 50px; font-size: 16px;\n}\n#apple-now-playing-page .apple-now-playing-queue-row:hover, #apple-now-playing-page .apple-now-playing-queue-row[aria-current=true] { background: var(--apple-now-playing-hover); }\n#apple-now-playing-page .apple-now-playing-queue-song { flex: 1; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }\n#apple-now-playing-page .apple-now-playing-queue-artist { font-size: 13px; color: #d4f1ffb0; padding-left: 10px; }\n@media (max-height: 640px) {\n  #apple-now-playing-page {\n    --apple-now-playing-top: 47px; --apple-now-playing-bottom: 55px;\n    --apple-now-playing-controls-space: 204px;\n    --apple-now-playing-cover-max: min(390px, max(110px, calc(100vh - var(--apple-now-playing-top) - var(--apple-now-playing-bottom) - var(--apple-now-playing-controls-space))));\n  }\n  #apple-now-playing-page .apple-now-playing-left { gap: 10px; }\n  #apple-now-playing-page .apple-now-playing-controls { gap: 8px; }\n  #apple-now-playing-page .apple-now-playing-volume { margin-top: 0; }\n  #apple-now-playing-page .apple-now-playing-transport .apple-now-playing-skip, #apple-now-playing-page .apple-now-playing-transport .apple-now-playing-play { height: 40px; }\n}\n@media (max-width: 800px), (max-height: 400px) {\n  #apple-now-playing-page {\n    --apple-now-playing-gutter: clamp(14px, 7vw, 46px);\n    --apple-now-playing-cover-max: min(420px, max(125px, calc(100vh - var(--apple-now-playing-top) - var(--apple-now-playing-bottom) - var(--apple-now-playing-controls-space))));\n    grid-template-columns: minmax(0, 1fr); grid-template-rows: auto minmax(92px, 1fr);\n    align-items: start; gap: clamp(8px, 2vh, 16px);\n  }\n  #apple-now-playing-page[data-panel=\"none\"] { grid-template-rows: minmax(0, 1fr); align-items: center; }\n  #apple-now-playing-page:not([data-panel=\"none\"]) .apple-now-playing-left {\n    width: min(100%, 470px); grid-template-columns: auto minmax(0, 1fr);\n    align-items: center; gap: 6px 12px; overflow: visible;\n  }\n  #apple-now-playing-page:not([data-panel=\"none\"]) .apple-now-playing-cover { width: clamp(40px, 7.5vh, 68px); border-radius: 9px; font-size: 23px; }\n  #apple-now-playing-page:not([data-panel=\"none\"]) .apple-now-playing-controls { display: contents; }\n  #apple-now-playing-page:not([data-panel=\"none\"]) :is(.apple-now-playing-timeline, .apple-now-playing-play-area, .apple-now-playing-volume) { grid-column: 1 / -1; }\n  #apple-now-playing-page:not([data-panel=\"none\"]) .apple-now-playing-transport .apple-now-playing-icon { height: 36px; }\n  #apple-now-playing-page:not([data-panel=\"none\"]) .apple-now-playing-volume { margin-top: 0; }\n  #apple-now-playing-page .apple-now-playing-title { font-size: clamp(17px, 4vw, 23px); }\n  #apple-now-playing-page .apple-now-playing-lyrics-list .apple-now-playing-line { font-size: var(--apple-now-playing-font-size, min(3.15vw, 5.2vh)); padding: 10px 9px; }\n  #apple-now-playing-page .apple-now-playing-tabs { right: var(--apple-now-playing-gutter); bottom: 9px; }\n  #apple-now-playing-page .apple-now-playing-queue { padding: 0 4px; }\n}\n@media (max-height: 400px) {\n  #apple-now-playing-page:not([data-panel=\"none\"]) .apple-now-playing-left {\n    grid-template-columns: 40px minmax(0, 1fr) minmax(100px, 1fr);\n  }\n  #apple-now-playing-page:not([data-panel=\"none\"]) .apple-now-playing-timeline { grid-column: 3; grid-row: 1; }\n  #apple-now-playing-page:not([data-panel=\"none\"]) .apple-now-playing-play-area { grid-column: 1 / 3; }\n  #apple-now-playing-page:not([data-panel=\"none\"]) .apple-now-playing-volume { grid-column: 3; }\n  #apple-now-playing-page .apple-now-playing-transport .apple-now-playing-skip, #apple-now-playing-page .apple-now-playing-transport .apple-now-playing-play { width: 36px; }\n  #apple-now-playing-page .apple-now-playing-volume { align-self: end; margin-bottom: 6px; }\n}\n@media (prefers-reduced-motion: reduce) {\n  #apple-now-playing-page.is-active .apple-now-playing-backdrop { animation: none !important; }\n  #apple-now-playing-page :where(:not(.apple-now-playing-host-portal, .apple-now-playing-host-portal *)), #apple-now-playing-page :where(:not(.apple-now-playing-host-portal, .apple-now-playing-host-portal *))::before { transition: none !important; }\n}\n#apple-now-playing-page .apple-now-playing-backdrop.apple-now-playing-cover-glow {\n  background: var(--apple-now-playing-base, #383838);\n  overflow: hidden;\n}\n#apple-now-playing-page .apple-now-playing-cover-glow::before {\n  content: \"\"; position: absolute; inset: -12%;\n  background: linear-gradient(115deg,#0003,#0008), var(--apple-now-playing-image) center / cover;\n  filter: blur(65px) saturate(1.35);\n}\n#apple-now-playing-page .apple-now-playing-queue-header { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 14px; }\n#apple-now-playing-page .apple-now-playing-queue-header h2 { margin: 0; }\n#apple-now-playing-page .apple-now-playing-queue-header button {\n  flex: none; padding: 8px 12px; border-radius: 999px; color: #e1f7ff; background: #e1f7ff19; font-size: 13px;\n}\n#apple-now-playing-page .apple-now-playing-queue-header button:hover { background: var(--apple-now-playing-track); }\n#apple-now-playing-page .apple-now-playing-backing { display: block; margin-top: .22em; text-align: right; }\n#apple-now-playing-page .apple-now-playing-duet { font-size: var(--apple-now-playing-duet-size); }\n#apple-now-playing-page .apple-now-playing-backing,\n#apple-now-playing-page .apple-now-playing-backing-vocal { font-size: var(--apple-now-playing-background-vocal-size); }\n.apple-now-playing-settings {\n  --anp-config-accent: #d12c37;\n  --anp-config-surface: #fff;\n  --anp-config-border: #dce3eb;\n  --anp-config-text: #233044;\n  --anp-config-muted: #586779;\n  --anp-config-hover: #fff0f1;\n  display: grid; gap: 24px; width: 100%; min-width: 0; box-sizing: border-box;\n  padding: 12px 4px 24px; color: var(--anp-config-text); text-align: start;\n}\n.apple-now-playing-settings h2 { margin: 0; font-size: 24px; font-weight: 700; line-height: 1.35; }\n.apple-now-playing-settings .anp-config-version { color: var(--anp-config-muted); font-size: .68em; font-weight: 500; }\n.apple-now-playing-settings .anp-config-section { display: grid; gap: 10px; min-width: 0; }\n.apple-now-playing-settings h3 {\n  display: flex; align-items: center; gap: 8px; margin: 0 0 2px; padding-inline-start: 2px;\n  font-size: 17px; font-weight: 650; line-height: 1.35;\n}\n.apple-now-playing-settings h3::before {\n  content: \"\"; flex: none; width: 4px; height: 16px; border-radius: 2px; background: var(--anp-config-accent);\n}\n.apple-now-playing-settings .anp-config-card {\n  display: flex; flex-wrap: wrap; align-items: center; gap: 14px; box-sizing: border-box; min-height: 68px;\n  padding: 12px 16px; margin: 0; border: 1px solid var(--anp-config-border); border-radius: 12px;\n  background: var(--anp-config-surface);\n}\n.apple-now-playing-settings label.anp-config-card { cursor: pointer; }\n.apple-now-playing-settings .anp-config-icon { flex: none; color: var(--anp-config-muted); }\n.apple-now-playing-settings .anp-config-icon svg { display: block; width: 21px; height: 21px; }\n.apple-now-playing-settings .anp-config-copy { display: grid; flex: 1 1 140px; min-width: 0; gap: 3px; overflow-wrap: anywhere; }\n.apple-now-playing-settings strong { color: var(--anp-config-text); font-size: 15px; font-weight: 600; line-height: 1.4; }\n.apple-now-playing-settings small, .apple-now-playing-settings output { color: var(--anp-config-muted); font-size: 13px; line-height: 1.45; }\n.apple-now-playing-settings .anp-config-action {\n  margin-inline-start: auto; padding: 7px 12px; border: 1px solid var(--anp-config-border); border-radius: 8px;\n  background: transparent; color: var(--anp-config-accent); font: inherit; font-size: 13px;\n  line-height: 1.4; text-decoration: none; cursor: pointer;\n}\n.apple-now-playing-settings .anp-config-action:hover { background: var(--anp-config-hover); }\n.apple-now-playing-settings .anp-config-action:disabled { opacity: .55; cursor: default; }\n.apple-now-playing-settings :is([data-refresh-lyrics], [data-find-word-lyrics]):disabled { cursor: wait; }\n.apple-now-playing-settings .anp-config-result { flex-basis: 100%; padding-inline-start: 35px; }\n.apple-now-playing-settings .anp-source-config { display: grid; align-items: stretch; gap: 10px; }\n.apple-now-playing-settings [data-lyric-source-order] { display: grid; gap: 6px; margin: 0; padding: 0; list-style: none; }\n.apple-now-playing-settings [data-lyric-source-order] li {\n  display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; padding: 6px 0; font-size: 13px; overflow-wrap: anywhere;\n}\n.apple-now-playing-settings [data-lyric-source-order] li + li { border-top: 1px solid var(--anp-config-border); }\n.apple-now-playing-settings .anp-source-move { display: flex; gap: 5px; margin-inline-start: auto; }\n.apple-now-playing-settings .anp-source-move .anp-config-action { margin: 0; padding: 4px 8px; }\n.apple-now-playing-settings .anp-source-config form { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 8px; }\n.apple-now-playing-settings .anp-source-config label { display: grid; gap: 4px; min-width: 0; font-size: 13px; }\n.apple-now-playing-settings .anp-source-config :is(input, select) {\n  min-width: 0; width: 100%; box-sizing: border-box; padding: 6px 8px; font: inherit; color: var(--anp-config-text);\n  background: var(--anp-config-surface); border: 1px solid var(--anp-config-border); border-radius: 6px;\n}\n.apple-now-playing-settings .anp-source-config :is(input, select):focus-visible { outline: 2px solid var(--anp-config-accent); outline-offset: 2px; }\n.apple-now-playing-settings .anp-source-config :is(.anp-source-url, button[type=submit]) { grid-column: 1 / -1; }\n.apple-now-playing-settings .anp-source-config button[type=submit] { justify-self: start; margin: 0; }\n.apple-now-playing-settings form[data-lyric-source-add] { grid-template-columns: minmax(0, 1fr); }\n.apple-now-playing-settings .anp-source-format { grid-template-columns: max-content minmax(0, 1fr); align-items: center; gap: 8px; }\n.apple-now-playing-settings [data-lyric-source-add] button[type=submit] { justify-self: stretch; }\n.apple-now-playing-settings [data-lyric-source-import] { padding-top: 10px; border-top: 1px solid var(--anp-config-border); }\n.apple-now-playing-settings .anp-config-switch {\n  -webkit-appearance: none; appearance: none; position: relative; flex: none; width: 42px; height: 24px;\n  margin: 0 0 0 auto; padding: 0; border: 0; border-radius: 999px; background: #a8b3c0; cursor: pointer;\n}\n.apple-now-playing-settings .anp-config-switch::after {\n  content: \"\"; position: absolute; top: 3px; left: 3px; width: 18px; height: 18px;\n  border-radius: 50%; background: white; box-shadow: 0 1px 3px #16203533;\n}\n.apple-now-playing-settings .anp-config-switch:checked { background: var(--anp-config-accent); }\n.apple-now-playing-settings .anp-config-switch:checked::after { transform: translateX(18px); }\n.apple-now-playing-settings :is(.anp-config-switch, .anp-config-action):focus-visible {\n  outline: 2px solid var(--anp-config-accent); outline-offset: 3px;\n}\n@media (prefers-color-scheme: dark) {\n  .apple-now-playing-settings {\n    --anp-config-accent: #ff858b;\n    --anp-config-surface: #222b38;\n    --anp-config-border: #3b4758;\n    --anp-config-text: #e8eff7;\n    --anp-config-muted: #b6c3d3;\n    --anp-config-hover: #432b35;\n  }\n}\n\n/* V2 reading surfaces and appearance preferences stay inside the plugin. */\n#apple-now-playing-page {\n  --apple-now-playing-base: #383838;\n  --apple-now-playing-fg: #fafafa;\n  --apple-now-playing-muted: #dededed1;\n  --apple-now-playing-idle: #dedede73;\n  --apple-now-playing-near: #dededea8;\n  --apple-now-playing-unlit: #fafafaa3;\n  --apple-now-playing-surface: #171717fa;\n  --apple-now-playing-hover: #dedede26;\n  --apple-now-playing-track: #dedede52;\n  --apple-now-playing-selected: #dfdfdff0;\n  --apple-now-playing-selected-ink: #181818;\n  --apple-now-playing-grip: #dedede7a;\n  --apple-now-playing-focus: #dedede66;\n  --apple-now-playing-word-halo: rgba(250,250,250,.35);\n  --apple-now-playing-meta-halo: rgba(222,222,222,.20);\n  color: var(--apple-now-playing-fg);\n}\n#apple-now-playing-page .apple-now-playing-backdrop { z-index: -3; }\n#apple-now-playing-page .apple-now-playing-page-background {\n  position: absolute; inset: 0; z-index: -2; pointer-events: none; isolation: isolate;\n  background: var(--apple-now-playing-base, #383838);\n}\n#apple-now-playing-page .apple-now-playing-page-background::before, #apple-now-playing-page .apple-now-playing-page-background::after {\n  content: \"\"; position: absolute; inset: 0; pointer-events: none; z-index: -2;\n}\n#apple-now-playing-page .apple-now-playing-page-background::after { background: rgb(0 0 0 / var(--apple-now-playing-background-dim, 0)); }\n#apple-now-playing-page:not([data-background=\"gradient\"]) .apple-now-playing-backdrop,\n#apple-now-playing-page[data-motion=\"false\"] .apple-now-playing-backdrop { animation: none !important; }\n#apple-now-playing-page[data-background=\"blur\"] .apple-now-playing-backdrop {\n  background: var(--apple-now-playing-image) center / cover, var(--apple-now-playing-base);\n  filter: blur(var(--apple-now-playing-background-blur, 60px)); transform: scale(1.12);\n}\n#apple-now-playing-page[data-background=\"blur\"] .apple-now-playing-backdrop::before { display: none; }\n#apple-now-playing-page[data-background=\"solid\"] .apple-now-playing-backdrop { background: var(--apple-now-playing-c, #383838); }\n#apple-now-playing-page .apple-now-playing-right { display: flex; flex-direction: column; min-height: 0; }\n#apple-now-playing-page .apple-now-playing-lyrics:focus { outline: none; }\n#apple-now-playing-page .apple-now-playing-panel-content { position: relative; flex: 1; min-height: 0; }\n#apple-now-playing-page .apple-now-playing-lyric-actions { display: flex; align-items: center; gap: inherit; }\n#apple-now-playing-page .apple-now-playing-offset button, #apple-now-playing-page .apple-now-playing-copy-tools button, #apple-now-playing-page .apple-now-playing-settings-actions button {\n  padding: 6px 9px; border-radius: 8px; line-height: 1.2;\n}\n#apple-now-playing-page .apple-now-playing-offset button:hover, #apple-now-playing-page .apple-now-playing-copy-tools button:hover,\n#apple-now-playing-page .apple-now-playing-settings-actions button:hover { background: var(--apple-now-playing-hover); }\n#apple-now-playing-page .apple-now-playing-settings-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 20px; }\n#apple-now-playing-page .apple-now-playing-settings-actions button {\n  background: var(--apple-now-playing-hover); font-size: 12px; flex: 1 0 auto; min-height: 34px;\n}\n#apple-now-playing-page .apple-now-playing-settings-actions button:hover { background: var(--apple-now-playing-track); }\n#apple-now-playing-page .apple-now-playing-settings-actions .apple-now-playing-source-link {\n  display: flex; align-items: center; gap: 6px; flex-basis: 100%; min-width: 0; font-size: 13px;\n  padding: 12px; background: var(--apple-now-playing-inset); white-space: nowrap;\n}\n#apple-now-playing-page .apple-now-playing-source-link svg { width: 16px; height: 16px; flex: none; }\n#apple-now-playing-page .apple-now-playing-source-name {\n  margin-left: auto; color: var(--apple-now-playing-accent); overflow: hidden; text-overflow: ellipsis;\n}\n#apple-now-playing-page .apple-now-playing-settings-actions button[data-action=\"find-word-lyrics\"] {\n  color: var(--apple-now-playing-selected-ink); background: var(--apple-now-playing-selected); font-weight: 650;\n}\n#apple-now-playing-page .apple-now-playing-settings-actions .apple-now-playing-setting-help { flex: 0 0 100%; margin: 0; }\n#apple-now-playing-page .apple-now-playing-lyric-settings { flex-wrap: wrap; }\n#apple-now-playing-page .apple-now-playing-offset { display: flex; flex-basis: 100%; gap: 6px; flex-wrap: wrap; }\n#apple-now-playing-page .apple-now-playing-offset-value { margin-left: auto; font-variant-numeric: tabular-nums; color: var(--apple-now-playing-muted); }\n#apple-now-playing-page .apple-now-playing-preferences .apple-now-playing-total-offset {\n  padding: 10px 12px; border-radius: 8px; background: var(--apple-now-playing-inset); font-variant-numeric: tabular-nums;\n}\n#apple-now-playing-page .apple-now-playing-lyrics-list, #apple-now-playing-page .apple-now-playing-queue-list { position: relative; display: block; padding: 0; }\n#apple-now-playing-page .apple-now-playing-lyrics-list::before, #apple-now-playing-page .apple-now-playing-lyrics-list::after { display: none; }\n#apple-now-playing-page .apple-now-playing-lyrics-list > *, #apple-now-playing-page .apple-now-playing-queue-list > * {\n  position: absolute; left: 0; right: 0; width: 100%;\n}\n#apple-now-playing-page .apple-now-playing-lyrics-list .apple-now-playing-line {\n  font-size: var(--apple-now-playing-font-size, min(3.15vw, 5.2vh));\n  color: var(--apple-now-playing-idle); margin: 0;\n}\n#apple-now-playing-page .apple-now-playing-lyrics-list .apple-now-playing-line.near { color: var(--apple-now-playing-near); }\n#apple-now-playing-page .apple-now-playing-lyrics-list .apple-now-playing-line.current { color: var(--apple-now-playing-fg); }\n#apple-now-playing-page .apple-now-playing-lyrics-list .apple-now-playing-line:hover { background: var(--apple-now-playing-hover); color: var(--apple-now-playing-near); }\n#apple-now-playing-page .apple-now-playing-lyrics-list .apple-now-playing-line.current:hover { color: var(--apple-now-playing-fg); }\n#apple-now-playing-page .apple-now-playing-lyric-translation, #apple-now-playing-page .apple-now-playing-line.current .apple-now-playing-lyric-translation {\n  font-size: var(--apple-now-playing-translation-size, .64em); color: var(--apple-now-playing-muted);\n}\n#apple-now-playing-page .apple-now-playing-lyric-roman { display: block; font-size: var(--apple-now-playing-roman-size, .64em); color: var(--apple-now-playing-muted); margin-top: .25em; }\n#apple-now-playing-page .apple-now-playing-backing { color: var(--apple-now-playing-idle); }\n#apple-now-playing-page .apple-now-playing-backing .vocal-active { color: var(--apple-now-playing-fg); }\n#apple-now-playing-page .apple-now-playing-interlude { height: 76px; display: flex !important; align-items: center; gap: 12px; }\n#apple-now-playing-page .apple-now-playing-dots { display: flex; gap: 12px; align-items: center; transform: scale(0); opacity: 0; transform-origin: left center; }\n#apple-now-playing-page .apple-now-playing-interlude i { display: block; width: 12px; height: 12px; border-radius: 100%; background: var(--apple-now-playing-fg); opacity: 0; }\n/* Keep the gutter fixed so revealing the thumb cannot rewrap lyrics. */\n#apple-now-playing-page .apple-now-playing-lyrics::-webkit-scrollbar,\n#apple-now-playing-page .apple-now-playing-lyrics::-webkit-scrollbar-track,\n#apple-now-playing-page .apple-now-playing-lyrics:not(.apple-now-playing-user-scrolling)::-webkit-scrollbar-thumb { background: transparent; border: 0; box-shadow: none; }\n#apple-now-playing-page[data-scrollbar=\"false\"] .apple-now-playing-lyrics { scrollbar-width: none; }\n#apple-now-playing-page[data-scrollbar=\"false\"] .apple-now-playing-lyrics::-webkit-scrollbar { display: none; width: 0; }\n#apple-now-playing-page .apple-now-playing-queue { padding: 0 8px; display: flex; flex-direction: column; overflow: hidden; }\n#apple-now-playing-page .apple-now-playing-queue-scroll { min-height: 0; flex: 1; overflow: auto; overscroll-behavior: contain; }\n#apple-now-playing-page .apple-now-playing-queue-source { color: var(--apple-now-playing-muted); font-size: 13px; margin-bottom: 12px; }\n#apple-now-playing-page .apple-now-playing-queue-heading { padding: 8px 12px; font-size: 13px; color: var(--apple-now-playing-muted); }\n#apple-now-playing-page .apple-now-playing-queue-row { color: var(--apple-now-playing-fg); min-height: 58px !important; }\n#apple-now-playing-page .apple-now-playing-queue-row[aria-current=\"true\"] {\n  background: var(--apple-now-playing-hover); box-shadow: inset 3px 0 var(--apple-now-playing-accent);\n}\n#apple-now-playing-page .apple-now-playing-queue-row[aria-current=\"true\"] .apple-now-playing-queue-song {\n  font-weight: 700;\n}\n#apple-now-playing-page .apple-now-playing-queue-artist {\n  color: var(--apple-now-playing-muted); font-weight: 500; max-width: 43%; text-overflow: ellipsis; overflow: hidden; white-space: nowrap;\n}\n#apple-now-playing-page .apple-now-playing-queue-header button { color: var(--apple-now-playing-fg); background: var(--apple-now-playing-hover); }\n#apple-now-playing-page .apple-now-playing-track .apple-now-playing-title {\n  display: block; max-width: 100%; text-align: left; color: var(--apple-now-playing-fg);\n}\n#apple-now-playing-page .apple-now-playing-title:disabled { cursor: default; opacity: 1; }\n#apple-now-playing-page .apple-now-playing-sub { color: var(--apple-now-playing-muted); }\n#apple-now-playing-page .apple-now-playing-sub button { display: inline; max-width: 100%; text-align: left; vertical-align: baseline; }\n#apple-now-playing-page .apple-now-playing-sub button:hover, #apple-now-playing-page .apple-now-playing-title:not(:disabled):hover { text-decoration: underline; }\n#apple-now-playing-page .apple-now-playing-alias { color: var(--apple-now-playing-muted); font-size: .8em; white-space: nowrap; text-overflow: ellipsis; overflow: hidden; margin-top: 4px; }\n#apple-now-playing-page .apple-now-playing-quality { color: var(--apple-now-playing-muted); font-size: 10px; line-height: 1.5; }\n#apple-now-playing-page .apple-now-playing-cover-slot { position: relative; isolation: isolate; }\n#apple-now-playing-page .apple-now-playing-left {\n  box-sizing: border-box; padding: 12px; margin: 0;\n  max-width: 100%;\n}\n#apple-now-playing-page .apple-now-playing-cover { box-shadow: 0 5px 15px #00000018; }\n#apple-now-playing-page[data-cover-shadow=\"true\"] .apple-now-playing-cover { box-shadow: 0 8px 22px #00000029, 0 2px 6px #00000012; }\n/* Shade the visible glyphs after ellipsis clipping. Keep each metadata line independent. */\n#apple-now-playing-page[data-text-shadow=\"true\"] { --apple-now-playing-meta-shadow: drop-shadow(0 1px 1px rgba(0, 0, 0, .38)); }\n#apple-now-playing-page[data-text-glow=\"true\"] { --apple-now-playing-meta-glow: drop-shadow(0 0 1.25px var(--apple-now-playing-meta-halo)); }\n#apple-now-playing-page[data-text-shadow=\"true\"] :is(.apple-now-playing-title, .apple-now-playing-alias, .apple-now-playing-sub) { filter: var(--apple-now-playing-meta-shadow); }\n#apple-now-playing-page[data-text-glow=\"true\"] :is(.apple-now-playing-title, .apple-now-playing-alias, .apple-now-playing-sub) { filter: var(--apple-now-playing-meta-glow); }\n#apple-now-playing-page[data-text-shadow=\"true\"][data-text-glow=\"true\"] :is(.apple-now-playing-title, .apple-now-playing-alias, .apple-now-playing-sub) {\n  filter: var(--apple-now-playing-meta-glow) var(--apple-now-playing-meta-shadow);\n}\n#apple-now-playing-page :is(.apple-now-playing-menu, .apple-now-playing-row-menu, .apple-now-playing-queue-menu) {\n  position: fixed; z-index: 20; top: 60px; left: 16px; right: auto;\n  min-width: 210px; max-width: min(330px, calc(100vw - 24px)); max-height: min(560px, 78vh);\n  overflow: auto; background: var(--apple-now-playing-surface); color: var(--apple-now-playing-fg);\n  padding: 6px; border: 1px solid var(--apple-now-playing-focus); border-radius: 12px; box-shadow: 0 12px 32px #0005;\n}\n#apple-now-playing-page :is(.apple-now-playing-menu, .apple-now-playing-row-menu, .apple-now-playing-queue-menu) button {\n  display: block; text-align: left; padding: 9px 12px; border-radius: 7px;\n  width: 100%; white-space: normal; font-size: 13px;\n}\n#apple-now-playing-page :is(.apple-now-playing-menu, .apple-now-playing-row-menu, .apple-now-playing-queue-menu) button:enabled:hover { background: var(--apple-now-playing-hover); }\n#apple-now-playing-page .apple-now-playing-settings-panel {\n  position: absolute; z-index: 25; top: 54px; right: 18px; width: min(390px, calc(100% - 36px));\n  max-height: calc(100% - 75px); display: flex; flex-direction: column; overflow: hidden;\n  background: var(--apple-now-playing-surface); color: var(--apple-now-playing-fg); border-radius: 16px; box-shadow: 0 12px 50px #0006;\n  border: 1px solid #80808044;\n}\n#apple-now-playing-page .apple-now-playing-settings-header { display: flex; padding: 18px; align-items: center; gap: 12px; }\n#apple-now-playing-page .apple-now-playing-settings-header h2 { font-size: 18px; margin: 0; flex: 1; }\n#apple-now-playing-page .apple-now-playing-settings-header button { padding: 5px 8px; border-radius: 6px; }\n#apple-now-playing-page .apple-now-playing-preferences { overflow: auto; padding: 0 18px 18px; min-height: 0; font-size: 13px; }\n#apple-now-playing-page .apple-now-playing-preferences fieldset { border: 0; margin: 0; padding: 10px 0 14px; }\n#apple-now-playing-page .apple-now-playing-preferences legend { color: var(--apple-now-playing-muted); font-size: 12px; padding: 6px 0; }\n#apple-now-playing-page .apple-now-playing-pref-row { display: flex; align-items: center; gap: 8px; min-height: 40px; padding: 4px 0; }\n#apple-now-playing-page .apple-now-playing-pref-row label { display: flex; align-items: center; gap: 10px; flex: 1; min-width: 0; }\n#apple-now-playing-page .apple-now-playing-pref-row label > span { flex: 1; }\n#apple-now-playing-page .apple-now-playing-pref-row input[type=\"range\"] { width: 85px; height: 20px; }\n#apple-now-playing-page .apple-now-playing-pref-row input[type=\"range\"]::-webkit-slider-runnable-track { height: 4px; background: #8887; }\n#apple-now-playing-page .apple-now-playing-pref-row input[type=\"range\"]::-webkit-slider-thumb { width: 12px; height: 12px; background: var(--apple-now-playing-fg); margin-top: -4px; }\n#apple-now-playing-page .apple-now-playing-pref-row .apple-now-playing-font-slider {\n  position: relative; display: grid; grid-template-columns: 1fr; gap: 6px; min-width: 0; padding: 1px 0 5px;\n}\n#apple-now-playing-page .apple-now-playing-pref-row .apple-now-playing-font-scale {\n  position: relative; height: 14px; margin: 0 5px; font-size: 11px; color: var(--apple-now-playing-muted);\n}\n#apple-now-playing-page .apple-now-playing-pref-row .apple-now-playing-font-scale > span { position: absolute; top: 0; white-space: nowrap; transform: translateX(-50%); }\n#apple-now-playing-page .apple-now-playing-pref-row .apple-now-playing-font-scale > span[data-position=\"0\"] { left: 0; transform: none; }\n#apple-now-playing-page .apple-now-playing-pref-row .apple-now-playing-font-scale > span[data-position=\"50\"] { left: 50%; }\n#apple-now-playing-page .apple-now-playing-pref-row .apple-now-playing-font-scale > span[data-position=\"100\"] { left: 100%; transform: translateX(-100%); }\n#apple-now-playing-page .apple-now-playing-pref-row .apple-now-playing-font-track {\n  position: relative; height: 4px; margin: 0 6px; border-radius: 999px;\n  background: linear-gradient(to right,var(--apple-now-playing-accent) var(--anp-font-pos),var(--apple-now-playing-track) var(--anp-font-pos));\n}\n#apple-now-playing-page .apple-now-playing-pref-row .apple-now-playing-font-dot { position: absolute; top: 50%; left: var(--anp-font-pos); width: 12px; height: 12px; border-radius: 50%; background: var(--apple-now-playing-fg); box-shadow: 0 1px 3px #0003; transform: translate(-50%, -50%); }\n#apple-now-playing-page .apple-now-playing-pref-row .apple-now-playing-font-slider input[type=\"range\"] { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: pointer; }\n#apple-now-playing-page .apple-now-playing-settings-card .apple-now-playing-font-row > label { display: contents; }\n#apple-now-playing-page .apple-now-playing-font-slider:focus-within .apple-now-playing-font-dot { outline: 2px solid currentColor; outline-offset: 3px; }\n#apple-now-playing-page .apple-now-playing-pref-row select {\n  font: inherit; padding: 5px 6px; color: var(--apple-now-playing-fg); background: var(--apple-now-playing-surface);\n  border: 1px solid #8886; border-radius: 6px; max-width: 160px;\n}\n#apple-now-playing-page .apple-now-playing-pref-row > button { font-size: 11px; color: var(--apple-now-playing-muted); padding: 5px; }\n#apple-now-playing-page .apple-now-playing-pref-value { font-size: 11px; font-variant-numeric: tabular-nums; min-width: 26px; }\n#apple-now-playing-page .apple-now-playing-copy-view { position: absolute; inset: 0; display: flex; flex-direction: column; gap: 14px; }\n#apple-now-playing-page .apple-now-playing-copy-tools { display: flex; flex-wrap: wrap; gap: 10px; font-size: 13px; }\n#apple-now-playing-page .apple-now-playing-copy-text {\n  width: 100%; min-height: 0; flex: 1; resize: none; border: 0; border-radius: 12px;\n  padding: 16px; background: var(--apple-now-playing-hover); color: var(--apple-now-playing-fg); font: inherit; font-size: 17px; line-height: 1.7; font-weight: 400;\n  user-select: text; -webkit-user-select: text;\n}\n#apple-now-playing-page .apple-now-playing-preview {\n  position: fixed; z-index: 30; transform: translate(-50%, -100%); width: 290px; max-width: calc(100vw - 24px);\n  max-height: 42vh; overflow: hidden; padding: 14px 16px; border-radius: 12px;\n  box-shadow: 0 8px 30px #0005; background: var(--apple-now-playing-surface); color: var(--apple-now-playing-fg);\n  font-size: 17px; pointer-events: none; text-align: left;\n}\n#apple-now-playing-page .apple-now-playing-preview-time { color: var(--apple-now-playing-muted); font-size: 12px; margin-bottom: 6px; font-variant-numeric: tabular-nums; }\n#apple-now-playing-page .apple-now-playing-toast {\n  position: absolute; z-index: 40; bottom: 28px; left: 50%; transform: translateX(-50%);\n  padding: 10px 18px; border-radius: 10px; background: var(--apple-now-playing-surface); box-shadow: 0 3px 18px #0003;\n  font-size: 13px; max-width: calc(100% - 32px);\n}\n#apple-now-playing-page .apple-now-playing-clipboard { position: fixed; left: 16px; top: 16px; width: 2px; height: 2px; opacity: .01; }\n#apple-now-playing-page .apple-now-playing-cover-flight {\n  position: fixed; z-index: 50; pointer-events: none; transform-origin: top left; overflow: hidden;\n}\n#apple-now-playing-page .apple-now-playing-cover-flight img { display: block; width: 100%; height: 100%; object-fit: cover; }\n#apple-now-playing-page .apple-now-playing-cover.shared-art { background-position: center; background-size: cover; }\n#apple-now-playing-page .apple-now-playing-cover.shared-art > svg { visibility: hidden; }\n#apple-now-playing-page .apple-now-playing-cover::after, #apple-now-playing-page .apple-now-playing-cover-flight-edge {\n  content: \"\"; position: absolute; inset: 0; border-radius: inherit; pointer-events: none; box-shadow: inset 0 0 0 1px #ffffff24;\n}\nimg.apple-now-playing-shared-thumbnail { visibility: hidden !important; }\n#apple-now-playing-page.is-opening .apple-now-playing-cover { transition: none; }\n#apple-now-playing-page.cover-moving .apple-now-playing-cover { visibility: hidden; }\n#apple-now-playing-page.is-closing { overscroll-behavior: none; touch-action: none; }\n#apple-now-playing-page.is-active.is-closing .apple-now-playing-backdrop { animation-play-state: paused; }\n#apple-now-playing-page.is-closing .apple-now-playing-drag-bar { -webkit-app-region: no-drag; }\n#apple-now-playing-page.is-closing::after {\n  content: \"\"; position: absolute; inset: 0; z-index: 90; -webkit-app-region: no-drag;\n}\n#apple-now-playing-page.is-closing::backdrop { background: transparent; }\n#apple-now-playing-page[data-display=\"lyrics\"]:not([data-panel=\"none\"]) {\n  grid-template-columns: minmax(0, 1fr); grid-template-rows: minmax(0, 1fr) auto; gap: 14px;\n}\n#apple-now-playing-page[data-display=\"lyrics\"]:not([data-panel=\"none\"]) .apple-now-playing-left {\n  grid-row: 2; width: min(100%, 560px); overflow: visible;\n}\n#apple-now-playing-page[data-display=\"lyrics\"]:not([data-panel=\"none\"]) .apple-now-playing-cover-slot,\n#apple-now-playing-page[data-display=\"lyrics\"]:not([data-panel=\"none\"]) .apple-now-playing-meta { display: none; }\n#apple-now-playing-page[data-display=\"lyrics\"]:not([data-panel=\"none\"]) .apple-now-playing-controls { gap: 7px; }\n#apple-now-playing-page[data-display=\"lyrics\"]:not([data-panel=\"none\"]) .apple-now-playing-volume { margin-top: 0; }\n#apple-now-playing-page[data-display=\"lyrics\"]:not([data-panel=\"none\"]) .apple-now-playing-right { grid-row: 1; width: min(100%, 1100px); justify-self: center; }\n#apple-now-playing-page .apple-now-playing-times, #apple-now-playing-page .apple-now-playing-mode, #apple-now-playing-page .apple-now-playing-volume, #apple-now-playing-page .apple-now-playing-tabs, #apple-now-playing-page .apple-now-playing-screen { color: var(--apple-now-playing-muted); }\n#apple-now-playing-page .apple-now-playing-mode:is([data-mode=playCycle], [data-mode=playOneCycle], [data-mode=playRandom]) { color: var(--apple-now-playing-fg); }\n#apple-now-playing-page select:where(:not(.apple-now-playing-host-portal *)):focus-visible, #apple-now-playing-page textarea:where(:not(.apple-now-playing-host-portal *)):focus-visible { outline: 2px solid var(--apple-now-playing-fg); outline-offset: 3px; }\n@media (max-width: 800px), (max-height: 400px) {\n  #apple-now-playing-page .apple-now-playing-lyrics-list .apple-now-playing-line { font-size: var(--apple-now-playing-font-size, min(3.15vw, 5.2vh)); }\n  #apple-now-playing-page .apple-now-playing-offset button { padding: 5px 6px; }\n  #apple-now-playing-page.controls-hidden:not([data-panel=\"none\"]) .apple-now-playing-left { display: none; }\n  #apple-now-playing-page.controls-hidden:not([data-panel=\"none\"]) { grid-template-rows: minmax(0, 1fr); }\n  #apple-now-playing-page.controls-hidden:not([data-panel=\"none\"]) .apple-now-playing-right { grid-row: 1; }\n  #apple-now-playing-page[data-display=\"lyrics\"]:not([data-panel=\"none\"]) .apple-now-playing-controls { display: grid; }\n  #apple-now-playing-page[data-display=\"lyrics\"]:not([data-panel=\"none\"]) .apple-now-playing-left { display: block; }\n  #apple-now-playing-page[data-display=\"lyrics\"].controls-hidden:not([data-panel=\"none\"]) .apple-now-playing-left { display: none; }\n}\n\n\n/* V3 advanced effects remain optional and scoped to this page. */\n#apple-now-playing-page .apple-now-playing-backgrounds {\n  position: absolute; inset: 0; z-index: -3; overflow: hidden; pointer-events: none;\n}\n#apple-now-playing-page[data-audio-reactive=\"true\"] .apple-now-playing-backgrounds {\n  transform: scale(calc(1 + var(--apple-now-playing-audio-pulse, 0) * .035));\n  filter: brightness(calc(1 + var(--apple-now-playing-audio-pulse, 0) * .08));\n}\n#apple-now-playing-page .apple-now-playing-backgrounds .apple-now-playing-backdrop { z-index: 0; }\n#apple-now-playing-page .apple-now-playing-fluid {\n  position: absolute; inset: 0; width: 100%; height: 100%; display: block; z-index: 1;\n  filter: saturate(1.15);\n}\n#apple-now-playing-page:is([data-background=\"fluid\"], [data-background=\"fluid-static\"]) .apple-now-playing-backdrop { display: none; }\n/* Each source timing fragment moves its base ink, sweep and glow together. */\n#apple-now-playing-page :is(.apple-now-playing-word, .apple-now-playing-roman-word) {\n  position: relative; display: inline-block; max-width: 100%; vertical-align: baseline;\n  white-space: pre-wrap; overflow-wrap: anywhere;\n}\n#apple-now-playing-page[data-lyric-lift=\"true\"] .apple-now-playing-line:is(.current, .departing) .apple-now-playing-word {\n  transform: translateY(var(--apple-now-playing-word-lift, 0em));\n}\n#apple-now-playing-page .apple-now-playing-motion-glyph { display: inline-block; vertical-align: baseline; max-width: 100%; }\n#apple-now-playing-page[data-lyric-lift=\"true\"] .apple-now-playing-line:is(.current, .departing) .apple-now-playing-motion-glyph {\n  transform: var(--apple-now-playing-glyph-transform, none);\n}\n#apple-now-playing-page .apple-now-playing-ink {\n  display: block; -webkit-text-fill-color: currentColor;\n}\n#apple-now-playing-page .apple-now-playing-line .apple-now-playing-ink,\n#apple-now-playing-page .apple-now-playing-preview .apple-now-playing-ink { color: var(--apple-now-playing-unlit); }\n#apple-now-playing-page .apple-now-playing-line .apple-now-playing-roman-word > .apple-now-playing-ink,\n#apple-now-playing-page .apple-now-playing-preview .apple-now-playing-roman-word > .apple-now-playing-ink { color: var(--apple-now-playing-unlit); }\n\n#apple-now-playing-page :is(.apple-now-playing-lit, .apple-now-playing-glow-mask) {\n  display: block; position: absolute; inset: 0; pointer-events: none;\n  -webkit-mask-image: var(--apple-now-playing-ink-mask, linear-gradient(transparent,transparent));\n  -webkit-mask-size: var(--apple-now-playing-mask-size, 100% 100%);\n  -webkit-mask-position: var(--apple-now-playing-mask-position, left top);\n  -webkit-mask-repeat: no-repeat;\n}\n#apple-now-playing-page :is(.apple-now-playing-lit, .apple-now-playing-glow-mask)::before { content: attr(data-text); }\n#apple-now-playing-page .apple-now-playing-split-ink::before { content: none; }\n#apple-now-playing-page .apple-now-playing-motion-glyph[data-text]::before { content: attr(data-text); }\n#apple-now-playing-page .apple-now-playing-lit {\n  color: var(--apple-now-playing-fg); -webkit-text-fill-color: currentColor;\n  opacity: 0;\n}\n#apple-now-playing-page .apple-now-playing-line:is(.current, .departing) .apple-now-playing-lit {\n  opacity: var(--apple-now-playing-ink-opacity, 1);\n}\n#apple-now-playing-page .apple-now-playing-preview .apple-now-playing-lit { opacity: 1; }\n\n#apple-now-playing-page .apple-now-playing-line, #apple-now-playing-page .apple-now-playing-ink, #apple-now-playing-page .apple-now-playing-lit, #apple-now-playing-page .apple-now-playing-lit::before { text-shadow: none; }\n#apple-now-playing-page[data-text-shadow=\"true\"] .apple-now-playing-ink { text-shadow: 0 2px 4px #0005; }\n/* Blur a masked copy of the sung ink. The foreground keeps crisp edges. */\n#apple-now-playing-page .apple-now-playing-word-glow {\n  display: none; position: absolute; inset: 0; pointer-events: none;\n  color: var(--apple-now-playing-fg); -webkit-text-fill-color: currentColor;\n  filter: blur(.067em);\n  opacity: calc(var(--apple-now-playing-text-glow, 0) * var(--apple-now-playing-ink-opacity, 1));\n}\n#apple-now-playing-page .apple-now-playing-line:is(.current, .departing) .apple-now-playing-word-glow { display: block; }\n#apple-now-playing-page .apple-now-playing-split-glow { opacity: var(--apple-now-playing-ink-opacity, 1); }\n#apple-now-playing-page .apple-now-playing-word-glow .apple-now-playing-motion-glyph {\n  opacity: var(--apple-now-playing-text-glow, 0);\n  text-shadow: 0 0 0 currentColor;\n}\n#apple-now-playing-page[data-text-glow=\"true\"] .apple-now-playing-word-glow { --apple-now-playing-text-glow: .18; }\n#apple-now-playing-page[data-text-glow=\"true\"] .apple-now-playing-line.current .apple-now-playing-original:not(.apple-now-playing-timed) { text-shadow: 0 0 7px var(--apple-now-playing-focus); }\n#apple-now-playing-page .apple-now-playing-font-chooser { display: flex; flex-wrap: wrap; gap: 8px; padding: 10px 0; align-items: center; }\n#apple-now-playing-page .apple-now-playing-font-chooser select {\n  max-width: 100%; min-width: 120px; padding: 6px; font: inherit;\n  background: var(--apple-now-playing-surface); color: var(--apple-now-playing-fg); border: 1px solid #8886; border-radius: 6px;\n}\n#apple-now-playing-page .apple-now-playing-font-chooser button { padding: 6px; background: var(--apple-now-playing-hover); border-radius: 6px; }\n#apple-now-playing-page .apple-now-playing-font-status, #apple-now-playing-page .apple-now-playing-audio-status {\n  flex-basis: 100%; color: var(--apple-now-playing-muted); font-size: 11px; line-height: 1.5; padding: 4px 0;\n}\n#apple-now-playing-page .apple-now-playing-pref-row input[type=\"text\"] {\n  width: 170px; max-width: 65%; padding: 6px; border: 1px solid #8886; border-radius: 6px;\n  font: inherit; color: var(--apple-now-playing-fg); background: var(--apple-now-playing-surface);\n}\n#apple-now-playing-page .apple-now-playing-pref-row input[data-preference=\"globalOffset\"] { width: 74px; }\n#apple-now-playing-page .apple-now-playing-source-panel {\n  position: absolute; z-index: 25; top: 54px; right: 18px; width: min(470px, calc(100% - 36px));\n  max-height: calc(100% - 75px); display: flex; flex-direction: column; overflow: hidden;\n  background: var(--apple-now-playing-surface); color: var(--apple-now-playing-fg); border-radius: 16px;\n  border: 1px solid #80808044; box-shadow: 0 12px 50px #0006;\n}\n#apple-now-playing-page .apple-now-playing-source-content { overflow: auto; padding: 0 18px 12px; min-height: 0; font-size: 13px; }\n#apple-now-playing-page .apple-now-playing-source-entry { display: flex; flex-direction: column; gap: 5px; padding: 12px 0; overflow-wrap: anywhere; }\n#apple-now-playing-page .apple-now-playing-source-entry + .apple-now-playing-source-entry { border-top: 1px solid var(--apple-now-playing-hover); }\n#apple-now-playing-page .apple-now-playing-source-entry strong { font-size: 12px; color: var(--apple-now-playing-muted); font-weight: 600; }\n#apple-now-playing-page .apple-now-playing-source-entry span { font-weight: 500; user-select: text; -webkit-user-select: text; }\n#apple-now-playing-page .apple-now-playing-queue-menu { z-index: 24; }\n#apple-now-playing-page .apple-now-playing-queue-item .apple-now-playing-queue-row { padding-right: 42px; }\n#apple-now-playing-page .apple-now-playing-queue-edit {\n  position: absolute; top: 12px; right: 3px; width: 32px; height: 32px; border-radius: 7px;\n}\n#apple-now-playing-page .apple-now-playing-queue-edit:hover { background: var(--apple-now-playing-hover); }\n#apple-now-playing-page .apple-now-playing-queue-item.drag-before { box-shadow: inset 0 2px var(--apple-now-playing-fg); }\n#apple-now-playing-page .apple-now-playing-queue-item.drag-after { box-shadow: inset 0 -2px var(--apple-now-playing-fg); }\n@media (max-height: 400px) {\n  #apple-now-playing-page[data-panel=\"none\"] .apple-now-playing-left {\n    width: min(100%, 650px); grid-template-columns: 40px minmax(0, 1fr) minmax(120px, 1fr);\n    align-items: center; gap: 6px 12px;\n  }\n  #apple-now-playing-page[data-panel=\"none\"] .apple-now-playing-cover { width: 40px; border-radius: 9px; font-size: 23px; }\n  #apple-now-playing-page[data-panel=\"none\"] .apple-now-playing-controls { display: contents; }\n  #apple-now-playing-page[data-panel=\"none\"] .apple-now-playing-meta { grid-column: 2; grid-row: 1; }\n  #apple-now-playing-page[data-panel=\"none\"] .apple-now-playing-timeline { grid-column: 3; grid-row: 1; }\n  #apple-now-playing-page[data-panel=\"none\"] .apple-now-playing-play-area { grid-column: 1 / 3; grid-row: 2; }\n  #apple-now-playing-page[data-panel=\"none\"] .apple-now-playing-volume { grid-column: 3; grid-row: 2; margin-top: 0; }\n}\n@media (prefers-reduced-motion: reduce) {\n  #apple-now-playing-page .apple-now-playing-backgrounds { transform: none; filter: none; }\n  #apple-now-playing-page[data-lyric-lift] .apple-now-playing-line:is(.current, .departing) :is(.apple-now-playing-word, .apple-now-playing-roman-word, .apple-now-playing-motion-glyph) { transform: none; }\n  #apple-now-playing-page .apple-now-playing-line:is(.current, .departing) .apple-now-playing-word-glow { opacity: var(--apple-now-playing-text-glow, 0); }\n}\n\n/* Stable layout and independent lyric reading effects. The outer row remains\n   owned by ViewportList; its measured height never includes visual scaling. */\n#apple-now-playing-page .apple-now-playing-original { display: block; line-height: 1.38; font-weight: 500; font-kerning: none; font-variant-ligatures: none; }\n#apple-now-playing-page[data-original-bold=\"true\"] .apple-now-playing-original { font-weight: 760; }\n#apple-now-playing-page .apple-now-playing-lyric-translation, #apple-now-playing-page .apple-now-playing-lyric-roman { font-weight: 400; line-height: 1.34; opacity: 1; }\n#apple-now-playing-page .apple-now-playing-reading-unit {\n  display: inline-flex; flex-direction: column; align-items: flex-start; vertical-align: top;\n  max-width: 100%; margin-inline-end: .045em;\n}\n#apple-now-playing-page .apple-now-playing-reading-unit > span { max-width: 100%; }\n#apple-now-playing-page .apple-now-playing-reading-unit > .apple-now-playing-lyric-roman { margin: -.04em 0 .32em; }\n#apple-now-playing-page .apple-now-playing-reading-unit .apple-now-playing-roman-word { white-space: normal; }\n#apple-now-playing-page .apple-now-playing-line-content {\n  display: block; transform-origin: left center;\n  transition: transform .35s ease, filter .38s ease, opacity .35s ease;\n}\n#apple-now-playing-page .apple-now-playing-line.right .apple-now-playing-line-content { transform-origin: right center; }\n#apple-now-playing-page .apple-now-playing-line:is(.current, .departing) .apple-now-playing-line-content { transition-property: transform; }\n#apple-now-playing-page[data-lyric-scale=\"true\"] .apple-now-playing-line:not(.current, .departing) .apple-now-playing-line-content { transform: scale(.98); }\n#apple-now-playing-page[data-lyric-fade=\"true\"] .apple-now-playing-line-content { opacity: var(--apple-now-playing-line-opacity, 1); }\n#apple-now-playing-page[data-lyric-fade=\"true\"] .apple-now-playing-lyrics { -webkit-mask-image: linear-gradient(transparent 0%,rgba(0,0,0,.22) 5.6%,black 14%,black 86%,rgba(0,0,0,.18) 94.75%,transparent 100%); }\n#apple-now-playing-page[data-lyric-fade=\"false\"] .apple-now-playing-lyrics, #apple-now-playing-page[data-lyric-browsing=\"true\"] .apple-now-playing-lyrics { -webkit-mask-image: none; }\n#apple-now-playing-page[data-lyric-blur=\"true\"] .apple-now-playing-line-content { filter: blur(var(--apple-now-playing-line-blur, 0)); }\n#apple-now-playing-page[data-lyric-browsing=\"true\"] .apple-now-playing-line-content { filter: none; opacity: 1; }\n@media (prefers-reduced-motion: reduce) {\n  #apple-now-playing-page .apple-now-playing-line-content, #apple-now-playing-page .apple-now-playing-lit { transition: none !important; }\n}\n\n/* Native dialogs retain their own component styles and event ownership. */\n#apple-now-playing-page .apple-now-playing-host-portal { position: fixed; top: 0; left: 0; width: 0; height: 0; z-index: 1000; pointer-events: none; }\n#apple-now-playing-page .apple-now-playing-host-portal[data-modal=\"true\"] { right: 0; bottom: 0; width: auto; height: auto; -webkit-app-region: no-drag; }\n#apple-now-playing-page .apple-now-playing-host-portal .cmd-portal { pointer-events: auto; -webkit-app-region: no-drag; }\n#apple-now-playing-page .apple-now-playing-host-portal [data-testid=\"tid_toast_wrapper\"] > * { -webkit-app-region: no-drag; }\n\n/* Settings keep category navigation outside the scrolling content. */\n#apple-now-playing-page .apple-now-playing-settings-panel {\n  width: min(508px, calc(100% - 28px)); right: 14px;\n  transform-origin: top left;\n  height: min(620px, calc(100% - 75px));\n  background: var(--apple-now-playing-settings-glass, var(--apple-now-playing-surface));\n  backdrop-filter: blur(26px) saturate(1.15);\n  border-color: var(--apple-now-playing-focus); border-radius: 18px;\n}\n#apple-now-playing-page .apple-now-playing-settings-panel[aria-hidden=\"true\"] { pointer-events: none; }\n#apple-now-playing-page :is(.apple-now-playing-settings-panel, .apple-now-playing-source-panel) .apple-now-playing-settings-header {\n  flex: none; padding: 13px 16px; border-bottom: 1px solid var(--apple-now-playing-hover);\n}\n#apple-now-playing-page .apple-now-playing-settings-panel .apple-now-playing-settings-header h2 { font-size: 18px; font-weight: 700; }\n#apple-now-playing-page :is(.apple-now-playing-settings-panel, .apple-now-playing-source-panel) .apple-now-playing-settings-header button {\n  font-size: 13px; font-weight: 600; color: var(--apple-now-playing-muted);\n  padding: 6px 11px; border-radius: 999px; background: var(--apple-now-playing-hover);\n}\n#apple-now-playing-page .apple-now-playing-settings-panel .apple-now-playing-settings-header .apple-now-playing-settings-close {\n  width: 30px; height: 30px; padding: 6px; border-radius: 50%;\n}\n#apple-now-playing-page .apple-now-playing-settings-close svg { width: 18px; height: 18px; }\n#apple-now-playing-page .apple-now-playing-settings-body {\n  display: grid; grid-template-columns: 128px minmax(0, 1fr); flex: 1; min-height: 0;\n}\n#apple-now-playing-page .apple-now-playing-settings-nav {\n  display: flex; flex-direction: column; gap: 4px; padding: 12px 8px;\n  min-height: 0; overflow: auto; border-right: 1px solid var(--apple-now-playing-hover); background: var(--apple-now-playing-inset);\n}\n#apple-now-playing-page .apple-now-playing-settings-nav button {\n  display: flex; align-items: center; gap: 8px; flex: none; min-height: 38px; padding: 9px 8px; text-align: left; border-radius: 9px;\n  font-size: 13px; font-weight: 500; color: var(--apple-now-playing-fg); white-space: nowrap; opacity: .8;\n}\n#apple-now-playing-page .apple-now-playing-settings-nav svg { width: 17px; height: 17px; flex: none; }\n#apple-now-playing-page .apple-now-playing-settings-nav button:hover { background: var(--apple-now-playing-hover); opacity: 1; }\n#apple-now-playing-page .apple-now-playing-settings-nav button[aria-selected=\"true\"] {\n  color: var(--apple-now-playing-selected-ink); background: var(--apple-now-playing-selected); font-weight: 650; opacity: 1;\n}\n#apple-now-playing-page .apple-now-playing-preferences {\n  padding: 16px; font-size: 13px; font-weight: 500; overscroll-behavior: contain;\n}\n#apple-now-playing-page .apple-now-playing-setting-help { margin: 6px 0 12px; color: var(--apple-now-playing-muted); font-size: 12px; line-height: 1.6; }\n#apple-now-playing-page :is(.apple-now-playing-preferences, .apple-now-playing-settings-nav, .apple-now-playing-queue-scroll, .apple-now-playing-source-content, .apple-now-playing-copy-text)::-webkit-scrollbar { width: 5px; }\n#apple-now-playing-page :is(.apple-now-playing-preferences, .apple-now-playing-settings-nav, .apple-now-playing-queue-scroll, .apple-now-playing-source-content, .apple-now-playing-copy-text)::-webkit-scrollbar-thumb { background: var(--apple-now-playing-grip); border-radius: 8px; }\n#apple-now-playing-page .apple-now-playing-preferences .apple-now-playing-settings-card {\n  min-width: 0; margin: 0 0 18px; padding: 0;\n  border: 0; border-radius: 0; background: transparent;\n}\n#apple-now-playing-page .apple-now-playing-preferences .apple-now-playing-settings-card:last-child { margin-bottom: 0; }\n#apple-now-playing-page .apple-now-playing-preferences .apple-now-playing-settings-card legend {\n  width: 100%; padding: 0; margin: 0 0 4px;\n  font-size: 12px; font-weight: 650; line-height: 1.5; color: var(--apple-now-playing-accent);\n}\n#apple-now-playing-page .apple-now-playing-settings-card legend + * { clear: both; }\n#apple-now-playing-page .apple-now-playing-settings-card .apple-now-playing-pref-row { clear: both; min-height: 42px; padding: 9px 0; gap: 8px; }\n#apple-now-playing-page .apple-now-playing-settings-card .apple-now-playing-pref-row.is-disabled { opacity: .6; }\n#apple-now-playing-page .apple-now-playing-settings-card .apple-now-playing-pref-row + .apple-now-playing-pref-row { border-top: 1px solid var(--apple-now-playing-hover); }\n#apple-now-playing-page .apple-now-playing-settings-card .apple-now-playing-pref-row label { gap: 8px; }\n#apple-now-playing-page .apple-now-playing-settings-card .apple-now-playing-pref-row label > span { line-height: 1.45; }\n#apple-now-playing-page .apple-now-playing-settings-card .apple-now-playing-pref-row input[type=\"checkbox\"] {\n  appearance: none; -webkit-appearance: none; position: relative;\n  flex: none; width: 34px; height: 20px; margin: 0; padding: 0;\n  border: 0; border-radius: 999px; cursor: pointer; background: var(--apple-now-playing-track);\n  box-shadow: inset 0 0 0 1px var(--apple-now-playing-hover); transition: background-color .18s ease;\n}\n#apple-now-playing-page .apple-now-playing-settings-card .apple-now-playing-pref-row input[type=\"checkbox\"]::after {\n  content: \"\"; display: block; position: absolute; left: 2px; top: 2px;\n  width: 16px; height: 16px; border-radius: 50%; background: var(--apple-now-playing-muted);\n  box-shadow: 0 1px 3px #0003; transition: transform .18s ease, background-color .18s ease;\n}\n#apple-now-playing-page .apple-now-playing-settings-card .apple-now-playing-pref-row input[type=\"checkbox\"]:checked { background: var(--apple-now-playing-selected); }\n#apple-now-playing-page .apple-now-playing-settings-card .apple-now-playing-pref-row input[type=\"checkbox\"]:checked::after {\n  transform: translateX(14px); background: var(--apple-now-playing-selected-ink);\n}\n#apple-now-playing-page .apple-now-playing-settings-card .apple-now-playing-pref-row input:disabled { cursor: default; }\n#apple-now-playing-page .apple-now-playing-settings-card .apple-now-playing-pref-row select {\n  min-height: 28px; max-width: 155px; padding: 4px 8px; font-size: 12px;\n  background: var(--apple-now-playing-hover); border: 0; border-radius: 8px;\n}\n#apple-now-playing-page .apple-now-playing-settings-card .apple-now-playing-pref-row input[type=\"range\"] { width: 78px; accent-color: var(--apple-now-playing-muted); }\n#apple-now-playing-page .apple-now-playing-settings-card .apple-now-playing-pref-row input[type=\"range\"]::-webkit-slider-runnable-track { background: var(--apple-now-playing-track); }\n#apple-now-playing-page .apple-now-playing-settings-card .apple-now-playing-pref-value { font-size: 11px; min-width: 30px; text-align: right; color: var(--apple-now-playing-muted); }\n#apple-now-playing-page .apple-now-playing-settings-card .apple-now-playing-pref-row > button { padding: 4px; font-size: 10px; opacity: .85; }\n#apple-now-playing-page .apple-now-playing-settings-card .apple-now-playing-pref-segmented > label { flex: 1; }\n#apple-now-playing-page .apple-now-playing-settings-card .apple-now-playing-pref-segmented { flex-wrap: wrap; gap: 6px 10px; }\n#apple-now-playing-page .apple-now-playing-pref-segmented .apple-now-playing-segmented { flex-shrink: 0; }\n#apple-now-playing-page .apple-now-playing-segmented {\n  display: flex; align-items: stretch; padding: 2px; gap: 2px; border-radius: 9px;\n  background: var(--apple-now-playing-hover); min-width: 0; flex: 0 1 auto;\n}\n#apple-now-playing-page .apple-now-playing-segmented button {\n  flex: 0 0 auto; min-width: max-content; padding: 5px 8px; border-radius: 7px;\n  font-size: 11px; font-weight: 600; white-space: nowrap; color: var(--apple-now-playing-muted);\n}\n#apple-now-playing-page .apple-now-playing-segmented button[aria-checked=\"true\"] {\n  color: var(--apple-now-playing-selected-ink); background: var(--apple-now-playing-selected);\n  box-shadow: 0 1px 4px #0002;\n}\n#apple-now-playing-page .apple-now-playing-settings-card .apple-now-playing-pref-wide { flex-wrap: wrap; }\n#apple-now-playing-page .apple-now-playing-settings-card .apple-now-playing-pref-wide > label { flex-basis: 100%; }\n#apple-now-playing-page .apple-now-playing-settings-card .apple-now-playing-pref-wide .apple-now-playing-segmented { flex: 1 1 100%; }\n#apple-now-playing-page .apple-now-playing-settings-card .apple-now-playing-offset button {\n  flex: 1 0 auto; padding: 7px 6px; font-size: 12px; background: var(--apple-now-playing-hover);\n}\n#apple-now-playing-page .apple-now-playing-settings-card .apple-now-playing-offset button:enabled:hover { background: var(--apple-now-playing-track); }\n#apple-now-playing-page .apple-now-playing-settings-card .apple-now-playing-font-chooser { padding-bottom: 0; }\n#apple-now-playing-page .apple-now-playing-settings-card .apple-now-playing-font-chooser button { padding: 7px 9px; font-size: 12px; }\n#apple-now-playing-page .apple-now-playing-settings-card .apple-now-playing-font-chooser select { min-height: 30px; background: var(--apple-now-playing-hover); border: 0; border-radius: 8px; color: var(--apple-now-playing-fg); }\n#apple-now-playing-page .apple-now-playing-settings-card .apple-now-playing-font-status, #apple-now-playing-page .apple-now-playing-settings-card .apple-now-playing-audio-status { font-size: 11px; line-height: 1.5; }\n#apple-now-playing-page .apple-now-playing-settings-card .apple-now-playing-pref-row input[type=\"text\"] { min-width: 0; max-width: 190px; width: 54%; background: var(--apple-now-playing-hover); border-color: var(--apple-now-playing-hover); }\n@media (max-width: 380px) {\n  #apple-now-playing-page .apple-now-playing-settings-panel { right: 8px; width: calc(100% - 16px); }\n  #apple-now-playing-page .apple-now-playing-settings-card .apple-now-playing-pref-segmented { flex-wrap: wrap; }\n  #apple-now-playing-page .apple-now-playing-settings-card .apple-now-playing-pref-segmented > label { flex-basis: 100%; }\n  #apple-now-playing-page .apple-now-playing-settings-card .apple-now-playing-pref-segmented .apple-now-playing-segmented { flex: 1 1 100%; }\n  #apple-now-playing-page .apple-now-playing-settings-card .apple-now-playing-pref-row input[type=\"range\"] { width: 64px; }\n  #apple-now-playing-page .apple-now-playing-settings-card .apple-now-playing-pref-row select { max-width: 140px; }\n}\n@media (prefers-reduced-motion: reduce) {\n  #apple-now-playing-page .apple-now-playing-settings-card input[type=\"checkbox\"], #apple-now-playing-page .apple-now-playing-settings-card input[type=\"checkbox\"]::after { transition: none; }\n}\n\n\n/* Plugin-owned dropdowns stay inside the immersive page, above clipped cards. */\n#apple-now-playing-page .apple-now-playing-dropdown { display: inline-flex; min-width: 0; max-width: 100%; vertical-align: middle; }\n#apple-now-playing-page .apple-now-playing-pref-row label > .apple-now-playing-dropdown { flex: 0 1 auto; max-width: 165px; }\n#apple-now-playing-page .apple-now-playing-dropdown-trigger {\n  display: inline-flex; align-items: center; gap: 14px; justify-content: space-between;\n  min-width: 105px; min-height: 30px; max-width: 100%; padding: 5px 10px;\n  border-radius: 9px; background: var(--apple-now-playing-hover); color: var(--apple-now-playing-fg); font-size: 12px;\n}\n#apple-now-playing-page .apple-now-playing-dropdown-caption { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }\n#apple-now-playing-page .apple-now-playing-dropdown-trigger::after {\n  content: ''; flex: none; width: 7px; height: 7px; border-right: 1.5px solid currentColor;\n  border-bottom: 1.5px solid currentColor; transform: translateY(-2px) rotate(45deg); opacity: .85;\n}\n#apple-now-playing-page .apple-now-playing-dropdown-trigger:hover, #apple-now-playing-page .apple-now-playing-dropdown-trigger[aria-expanded=\"true\"] {\n  background: var(--apple-now-playing-track); color: var(--apple-now-playing-fg);\n}\n#apple-now-playing-page .apple-now-playing-dropdown-list {\n  position: fixed; z-index: 90; overflow: auto; overscroll-behavior: contain;\n  padding: 6px; border: 1px solid var(--apple-now-playing-focus); border-radius: 12px;\n  background: var(--apple-now-playing-surface); color: var(--apple-now-playing-fg);\n  backdrop-filter: blur(26px) saturate(1.15); box-shadow: 0 12px 32px #0005;\n  font-size: 13px; font-weight: 500; line-height: 1.35; -webkit-app-region: no-drag;\n}\n#apple-now-playing-page .apple-now-playing-dropdown-list::-webkit-scrollbar { width: 4px; }\n#apple-now-playing-page .apple-now-playing-dropdown-list::-webkit-scrollbar-thumb { background: var(--apple-now-playing-grip); border-radius: 8px; }\n#apple-now-playing-page .apple-now-playing-dropdown-list .apple-now-playing-dropdown-option {\n  display: flex; align-items: center; justify-content: space-between; gap: 12px;\n  width: 100%; min-height: 34px; padding: 8px 10px; border-radius: 7px;\n  text-align: left; color: var(--apple-now-playing-fg); white-space: normal; overflow-wrap: anywhere;\n}\n#apple-now-playing-page .apple-now-playing-dropdown-option[aria-selected=\"true\"]::after { content: '✓'; color: var(--apple-now-playing-muted); flex: none; }\n#apple-now-playing-page .apple-now-playing-dropdown-list .apple-now-playing-option-active { background: var(--apple-now-playing-hover); }\n#apple-now-playing-page .apple-now-playing-dropdown-option[aria-selected=\"true\"] { font-weight: 650; }\n#apple-now-playing-page .apple-now-playing-dropdown-list .apple-now-playing-option-active[aria-selected=\"true\"] { background: var(--apple-now-playing-selected); color: var(--apple-now-playing-selected-ink); }\n#apple-now-playing-page .apple-now-playing-dropdown-list .apple-now-playing-option-active[aria-selected=\"true\"]::after { color: inherit; }\n#apple-now-playing-page .apple-now-playing-font-chooser .apple-now-playing-dropdown { flex: 1 1 130px; }\n#apple-now-playing-page .apple-now-playing-font-chooser .apple-now-playing-dropdown-trigger { width: 100%; }\n#apple-now-playing-page .apple-now-playing-settings-card .apple-now-playing-pref-range {\n  display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 6px 12px;\n}\n#apple-now-playing-page .apple-now-playing-settings-card .apple-now-playing-font-row {\n  grid-template-columns: 4.5em minmax(0, 1fr) 28px; gap: 8px; padding-block: 7px;\n}\n#apple-now-playing-page .apple-now-playing-settings-card .apple-now-playing-font-row > button {\n  width: 28px; height: 28px; border-radius: 50%; display: grid; place-items: center; color: var(--apple-now-playing-muted);\n}\n#apple-now-playing-page .apple-now-playing-font-row > button:hover { background: var(--apple-now-playing-hover); }\n#apple-now-playing-page .apple-now-playing-font-row > button svg { width: 16px; height: 16px; }\n#apple-now-playing-page .apple-now-playing-pref-range > label {\n  grid-column: 1 / -1; display: flex; flex-direction: column; align-items: stretch; width: 100%;\n}\n#apple-now-playing-page .apple-now-playing-settings-card .apple-now-playing-pref-range input[type=\"range\"] { width: 100%; }\n#apple-now-playing-page .apple-now-playing-settings-card .apple-now-playing-pref-range output { text-align: left; }\n#apple-now-playing-page .apple-now-playing-pref-text > label { flex-direction: column; align-items: stretch; }\n#apple-now-playing-page .apple-now-playing-settings-card .apple-now-playing-pref-text input[type=\"text\"] { width: 100%; max-width: none; }\n@media (min-width: 801px) and (max-width: 959px) {\n  #apple-now-playing-page[data-lyric-settings] .apple-now-playing-settings-body { grid-template-columns: 98px minmax(0, 1fr); }\n  #apple-now-playing-page[data-lyric-settings] .apple-now-playing-settings-nav svg { display: none; }\n}\n@media (max-width: 700px) {\n  #apple-now-playing-page .apple-now-playing-settings-body { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr); }\n  #apple-now-playing-page .apple-now-playing-settings-nav {\n    flex-direction: row; padding: 7px 8px; gap: 2px;\n    border-right: 0; border-bottom: 1px solid var(--apple-now-playing-hover);\n  }\n  #apple-now-playing-page .apple-now-playing-settings-nav :is(svg, span) { display: none; }\n  #apple-now-playing-page .apple-now-playing-settings-nav button { flex: 1; min-height: 32px; padding: 6px 2px; font-size: 12px; justify-content: center; }\n  #apple-now-playing-page .apple-now-playing-settings-nav button::before { content: attr(data-short); }\n  #apple-now-playing-page .apple-now-playing-preferences { padding: 10px 14px 14px; }\n}\n@media (max-height: 500px) {\n  #apple-now-playing-page .apple-now-playing-settings-panel { top: 14px; max-height: calc(100% - 28px); height: calc(100% - 28px); }\n  #apple-now-playing-page[data-lyric-settings] .apple-now-playing-settings-header { padding-block: 5px; }\n  #apple-now-playing-page[data-lyric-settings] .apple-now-playing-settings-nav { padding: 4px 8px; gap: 2px; }\n  #apple-now-playing-page[data-lyric-settings] .apple-now-playing-settings-nav button { padding: 4px 7px; min-height: 28px; }\n}\n/* Hide the controls without giving their grid space to the lyrics. */\n#apple-now-playing-page[data-lyric-settings][data-panel=\"lyrics\"] :is(.apple-now-playing-left, .apple-now-playing-tabs) { visibility: hidden; }\n#apple-now-playing-page[data-lyric-settings][data-panel=\"lyrics\"] .apple-now-playing-settings-panel {\n  left: max(14px, calc(22vw - 254px)); right: auto; width: min(508px, calc(44vw - 28px));\n  top: max(14px, calc(50% - 310px));\n}\n@media (max-width: 800px), (max-height: 400px) {\n  #apple-now-playing-page[data-lyric-settings][data-panel=\"lyrics\"] .apple-now-playing-settings-panel {\n    left: 0; right: 0; margin: auto; width: min(508px, calc(100% - 16px));\n    top: clamp(14px, calc(25vh - 110px), 74px); height: clamp(182px, 38vh, 508px);\n  }\n}\n#apple-now-playing-page[data-lyric-settings]:is([data-display=\"lyrics\"], .controls-hidden) .apple-now-playing-settings-panel {\n  inset: auto 0 14px; margin: auto; width: min(508px, calc(100% - 16px)); height: clamp(204px, 42vh, 508px);\n}\n/* Use rounded, theme-colored keyboard feedback instead of native white boxes. */\n#apple-now-playing-page :is(button, input, select, textarea, [tabindex]):where(:not(.apple-now-playing-host-portal *)):focus,\n#apple-now-playing-page :is(button, input, select, textarea, [tabindex]):where(:not(.apple-now-playing-host-portal *)):focus-visible {\n  outline: none !important; outline-offset: 0 !important;\n}\n#apple-now-playing-page :is(button, input, textarea):where(:not(.apple-now-playing-host-portal *)):focus-visible {\n  box-shadow: inset 0 0 0 1px var(--apple-now-playing-focus), 0 0 10px var(--apple-now-playing-hover);\n}\n#apple-now-playing-page .apple-now-playing-dropdown-list:focus { outline: none; }\n#apple-now-playing-launch:focus-visible { outline: none; box-shadow: 0 0 10px #ffffff35; }\n\n/* The embedded player measures and positions its own rows. */\n#apple-now-playing-page .apple-now-playing-lyrics { overflow: hidden; }\n#apple-now-playing-page .apple-now-playing-amll-host { position: absolute; inset: 0; }\n#apple-now-playing-page .apple-now-playing-extspotify {\n  --amll-lp-font-size: var(--apple-now-playing-font-size, min(3.15vw, 5.2vh));\n  --amll-lp-color: var(--apple-now-playing-fg);\n  --amll-lp-hover-bg-color: var(--apple-now-playing-hover);\n  overflow-wrap: anywhere;\n  font-family: inherit;\n  line-height: 1.2;\n  font-weight: 500;\n}\n#apple-now-playing-page[data-original-bold=\"true\"] .apple-now-playing-extspotify .lyric_player_lyricMainLine { font-weight: 760; }\n#apple-now-playing-page .apple-now-playing-extspotify .anp-translation { font-size: var(--apple-now-playing-translation-size); }\n#apple-now-playing-page .apple-now-playing-extspotify .anp-roman { font-size: var(--apple-now-playing-roman-size); }\n#apple-now-playing-page .apple-now-playing-extspotify .lyric_player_lyricDuetLine { font-size: var(--apple-now-playing-duet-size); }\n#apple-now-playing-page .apple-now-playing-extspotify .anp-background-vocal { font-size: var(--apple-now-playing-background-vocal-size); }\n#apple-now-playing-page .apple-now-playing-extspotify [role=\"button\"]:focus-visible { outline: 2px solid currentColor; outline-offset: -3px; }\n#apple-now-playing-page .apple-now-playing-browse-rail {\n  position: absolute; inset: 8% 0 8% auto; width: 8px; overflow: hidden;\n  pointer-events: none; opacity: 0; touch-action: none; z-index: 2;\n}\n#apple-now-playing-page .apple-now-playing-browse-rail i {\n  position: absolute; right: 1px; top: var(--scroll-fraction, 0%); transform: translateY(calc(0% - var(--scroll-fraction, 0%)));\n  width: 3px; height: 9%; min-height: 16px; border-radius: 3px; background: currentColor;\n}\n#apple-now-playing-page .apple-now-playing-user-scrolling .apple-now-playing-browse-rail,\n#apple-now-playing-page .apple-now-playing-browse-rail:active { pointer-events: auto; opacity: .55; }\n#apple-now-playing-page .apple-now-playing-extspotify .anp-roman-timed { opacity: .75; }\n#apple-now-playing-page .apple-now-playing-extspotify .lyric_player_active > .anp-roman-timed { opacity: .90; }\n#apple-now-playing-page .apple-now-playing-extspotify .anp-roman-timed > span {\n  display: inline-block; white-space: pre-wrap; padding: .3em; margin: -.3em;\n}\n#apple-now-playing-page .apple-now-playing-extspotify .anp-grouped-readings {\n  display: flex; flex-wrap: wrap; align-items: flex-start; gap: .32em .22em;\n}\n#apple-now-playing-page .apple-now-playing-extspotify .lyric_player_lyricDuetLine > .anp-grouped-readings {\n  justify-content: flex-end;\n}\n#apple-now-playing-page .apple-now-playing-extspotify .anp-grouped-readings > .anp-reading-group {\n  /* shortcut: an overlong group stays intact, add fitting if it exceeds supported lyric widths. */\n  display: grid; grid-template-columns: max-content; justify-items: center; row-gap: .06em;\n  flex: none; margin: 0; padding: 0; white-space: nowrap; will-change: auto;\n}\n#apple-now-playing-page .apple-now-playing-extspotify :is(.anp-reading-base, .anp-reading-caption) {\n  display: block; text-align: center; white-space: nowrap;\n}\n#apple-now-playing-page .apple-now-playing-extspotify .anp-reading-base span:not(.anp-tail-ink) {\n  padding: 0; margin: 0; white-space: nowrap;\n}\n#apple-now-playing-page .apple-now-playing-extspotify .anp-reading-base > span:not(.anp-tail-ink) {\n  padding: .28em .035em; margin: -.28em 0; will-change: transform;\n}\n#apple-now-playing-page .apple-now-playing-extspotify .lyric_player_lyricMainLine span.anp-descender-space {\n  padding-bottom: .4em; margin-bottom: -.4em;\n}\n#apple-now-playing-page .apple-now-playing-extspotify .anp-reading-caption {\n  font-size: var(--apple-now-playing-roman-size, .64em); font-weight: 500; line-height: 1.3;\n  opacity: .38;\n}\n#apple-now-playing-page .apple-now-playing-extspotify .anp-reading-caption:is(.anp-reading-lit, .anp-reading-sweep) { opacity: .9; }\n#apple-now-playing-page .apple-now-playing-extspotify .anp-tail-ink {\n  display: inline-block;\n  will-change: text-shadow;\n  transition: text-shadow 0.25s ease-out;\n}\n@media (max-width: 760px) {\n  #apple-now-playing-page .apple-now-playing-extspotify {\n    --amll-lp-font-size: var(--apple-now-playing-font-size, min(3.15vw, 5.2vh));\n  }\n}\n\n#apple-now-playing-page .apple-now-playing-preview-lyrics .amll-lyric-player {\n  --amll-lp-font-size: 17px;\n  --apple-now-playing-translation-size: 11px;\n  --apple-now-playing-roman-size: 11px;\n  height: auto;\n  min-height: 1.3em;\n  position: relative;\n  pointer-events: none;\n}\n#apple-now-playing-page .apple-now-playing-preview-lyrics .lyric_player_lyricLine {\n  position: relative;\n  width: 100%;\n  min-width: 0;\n  max-width: 100%;\n  padding: .15em 0;\n  transform: none !important;\n  filter: none !important;\n}\n#apple-now-playing-page .apple-now-playing-preview-lyrics .lyric_player_lyricDuetLine { font-size: 1em; }\n#apple-now-playing-page .apple-now-playing-preview-lyrics .anp-background-vocal { font-size: .78em; }\n#apple-now-playing-page .apple-now-playing-preview-lyrics :is(.lyric_player_interludeDots, .lyric_player_bottomLine) { display: none; }\n\n#apple-now-playing-page[data-lyric-lift=\"false\"] .apple-now-playing-extspotify :is(.lyric_player_lyricMainLine, .anp-roman-timed) span {\n  transform: none !important;\n}\n\n/* The renderer normally blurs rows inline. Clear the filter on the first\n   wheel/touch frame and restore the user's blur setting when following resumes. */\n#apple-now-playing-page[data-lyric-browsing=\"true\"] .apple-now-playing-amll-host .lyric_player_lyricLine {\n  filter: none !important;\n  transition: none !important;\n}\n#apple-now-playing-page .anp-reading-row .lyric_player_lyricMainLine > span:not(.anp-reading-group),\n#apple-now-playing-page .anp-reading-row .anp-reading-base,\n#apple-now-playing-page .anp-reading-row .anp-roman-timed > span { opacity: var(--dark-mask-alpha, .2); }\n#apple-now-playing-page .anp-reading-row .lyric_player_lyricMainLine span { will-change: auto; backface-visibility: visible; }\n#apple-now-playing-page[data-lyric-browsing=\"true\"] .anp-reading-row.anp-played-row .lyric_player_lyricMainLine > span:not(.anp-reading-group),\n#apple-now-playing-page[data-lyric-browsing=\"true\"] .anp-reading-row.anp-played-row .anp-reading-base,\n#apple-now-playing-page[data-lyric-browsing=\"true\"] .anp-reading-row.anp-played-row .anp-roman-timed > span { opacity: .85; }\n\n#apple-now-playing-page[data-text-shadow=\"true\"] .apple-now-playing-extspotify {\n  --anp-lyric-shadow: 0 .045em .085em rgba(0,0,0,.68);\n}\n#apple-now-playing-page[data-text-glow=\"true\"] .apple-now-playing-extspotify .lyric_player_active {\n  --anp-lyric-glow: 0 0 3px var(--apple-now-playing-word-halo);\n}\n#apple-now-playing-page:is([data-text-shadow=\"true\"], [data-text-glow=\"true\"]) .apple-now-playing-extspotify .lyric_player_lyricLine > div {\n  --anp-word-decoration: var(--anp-lyric-shadow, 0 0 transparent), var(--anp-lyric-glow, 0 0 transparent);\n  text-shadow: var(--anp-word-decoration);\n}\n";
     pageStyle = style;
     document.head.append(style);
     launcher = document.createElement('button');
@@ -6187,7 +6131,11 @@ window.AppleNowPlayingExtView = class {
       <div class="apple-now-playing-right">
         <div class="apple-now-playing-panel-content">
         <div class="apple-now-playing-lyrics" tabindex="-1"><div class="apple-now-playing-amll-host" id="apple-now-playing-lyric-host"></div><div class="apple-now-playing-browse-rail" role="scrollbar" aria-label="浏览歌词" aria-orientation="vertical" aria-controls="apple-now-playing-lyric-host" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" tabindex="-1"><i></i></div></div>
-        <div class="apple-now-playing-status" role="status"></div>
+        <div class="apple-now-playing-lyric-state">
+          <span class="apple-now-playing-status" role="status"></span>
+          <span class="apple-now-playing-status-song"></span>
+          <button type="button" data-action="retry-lyrics" hidden>重试</button>
+        </div>
         <div class="apple-now-playing-queue" aria-label="播放队列" tabindex="0" hidden>
           <div class="apple-now-playing-queue-header">
             <h2>播放队列</h2>
@@ -6215,23 +6163,22 @@ window.AppleNowPlayingExtView = class {
         <div class="apple-now-playing-settings-body">
         <nav class="apple-now-playing-settings-nav" role="tablist" aria-label="设置分类" aria-orientation="vertical"></nav>
         <div class="apple-now-playing-preferences">
-          <fieldset class="apple-now-playing-lyric-settings">
-            <legend>仅当前歌曲</legend>
-            <p class="apple-now-playing-setting-help">每次调整 0.1 秒，按当前歌曲保存。</p>
-            <div class="apple-now-playing-pref-row">
-              <span class="apple-now-playing-pref-caption">当前歌曲偏移</span>
-              <div class="apple-now-playing-offset" aria-label="当前歌曲歌词偏移">
-                <button type="button" data-action="offset-ahead" aria-label="歌词提前 100 毫秒">提前</button>
-                <output class="apple-now-playing-offset-value" aria-live="polite">0.0 s</output>
-                <button type="button" data-action="offset-behind" aria-label="歌词延后 100 毫秒">延后</button>
-                <button type="button" data-action="offset-reset" aria-label="重置当前歌曲歌词偏移">重置</button>
-              </div>
+          <div class="apple-now-playing-lyric-settings apple-now-playing-pref-row">
+            <span>单曲偏移</span>
+            <output class="apple-now-playing-offset-value" aria-live="polite">0.0 s</output>
+            <div class="apple-now-playing-offset" role="group" aria-label="当前歌曲歌词偏移">
+              <button type="button" data-action="offset-ahead" aria-label="歌词提前 100 毫秒">提前 0.1 秒</button>
+              <button type="button" data-action="offset-behind" aria-label="歌词延后 100 毫秒">延后 0.1 秒</button>
+              <button type="button" data-action="offset-reset" aria-label="重置当前歌曲歌词偏移">重置</button>
             </div>
-          </fieldset>
+          </div>
             <div class="apple-now-playing-settings-actions">
-              <button type="button" data-action="source">歌词来源</button>
+              <button type="button" data-action="source" class="apple-now-playing-source-link" aria-haspopup="dialog">
+                歌词来源<span class="apple-now-playing-source-name"></span>${icon('chevron')}
+              </button>
               <button type="button" data-action="refresh-lyrics" aria-describedby="apple-now-playing-lyric-refresh-hint">刷新本曲歌词</button>
-              <p class="apple-now-playing-setting-help" id="apple-now-playing-lyric-refresh-hint">如果歌词未显示逐字动态效果，可以尝试刷新歌曲来源，重新获取支持逐字效果的歌词文件。</p>
+              <button type="button" data-action="find-word-lyrics" aria-describedby="apple-now-playing-lyric-refresh-hint">查找逐字歌词</button>
+              <p class="apple-now-playing-setting-help" id="apple-now-playing-lyric-refresh-hint">查找逐字歌词会跳过逐行版本，找不到时保留原歌词。</p>
               <p class="apple-now-playing-setting-help apple-now-playing-lyric-refresh-result" role="status" hidden></p>
             </div>
         </div>
@@ -6267,11 +6214,13 @@ window.AppleNowPlayingExtView = class {
       title: q('title'), alias: q('alias'), sub: q('sub'), quality: q('quality'), menu: q('menu'), seek: q('seek'), elapsed: q('elapsed'),
       remaining: q('remaining'), loading: q('loading'), play: q('play'), mode: q('mode'),
       favorite: q('favorite'), volume: q('volume-input'), volumeGroup: q('volume'), lyrics: q('lyrics'),
-      lyricHost: q('amll-host'), browseBar: q('browse-rail'), status: q('status'), queue: q('queue'), queueList: q('queue-list'),
+      lyricHost: q('amll-host'), browseBar: q('browse-rail'), queue: q('queue'), queueList: q('queue-list'),
+      status: q('lyric-state'), statusText: q('status'), statusSong: q('status-song'), retry: page.querySelector('[data-action="retry-lyrics"]'),
       queueScroll: q('queue-scroll'), queueSource: q('queue-source'), tools: q('lyric-actions'),
       offset: q('offset-value'), preview: q('preview'), copy: q('copy-view'), copyText: q('copy-text'),
       settings: q('settings-panel'), settingsToggle: q('settings-button'), preferences: q('preferences'), rowMenu: q('row-menu'), toast: q('toast'),
-      lyricRefresh: { button: page.querySelector('[data-action="refresh-lyrics"]'), result: q('lyric-refresh-result') },
+      lyricRefresh: { source: q('source-name'), button: page.querySelector('[data-action="refresh-lyrics"]'),
+        find: page.querySelector('[data-action="find-word-lyrics"]'), result: q('lyric-refresh-result') },
       fluid: q('fluid'), sourcePanel: q('source-panel'), sourceContent: q('source-content'), queueMenu: q('queue-menu'),
     };
     fluidRenderer = new AppleNowPlayingFluidBackground(view.fluid);
@@ -6295,7 +6244,7 @@ window.AppleNowPlayingExtView = class {
       });
     }
     page.addEventListener('click', handleClick);
-    page.addEventListener('pointermove', () => setControlsHidden(false), { passive: true });
+    page.addEventListener('pointermove', () => { if (!settingsOpen) setControlsHidden(false); }, { passive: true });
     const tabs = q('tabs');
     let tabsHovered = false, tabsKeyboardFocus = false;
     const syncTabsPeek = () => tabs.classList.toggle('is-peeking', tabsHovered || tabsKeyboardFocus);
@@ -6320,7 +6269,7 @@ window.AppleNowPlayingExtView = class {
         view.lyricsToggle.focus({ preventScroll: true });
         return;
       }
-      if (event.target.closest('.apple-now-playing-left, .apple-now-playing-settings-panel, .apple-now-playing-menu')) setControlsHidden(false);
+      if (event.target.closest('.apple-now-playing-left, .apple-now-playing-menu')) setControlsHidden(false);
     });
     view.lyrics.addEventListener('contextmenu', event => {
       if (event.defaultPrevented || !rawLyrics.length || event.target.closest('[data-action="lyric"]')) return;
@@ -6569,6 +6518,7 @@ window.AppleNowPlayingExtView = class {
       });
       page.append(list);
       dropdown = { select, trigger, list, scope, items, index: Math.max(0, select.selectedIndex) };
+      settingsAnimation?.finish();
       const rect = trigger.getBoundingClientRect();
       const below = innerHeight - rect.bottom - 18, above = rect.top - 18;
       const upward = below < Math.min(220, list.scrollHeight) && above > below;
@@ -6602,41 +6552,40 @@ window.AppleNowPlayingExtView = class {
     view.settingsCategories = new Map();
     view.settingsGroups = new Map();
     const categories = [
-      { id: 'appearance', label: '页面外观', groups: [
-        { keys: ['display', 'alias'] },
+      { id: 'appearance', label: '页面外观', short: '外观', icon: 'layout', groups: [
+        { label: '播放页布局', keys: ['display', 'alias'] },
         { id: 'shadows', label: '阴影与辉光', keys: ['coverShadow', 'textShadow', 'textGlow'] },
       ] },
-      { id: 'background', label: '背景效果', groups: [
+      { id: 'background', label: '背景效果', short: '背景', icon: 'image', groups: [
         { keys: ['background', 'motion', 'gradientDim', 'blur', 'blurDim', 'audioReactive'] },
         { id: 'fluid', label: '画质与性能', keys: ['fluidQuality', 'fluidFps'] },
       ] },
-      { id: 'reading', label: '歌词与字体', groups: [
-        { keys: ['translation', 'roman', 'karaoke', 'romanKaraoke'] },
-        { label: '字号与排版', keys: ['fontSize', 'alignment', 'translationSize', 'romanSize', 'backgroundVocalSize', 'duetSize', 'originalBold'] },
-        { label: '浏览与预览', keys: ['scrollbar', 'preview'] },
-        { label: '字体', keys: ['customFont', 'fontPreset'] },
+      { id: 'reading', label: '歌词与字体', short: '歌词', icon: 'lyrics', groups: [
+        { label: '歌词显示', keys: ['karaoke', 'translation', 'roman', 'romanKaraoke'] },
+        { label: '字号', keys: ['fontSize', 'translationSize', 'romanSize', 'backgroundVocalSize', 'duetSize'] },
+        { label: '排版与字体', keys: ['alignment', 'originalBold', 'customFont', 'fontPreset'] },
         { id: 'fonts', label: '进阶字体设置', keys: ['fontFamilies'] },
+        { label: '浏览与预览', keys: ['scrollbar', 'preview'] },
       ] },
-      { id: 'motion', label: '歌词动效', groups: [
-        { keys: ['lyricLift', 'scrollStyle'] },
+      { id: 'motion', label: '歌词动效', short: '动效', icon: 'motion', groups: [
+        { label: '歌词滚动', keys: ['scrollStyle', 'lyricLift'] },
         { label: '歌词效果', keys: ['lyricFade', 'lyricScale', 'lyricBlur'] },
       ] },
-      { id: 'tools', label: '同步与工具', groups: [
-        { id: 'global', label: '所有歌曲的偏移', keys: ['globalOffset'] },
+      { id: 'tools', label: '同步与工具', short: '同步', icon: 'timing', groups: [
+        { id: 'global', label: '歌词同步', keys: ['globalOffset'] },
       ] },
-      { id: 'experimental', label: '实验性功能',
-        description: '抢先体验仍在开发和测试中的新功能。这些功能可能尚不稳定，并可能在后续版本中调整或移除。',
+      { id: 'experimental', label: '实验性功能', short: '实验', icon: 'experiment',
+        description: '实验性功能尚不稳定。罗马音分词会按词对齐原文和读音，若出现错位或断行异常，请关闭此选项。',
         groups: [{ keys: ['romanGrouping'] }] },
     ];
     const tools = view.preferences.querySelector('.apple-now-playing-lyric-settings');
-    tools.classList.add('apple-now-playing-settings-card');
     const actions = view.preferences.querySelector('.apple-now-playing-settings-actions');
     const navigation = view.settings.querySelector('.apple-now-playing-settings-nav');
     const labels = {
       alias: '歌曲别名与译名',
       scrollStyle: '歌词滚动方式', alignment: '当前歌词位置', lyricFade: '歌词渐隐',
       lyricScale: '歌词缩放', lyricBlur: '歌词模糊', background: '背景类型',
-      globalOffset: '所有歌曲的歌词偏移', translationSize: '译文大小', romanSize: '罗马音大小',
+      globalOffset: '全局偏移',
     };
     const shortNames = {
       display: { all: '封面与歌词' },
@@ -6649,7 +6598,10 @@ window.AppleNowPlayingExtView = class {
       tab.dataset.settingsCategory = category.id;
       tab.setAttribute('role', 'tab');
       tab.setAttribute('aria-controls', 'apple-now-playing-settings-' + category.id);
-      tab.textContent = category.label;
+      tab.setAttribute('aria-label', category.label);
+      tab.title = category.label;
+      tab.innerHTML = icon(category.icon) + '<span>' + category.label + '</span>';
+      tab.dataset.short = category.short;
       tab.addEventListener('click', () => selectSettingsCategory(category.id));
       navigation.append(tab);
       const panel = document.createElement('section');
@@ -6668,7 +6620,7 @@ window.AppleNowPlayingExtView = class {
         panel.setAttribute('aria-describedby', description.id);
         panel.append(description);
       }
-      if (category.id === 'tools') panel.append(tools);
+      if (category.id === 'tools') panel.append(actions);
       if (category.id === 'motion') {
         view.settingsMotionNotice = document.createElement('p');
         view.settingsMotionNotice.className = 'apple-now-playing-setting-help';
@@ -6682,6 +6634,7 @@ window.AppleNowPlayingExtView = class {
           legend.textContent = group.label;
           fieldset.append(legend);
         }
+        if (group.id === 'global') fieldset.append(tools);
         panel.append(fieldset);
         if (group.id) view.settingsGroups.set(group.id, fieldset);
         for (const key of group.keys) {
@@ -6691,7 +6644,7 @@ window.AppleNowPlayingExtView = class {
           row.className = 'apple-now-playing-pref-row';
           const label = document.createElement('label');
           const caption = document.createElement('span');
-          caption.textContent = labels[key] || definition.label;
+          caption.textContent = definition.sizeVar ? definition.label.replace(/字号$/, '') : labels[key] || definition.label;
           let input, segments, picker;
           if (definition.options) {
             input = document.createElement('select');
@@ -6750,12 +6703,10 @@ window.AppleNowPlayingExtView = class {
           input.dataset.preference = definition.key;
           input.setAttribute('aria-label', definition.label);
           if (input.type === 'checkbox') input.setAttribute('role', 'switch');
-          const output = document.createElement('output');
-          output.className = 'apple-now-playing-pref-value';
           const update = () => setPreference(definition.key, input.type === 'checkbox' ? input.checked :
             input.type === 'range' ? input.valueAsNumber : input.value);
           input.addEventListener(input.type === 'range' ? 'input' : 'change', update);
-          if (key === 'fontSize') {
+          if (definition.sizeVar) {
             row.classList.add('apple-now-playing-font-row');
             const slider = document.createElement('span');
             slider.className = 'apple-now-playing-font-slider';
@@ -6780,14 +6731,20 @@ window.AppleNowPlayingExtView = class {
           }
           if (picker) label.append(picker.element);
           row.prepend(label);
-          let reset;
+          let reset, output;
           if (input.type === 'range') {
             row.classList.add('apple-now-playing-pref-range');
-            if (key !== 'fontSize') row.append(output);
+            if (!definition.sizeVar) {
+              output = document.createElement('output');
+              output.className = 'apple-now-playing-pref-value';
+              row.append(output);
+            }
             reset = document.createElement('button');
             reset.type = 'button';
-            reset.textContent = '重置';
-            reset.setAttribute('aria-label', '重置' + definition.label);
+            if (definition.sizeVar) reset.innerHTML = icon('reset');
+            else reset.textContent = '重置';
+            reset.title = '重置' + definition.label;
+            reset.setAttribute('aria-label', reset.title);
             reset.addEventListener('click', () => setPreference(definition.key, definition.value));
             row.append(reset);
           }
@@ -6797,15 +6754,10 @@ window.AppleNowPlayingExtView = class {
         }
         if (group.id === 'global') {
           const hint = document.createElement('p');
-          hint.className = 'apple-now-playing-setting-help';
-          hint.textContent = '总偏移等于当前歌曲偏移加上所有歌曲偏移。';
+          hint.className = 'apple-now-playing-setting-help apple-now-playing-total-offset';
+          view.totalOffset = hint;
           fieldset.append(hint);
         }
-      }
-      if (category.id === 'tools') {
-        const title = document.createElement('h4');
-        title.textContent = '歌词工具';
-        panel.append(title, actions);
       }
     }
     navigation.addEventListener('keydown', event => {
@@ -6833,8 +6785,13 @@ window.AppleNowPlayingExtView = class {
     if (!view.settingsCategories.has(id)) return;
     closeDropdown();
     const previous = view.settingsCategories.get(view.settingsCategory);
-    if (previous) previous.scrollTop = view.preferences.scrollTop;
+    if (previous && view.settingsCategory !== id) previous.scrollTop = view.preferences.scrollTop;
+    const lyricSettings = settingsOpen && tab === 'lyrics' && !copyMode && id !== 'appearance' && id !== 'background';
+    const panel = view.settings;
+    const from = settingsOpen && id !== view.settingsCategory && lyricSettings !== page.hasAttribute('data-lyric-settings') &&
+      !reducedMotion.matches && !document.hidden && panel.getBoundingClientRect();
     view.settingsCategory = id;
+    page.toggleAttribute('data-lyric-settings', lyricSettings);
     for (const [key, category] of view.settingsCategories) {
       const selected = key === id;
       category.panel.hidden = !selected;
@@ -6842,14 +6799,21 @@ window.AppleNowPlayingExtView = class {
       category.tab.tabIndex = selected ? 0 : -1;
     }
     view.preferences.scrollTop = view.settingsCategories.get(id).scrollTop;
-    if (id === 'reading' && settingsOpen && view.fontPicker && preferences.customFont && !fontsLoaded) loadFonts();
+    if (from) {
+      // Start at the visible bounds, including any interrupted slide.
+      const opacity = getComputedStyle(panel).opacity;
+      settingsAnimation?.cancel();
+      const to = panel.getBoundingClientRect();
+      const transform = `translate(${from.left - to.left}px, ${from.top - to.top}px) scale(${from.width / to.width}, ${from.height / to.height})`;
+      animateSettings({ opacity, transform }, { opacity: 1, transform: 'none' }, 320);
+    }
+    if (id === 'reading' && settingsOpen && !view.settingsGroups.get('fonts').hidden && !fontsLoaded) loadFonts();
   }
 
   function buildFontChooser() {
     const fieldset = view.prefFields.get('fontFamilies').row.parentElement;
     const chooser = document.createElement('div');
     chooser.className = 'apple-now-playing-font-chooser';
-    view.fontChooser = chooser;
     view.fontPicker = document.createElement('select');
     view.fontPicker.setAttribute('aria-label', '本机字体');
     view.fontPicker.add(new Option('读取本机字体后选择', ''));
@@ -6913,9 +6877,8 @@ window.AppleNowPlayingExtView = class {
     const field = view.prefFields.get('audioReactive');
     field.input.disabled = !dynamic || reducedMotion.matches || !!unavailable;
     field.row.classList.toggle('is-disabled', field.input.disabled);
-    view.audioStatus.hidden = dynamic && !reducedMotion.matches && !unavailable && !preferences.audioReactive;
-    text(view.audioStatus, !dynamic ? '当前背景保持静态，切换到动态背景可启用音乐律动。' :
-      reducedMotion.matches ? '系统已启用减少动态效果，背景保持静态。' :
+    view.audioStatus.hidden = !dynamic || (!reducedMotion.matches && !unavailable && !preferences.audioReactive);
+    text(view.audioStatus, reducedMotion.matches ? '系统已启用减少动态效果，背景保持静态。' :
         unavailable ? '当前网易云版本没有可用的音频分析通道。' : value);
   }
 
@@ -7035,8 +6998,8 @@ window.AppleNowPlayingExtView = class {
     entry('AMLL 取词节点', lyricDetails.mirror);
     entry('来源地址', lyricDetails.url || '');
     entry('字段补充', (lyricDetails.supplements || []).join('、'));
-    entry('总歌词偏移', (currentOffset() / 1000).toFixed(1) + ' s（全局 ' +
-      (preferences.globalOffset / 1000).toFixed(1) + ' s，当前曲 ' + (currentSongOffset() / 1000).toFixed(1) + ' s）');
+    entry('实际偏移', formatOffset(currentOffset()) + '（全局 ' + formatOffset(preferences.globalOffset) +
+      '，单曲 ' + formatOffset(currentSongOffset()) + '）');
     for (const contributor of lyricDetails.contributors || []) {
       entry('网易云' + contributor.role + '贡献者', contributor.name + (contributor.id ? '（' + contributor.id + '）' : ''));
     }
@@ -7050,7 +7013,6 @@ window.AppleNowPlayingExtView = class {
     const definition = settingDefinitions.find(item => item.key === key);
     if (!definition) return;
     preferences[key] = settingValue(definition, value);
-    if (key === 'roman') preferences.romanKaraoke = preferences.roman;
     if (key === 'fontPreset') {
       const presets = {
         misans: ['MiSans', 'MiSans VF'],
@@ -7069,7 +7031,7 @@ window.AppleNowPlayingExtView = class {
     }
     if (!saveObject(preferencesKey, preferences)) notify('偏好暂时无法保存');
     applyPreferences(key);
-    if (key === 'customFont' && preferences.customFont && settingsOpen && !fontsLoaded) loadFonts();
+    if ((key === 'customFont' || key === 'fontPreset') && settingsOpen && !view.settingsGroups.get('fonts').hidden && !fontsLoaded) loadFonts();
   }
 
   function applyPreferences(changed) {
@@ -7087,14 +7049,8 @@ window.AppleNowPlayingExtView = class {
     page.dataset.lyricScale = String(preferences.lyricScale && !reducedMotion.matches);
     page.dataset.lyricBlur = String(preferences.lyricBlur && !reducedMotion.matches);
     view.fluid.hidden = !['fluid', 'fluid-static'].includes(preferences.background);
-    applyFontFamilies();
-    fluidRenderer.invalidate();
-    const fontScale = fontSizeScale(preferences.fontSize);
-    page.style.setProperty('--apple-now-playing-font-size', `min(${(FONT_SIZE_BASE.width * fontScale).toFixed(3)}vw, ${(FONT_SIZE_BASE.height * fontScale).toFixed(3)}vh)`);
-    page.style.setProperty('--apple-now-playing-translation-size', preferences.translationSize / 100 + 'em');
-    page.style.setProperty('--apple-now-playing-roman-size', preferences.romanSize / 100 + 'em');
-    page.style.setProperty('--apple-now-playing-background-vocal-size', preferences.backgroundVocalSize / 100 + 'em');
-    page.style.setProperty('--apple-now-playing-duet-size', preferences.duetSize / 100 + 'em');
+    if (!changed || ['customFont', 'fontPreset', 'fontFamilies'].includes(changed)) applyFontFamilies();
+    if (!changed || ['background', 'fluidQuality', 'fluidFps'].includes(changed)) fluidRenderer.invalidate();
     page.style.setProperty('--apple-now-playing-background-blur', preferences.blur + 'px');
     const dim = preferences.background === 'gradient' ? preferences.gradientDim :
       preferences.background === 'blur' ? preferences.blurDim : 0;
@@ -7103,14 +7059,17 @@ window.AppleNowPlayingExtView = class {
       const field = view.prefFields.get(definition.key);
       const key = definition.key;
       const hidden = (!!definition.when && !(Array.isArray(definition.when) ? definition.when : [definition.when]).includes(preferences.background)) ||
-        (key === 'translationSize' && !preferences.translation) || (key === 'romanSize' && !preferences.roman) ||
-        (['fontPreset', 'fontFamilies'].includes(key) && !preferences.customFont);
+        (key === 'translationSize' && !preferences.translation) ||
+        ((key === 'romanSize' || key === 'romanKaraoke') && !preferences.roman) ||
+        (key === 'fontPreset' && !preferences.customFont) ||
+        (key === 'fontFamilies' && (!preferences.customFont || preferences.fontPreset !== 'custom'));
       if (hidden && (field.row.contains(document.activeElement) || dropdown?.select === field.input)) {
         closeDropdown();
         view.settingsCategories.get(view.settingsCategory)?.tab.focus({ preventScroll: true });
       }
       field.row.hidden = hidden;
-      const disabled = (key === 'lyricLift' && (!preferences.karaoke || reducedMotion.matches)) ||
+      const disabled = (key === 'romanKaraoke' && !preferences.roman) ||
+        (key === 'lyricLift' && (!preferences.karaoke || reducedMotion.matches)) ||
         (key === 'audioReactive' && (reducedMotion.matches || !['gradient', 'blur', 'fluid'].includes(preferences.background)));
       field.input.disabled = disabled;
       field.row.classList.toggle('is-disabled', disabled);
@@ -7125,15 +7084,18 @@ window.AppleNowPlayingExtView = class {
       }
       field.picker?.sync();
       if (dropdown?.select === field.input && field.row.hidden) closeDropdown();
-      if (key === 'fontSize') {
-        field.output.textContent = '';
-        field.input.parentElement.style.setProperty('--anp-font-pos', `${Number(preferences.fontSize) / 6 * 100}%`);
-      } else {
-        field.output.textContent = preferences[definition.key] + (definition.unit ? ' ' + definition.unit : definition.key.includes('Size') ? '%' : '');
+      if (definition.sizeVar) {
+        const index = preferences[key], scale = FONT_SIZE_STOPS[index];
+        page.style.setProperty('--apple-now-playing-' + definition.sizeVar,
+          `max(${13 + 2 * index}px, min(${(FONT_SIZE_BASE.width * scale).toFixed(3)}vw, ${(FONT_SIZE_BASE.height * scale).toFixed(3)}vh))`);
+        field.input.parentElement.style.setProperty('--anp-font-pos', `${index / definition.max * 100}%`);
+        field.input.setAttribute('aria-valuetext', `第 ${index + 1} 档，共 ${FONT_SIZE_STOPS.length} 档`);
+      } else if (field.output) {
+        text(field.output, key === 'globalOffset' ? formatOffset(preferences[key]) : preferences[key] + definition.unit);
+        field.input.setAttribute('aria-valuetext', field.output.textContent);
       }
     }
-    view.fontChooser.hidden = !preferences.customFont;
-    view.settingsGroups.get('fonts').hidden = !preferences.customFont;
+    view.settingsGroups.get('fonts').hidden = view.prefFields.get('fontFamilies').row.hidden;
     view.settingsGroups.get('fluid').hidden = !['fluid', 'fluid-static'].includes(preferences.background);
     view.settingsMotionNotice.hidden = preferences.karaoke && !reducedMotion.matches;
     text(view.settingsMotionNotice, !preferences.karaoke ? '开启逐字后可使用歌词上浮。' :
@@ -7144,10 +7106,11 @@ window.AppleNowPlayingExtView = class {
     } else {
       updateDisplayMode();
     }
-    if (!changed || changed === 'background') coverKey = undefined;
+    if (!changed || changed === 'background') cancelCoverRequest();
     lyricView.configure(preferences, reducedMotion.matches);
     if (['karaoke', 'translation', 'roman', 'romanKaraoke', 'romanGrouping'].includes(changed)) {
       renderLyrics();
+      previewRow = undefined;
       if (previewPosition) showPreview(previewPosition.x);
     } else if (['fontSize', 'translationSize', 'romanSize', 'backgroundVocalSize', 'duetSize', 'originalBold',
         'customFont', 'fontPreset', 'fontFamilies'].includes(changed)) {
@@ -7164,8 +7127,10 @@ window.AppleNowPlayingExtView = class {
     if (changed === 'audioReactive' || changed === 'background') syncAudioAnalysis();
     if (changed === 'alias') metadataSignature = '';
     if (copyMode) updateCopyText();
-    updateLyricTools();
+    if (!changed) updateLyricTools();
+    else if (changed === 'globalOffset') updateOffsetDisplay();
     if (!preferences.preview) hidePreview();
+    if (changed === 'preview') syncLyricDemand();
     dirty = true;
   }
 
@@ -7182,13 +7147,23 @@ window.AppleNowPlayingExtView = class {
     return currentSongOffset() + preferences.globalOffset;
   }
 
+  function formatOffset(ms) {
+    return ms ? (ms > 0 ? '提前 ' : '延后 ') + (Math.abs(ms) / 1000).toFixed(1) + ' s' : '0.0 s';
+  }
+
+  function updateOffsetDisplay() {
+    text(view.offset, formatOffset(currentSongOffset()));
+    text(view.totalOffset, '单曲与全局合计　' + formatOffset(currentOffset()));
+    for (const button of view.settings.querySelectorAll('.apple-now-playing-offset button')) button.disabled = !snapshot?.can.seek;
+  }
+
   function updateOffset(change) {
     if (!snapshot?.id || !snapshot.can.seek || host.trackId() !== snapshot.id) return;
     const value = change === 0 ? 0 : clamp(currentSongOffset() + change, -10000, 10000);
     if (value === 0) delete songOffsets[snapshot.id];
     else songOffsets[snapshot.id] = value;
     if (!saveObject(offsetsKey, songOffsets)) notify('偏移暂时无法保存');
-    updateLyricTools();
+    updateOffsetDisplay();
     renderSourceDetails();
     const now = performance.now();
     syncLyrics(playbackTime(now), now, false);
@@ -7208,19 +7183,10 @@ window.AppleNowPlayingExtView = class {
       button.disabled = !available[key];
       button.hidden = !available[key];
       button.setAttribute('aria-pressed', String(preferences[key]));
-      if (key === 'roman') {
-        const lineOnly = available.roman && !vocals.some(row => row.romanWords?.some(word => Number.isFinite(word.time) && word.duration > 0));
-        button.classList.toggle('is-line-only', lineOnly);
-        button.title = lineOnly ? '无逐字罗马音' : '显示罗马音';
-      }
-      view.prefFields.get(key).input.disabled = !available[key];
+      const label = button.getAttribute('aria-label');
+      button.title = preferences[key] ? label.replace('显示', '隐藏') : label;
     }
-    const romanKaraoke = view.prefFields.get('romanKaraoke');
-    romanKaraoke.input.disabled = !preferences.roman || !available.roman;
-    romanKaraoke.row.classList.toggle('is-disabled', romanKaraoke.input.disabled);
-    const offset = currentSongOffset();
-    text(view.offset, offset ? (offset > 0 ? '提前 ' : '延后 ') + (Math.abs(offset) / 1000).toFixed(1) + ' s' : '0.0 s');
-    for (const button of view.settings.querySelectorAll('.apple-now-playing-offset button')) button.disabled = !snapshot?.can.seek;
+    updateOffsetDisplay();
   }
 
   function notify(message) {
@@ -7332,6 +7298,7 @@ window.AppleNowPlayingExtView = class {
     if (animate && settingsAnimation) {
       const style = getComputedStyle(panel);
       from = { opacity: style.opacity, transform: style.transform };
+      if (!open && from.transform !== 'none') tucked.transform += ' ' + from.transform;
     }
     settingsAnimation?.cancel();
     settingsAnimation = undefined;
@@ -7340,13 +7307,19 @@ window.AppleNowPlayingExtView = class {
     if (open) panel.removeAttribute('aria-hidden');
     else panel.setAttribute('aria-hidden', 'true');
     panel.hidden = !open && !animate;
-    if (!animate) return;
-    const animation = settingsAnimation = panel.animate([from, open ? shown : tucked], {
-      duration: open ? 220 : 170, easing: open ? 'cubic-bezier(.22, 1, .36, 1)' : 'ease-in', fill: 'both',
+    if (panel.hidden) page.removeAttribute('data-lyric-settings');
+    if (animate) animateSettings(from, open ? shown : tucked, open ? 220 : 170);
+  }
+
+  function animateSettings(from, to, duration) {
+    const panel = view.settings;
+    const animation = settingsAnimation = panel.animate([from, to], {
+      duration, easing: settingsOpen ? 'cubic-bezier(.22, 1, .36, 1)' : 'ease-in', fill: 'both',
     });
     animation.finished.then(() => {
       if (settingsAnimation !== animation) return;
-      panel.hidden = !open;
+      panel.hidden = !settingsOpen;
+      if (!settingsOpen) page.removeAttribute('data-lyric-settings');
       settingsAnimation = undefined;
       animation.cancel();
     }, () => {});
@@ -7356,9 +7329,8 @@ window.AppleNowPlayingExtView = class {
     closePopups();
     popupFocus = view.settingsToggle;
     setSettingsVisible(true);
-    selectSettingsCategory('appearance');
-    view.settingsCategories.get('appearance').tab.focus({ preventScroll: true });
-    setControlsHidden(false);
+    selectSettingsCategory(view.settingsCategory);
+    view.settingsCategories.get(view.settingsCategory).tab.focus({ preventScroll: true });
   }
 
   function closePopups(returnFocus = false) {
@@ -7512,7 +7484,7 @@ window.AppleNowPlayingExtView = class {
   function hidePreview() {
     previewPosition = undefined;
     previewView?.dispose();
-    previewView = previewRow = previewOptions = undefined;
+    previewView = previewRow = undefined;
     view.preview.hidden = true;
     view.seek.removeAttribute('aria-describedby');
   }
@@ -7545,11 +7517,9 @@ window.AppleNowPlayingExtView = class {
     }
     previewView.reduced = reducedMotion.matches;
     previewView.lift = preferences.lyricLift && !reducedMotion.matches;
-    const options = [preferences.karaoke, preferences.roman, preferences.romanKaraoke, preferences.romanGrouping].join('/');
-    if (previewRow !== row || previewOptions !== options) {
+    if (previewRow !== row) {
       previewRow = row;
-      previewOptions = options;
-      previewView.set([row], { ...preferences, translation: true }, snapshot.duration * 1000, milliseconds);
+      previewView.set([row], preferences, snapshot.duration * 1000, milliseconds);
       for (const voice of previewView.player.currentLyricLineObjects) {
         const node = voice.getElement();
         node.tabIndex = -1;
@@ -7622,6 +7592,10 @@ window.AppleNowPlayingExtView = class {
 
   function open(entry = document.activeElement) {
     try {
+      if (!host.ready()) {
+        replacementOff?.();
+        return false;
+      }
       if (!page) mount();
       if (!page.hidden) {
         if (!closing) return true;
@@ -7726,6 +7700,7 @@ window.AppleNowPlayingExtView = class {
     window.addEventListener('resize', () => {
       fluidRenderer.invalidate();
       settlePageTransition();
+      if (settingsAnimation) setSettingsVisible(settingsOpen, true);
       cancelPanelSlide();
       cancelPanelFade();
       setControlsHidden(false);
@@ -7795,8 +7770,7 @@ window.AppleNowPlayingExtView = class {
     lyricPrefetch = undefined;
     lyricPrefetchId = undefined;
     lyricPrefetchTask = undefined;
-    coverKey = undefined;
-    cancelPalette();
+    cancelCoverRequest();
     view.cover.removeAttribute('src');
     view.cover.hidden = true;
     clearSharedArt();
@@ -8056,7 +8030,6 @@ window.AppleNowPlayingExtView = class {
     panelSlide?.animation.pause();
     panelFade?.animation.pause();
     lyricView.suspend();
-    queueView.stopScroll();
     sampleAt = 0;
     playPageTransition(true);
   }
@@ -8195,6 +8168,7 @@ window.AppleNowPlayingExtView = class {
 
   function showTab(next) {
     const previous = tab;
+    if (next === 'queue' && previous !== 'queue') beforeQueue = previous;
     if (!closing && (previous !== next || preferences.display !== 'all')) cancelPageTransition();
     const changedPosition = (previous === 'none') !== (next === 'none');
     const fullLayout = preferences.display === 'all' && page.dataset.display === 'all';
@@ -8219,6 +8193,7 @@ window.AppleNowPlayingExtView = class {
     tab = next;
     page.dataset.panel = next;
     updateDisplayMode();
+    syncLyricDemand();
     const showLyrics = next === 'lyrics' || !!outgoing;
     const showCopy = outgoing ? outgoingCopy : copyMode;
     view.lyrics.hidden = !showLyrics || showCopy;
@@ -8234,6 +8209,7 @@ window.AppleNowPlayingExtView = class {
       if (panelPositions.queue?.id === snapshot?.id) queueView.restore(panelPositions.queue.anchor);
       queueView.render();
     } else if (next === 'lyrics') {
+      if (previous === 'queue' && beforeQueue === 'lyrics' && browseUntil && panelPositions.lyrics?.id === snapshot?.id) browseLyrics();
       const now = performance.now();
       syncLyrics(playbackTime(now), now, false);
       if (browseUntil > now && panelPositions.lyrics?.id === snapshot?.id) restoreLyricAnchor(panelPositions.lyrics.anchor);
@@ -8300,7 +8276,11 @@ window.AppleNowPlayingExtView = class {
         break;
       case 'close-settings': closePopups(true); break;
       case 'source': showSourceDetails(); break;
+      case 'retry-lyrics':
+        if (!target.hidden && target.getAttribute('aria-disabled') !== 'true') refreshCurrentLyrics();
+        break;
       case 'refresh-lyrics': refreshCurrentLyrics(); break;
+      case 'find-word-lyrics': refreshCurrentLyrics(true); break;
       case 'close-source': closePopups(true); break;
       case 'load-fonts': loadFonts(); break;
       case 'add-font': addSelectedFont(); break;
@@ -8324,8 +8304,10 @@ window.AppleNowPlayingExtView = class {
         if (host.click(action === 'cover' ? 'cover' : 'queue')) close(true);
         break;
       case 'queue':
+        showTab(tab === 'queue' ? beforeQueue : 'queue');
+        break;
       case 'lyrics':
-        showTab(tab === action ? 'none' : action);
+        showTab(tab === 'lyrics' ? 'none' : 'lyrics');
         break;
       case 'toggle-karaoke':
       case 'toggle-translation':
@@ -8404,11 +8386,15 @@ window.AppleNowPlayingExtView = class {
     if (gesture?.changed && !gesture.cancelled && gesture.id === snapshot?.id) seek(gesture.target);
   }
 
-  function cancelPalette() {
-    if (!paletteImage) return;
-    paletteImage.onload = paletteImage.onerror = null;
-    paletteImage.removeAttribute('src');
-    paletteImage = undefined;
+  function cancelCoverRequest() {
+    if (!coverRequest) return;
+    clearTimeout(coverRequest.timer);
+    for (const img of [coverRequest.main, coverRequest.palette]) {
+      if (!img) continue;
+      img.onload = img.onerror = null;
+      img.removeAttribute('src');
+    }
+    coverRequest = undefined;
   }
 
   function applyBackdropTheme(colors) {
@@ -8467,13 +8453,14 @@ window.AppleNowPlayingExtView = class {
     return samples.map(rgb => color(rgb));
   }
 
-  function updateBackdrop(id, url, ready, done) {
-    cancelPalette();
+  function updateBackdrop(request, ready) {
+    const { id, url } = request;
     const next = view.backdrop[1 - backdropIndex];
     const previous = view.backdrop[backdropIndex];
     async function apply(colors, image) {
-      if (ready) await ready;
-      if (!activity) return;
+      await ready;
+      if (request !== coverRequest || !activity) return;
+      clearTimeout(request.timer);
       const current = host.read();
       if (current.id !== id || current.cover !== url) return;
       const palette = applyBackdropTheme(colors);
@@ -8489,19 +8476,19 @@ window.AppleNowPlayingExtView = class {
       previous.classList.toggle('apple-now-playing-fading', !reducedMotion.matches);
       previous.classList.remove('on');
       backdropIndex = 1 - backdropIndex;
-      done?.();
     }
     if (!url) { apply(); return; }
-    const img = paletteImage = new Image();
+    const img = request.palette = new Image();
     img.crossOrigin = 'anonymous';
-    img.onerror = () => {
-      if (img !== paletteImage) return;
-      paletteImage = undefined;
+    const fallback = img.onerror = () => {
+      if (img !== request.palette) return;
+      request.palette = undefined;
+      img.removeAttribute('src');
       apply();
     };
     img.onload = () => {
-      if (img !== paletteImage) return;
-      paletteImage = undefined;
+      if (img !== request.palette) return;
+      request.palette = undefined;
       const canvas = document.createElement('canvas');
       canvas.width = canvas.height = 12;
       const ctx = canvas.getContext('2d');
@@ -8540,26 +8527,28 @@ window.AppleNowPlayingExtView = class {
       }
     };
     img.src = url;
+    return fallback;
   }
 
   function refreshSettingsSource() {
     if (!lyricSettings && !view?.lyricRefresh) return;
     const id = host.trackId();
-    if (lyricSettings) {
-      const shown = id && lyricTrackId === id && !restartLyrics ? lyricSource : '打开播放页后加载';
-      const customName = shown === lyricSource ? lyricDetails.customSourceName : '';
-      text(lyricSettings.source, customName ? customName + '（' + shown + '）' : shown);
-    }
+    const shown = id && lyricTrackId === id && (!restartLyrics || activity) ? lyricSource : '打开播放页后加载';
+    const customName = shown === lyricSource ? lyricDetails.customSourceName : '';
     const pending = !!manualLyricRefresh?.request;
+    const searching = pending && manualLyricRefresh.wordsOnly;
     const message = manualLyricRefresh?.id === id ? manualLyricRefresh.message : '';
     for (const controls of [lyricSettings, view?.lyricRefresh]) {
       if (!controls) continue;
-      const { button, result } = controls;
-      button.disabled = pending;
-      text(button, pending ? '正在刷新…' : '刷新本曲歌词');
+      const { source, button, find, result } = controls;
+      text(source, customName ? customName + '（' + shown + '）' : shown);
+      button.disabled = find.disabled = pending;
+      text(button, pending && !searching ? '正在刷新…' : '刷新本曲歌词');
+      text(find, searching ? '正在查找…' : '查找逐字歌词');
       text(result, message || '');
       result.hidden = !message;
     }
+    syncLyricRetry(pending, message);
   }
 
   function setLyricSource(value) {
@@ -8568,10 +8557,23 @@ window.AppleNowPlayingExtView = class {
     renderSourceDetails();
   }
 
+  function syncLyricRetry(pending, message) {
+    if (!view) return;
+    const failed = lyricSource === '歌词获取失败';
+    if (!failed && document.activeElement === view.retry) view.lyrics.focus({ preventScroll: true });
+    view.retry.hidden = !failed;
+    if (!failed) return;
+    view.retry.dataset.trackId = lyricTrackId;
+    // Keep keyboard focus on the same button if another attempt fails.
+    view.retry.setAttribute('aria-disabled', String(pending));
+    setLyricStatus(message || lyricSource);
+  }
+
   function setLyricStatus(status) {
-    view.status.dataset.loading = String(status.startsWith('正在加载'));
-    text(view.status, status);
-    view.status.hidden = tab !== 'lyrics' || lyrics.length > 0;
+    if (status === '歌词获取失败' && manualLyricRefresh?.request) status = '正在加载歌词…';
+    view.statusText.dataset.loading = String(status.startsWith('正在加载'));
+    text(view.statusText, status);
+    view.status.hidden = copyMode || tab !== 'lyrics' || lyrics.length > 0;
   }
 
   function parseTimedSuffixes(line, offset) {
@@ -8768,6 +8770,20 @@ window.AppleNowPlayingExtView = class {
     return rows.some(row => row.content || row.backingLines.some(vocal => vocal.content));
   }
 
+  function hasWordLyrics(rows) {
+    // A single timed span can describe an entire line, even in TTML or QRC.
+    return rows.some(row => {
+      if (row.backing) return false;
+      let first;
+      for (const word of row.words) {
+        if (!Number.isFinite(word.time + word.duration) || word.duration <= 0 || !/[\p{L}\p{N}]/u.test(word.text)) continue;
+        if (first === undefined) first = word.time;
+        else if (word.time > first) return true;
+      }
+      return false;
+    });
+  }
+
   function validLyricCache(entry, id) {
     const validWords = words => Array.isArray(words) && words.every(word => typeof word?.text === 'string' &&
       (word.time === undefined ? word.duration === undefined : Number.isFinite(word.time) && Number.isFinite(word.duration)) &&
@@ -8788,7 +8804,10 @@ window.AppleNowPlayingExtView = class {
       Array.isArray(details.contributors) && details.contributors.every(item => typeof item?.role === 'string' && typeof item.name === 'string');
   }
 
-  function writeLyricCache(fs, directory, file, entry) {
+  function writeLyricCache({ fs, directory, file, entry: cached }, entry, order) {
+    // Automatic loads and prefetches preserve better lyrics until the user changes the source order.
+    if (order && cached && (cached.sourceRevision ?? 0) === entry.sourceRevision &&
+        lyricSourceRank(entry.source, entry.details, order) > lyricSourceRank(cached.source, cached.details, order)) return;
     const write = (lyricCacheWrites.get(file) || Promise.resolve()).then(async () => {
       await fs.mkdir(directory);
       await fs.mkdir(directory + '\\lyrics-cache');
@@ -8848,13 +8867,27 @@ window.AppleNowPlayingExtView = class {
     if (previewPosition) showPreview(previewPosition.x);
   }
 
-  async function loadLyrics(id) {
+  function syncLyricDemand(firstFrame = false) {
+    if (!activity || !snapshot) return;
+    const needed = preferences.preview || (tab === 'queue' ? beforeQueue : tab) === 'lyrics';
+    if (snapshot.id === lyricTrackId) {
+      if (needed && !restartLyrics) return;
+      if (!needed && !lyricRequest && !lyricPrefetch && !(firstFrame && restartLyrics)) return;
+      if (needed && manualLyricRefresh?.request) {
+        if (!lyrics.length) setLyricStatus('正在加载歌词…');
+        return;
+      }
+    }
+    loadLyrics(snapshot.id, needed);
+  }
+
+  async function loadLyrics(id, needed) {
     const sameTrack = lyricTrackId === id;
     lyricTrackId = id;
     restartLyrics = false;
     lyricRequest?.abort();
     lyricRequest = undefined;
-    const reusePrefetch = lyricPrefetchId === id ? lyricPrefetchTask : undefined;
+    const reusePrefetch = needed && lyricPrefetchId === id ? lyricPrefetchTask : undefined;
     if (!reusePrefetch) {
       lyricPrefetch?.abort();
       lyricPrefetch = undefined;
@@ -8865,15 +8898,21 @@ window.AppleNowPlayingExtView = class {
       lyricDetails = { contributors: [], metadata: [], supplements: [] };
       rawLyrics = [];
       lyrics = [];
-      lyricView.set([], preferences, 0, 0);
+      if (!lyricView.released) lyricView.releaseRows();
       lyricFocus = -1;
       browseUntil = 0;
+      page.dataset.lyricBrowsing = 'false';
       updateLyricTools();
     }
     if (!/^\d+$/.test(id)) {
       const status = id ? '暂无同步歌词' : '暂无正在播放的歌曲';
       setLyricSource(status);
       setLyricStatus(status);
+      return;
+    }
+    if (!needed) {
+      restartLyrics = true;
+      setLyricSource(lyrics.length ? lyricSource : '打开歌词或预览后加载');
       return;
     }
     if (!lyrics.length) {
@@ -8885,6 +8924,8 @@ window.AppleNowPlayingExtView = class {
       snapshot?.id === id && host.trackId() === id;
     const song = snapshot;
     const sources = lyricSourceSettings;
+    const earlyAt = performance.now() + 350;
+    let earlyTimer;
     try {
       if (reusePrefetch) {
         let wait;
@@ -8909,21 +8950,37 @@ window.AppleNowPlayingExtView = class {
           return;
         }
       }
+      const readNative = nativeLyricReader(id, request);
+      if (!cached && !lyrics.length && sources.order[0] !== 'netease') {
+        earlyTimer = setTimeout(async () => {
+          if (!current() || lyrics.length) return;
+          try {
+            const { rows, source, details } = await readNative();
+            if (current() && !lyrics.length && rows.length) publishLyrics(rows, source, details, snapshot.duration);
+          } catch (error) {
+            if (current()) console.warn('[AppleNowPlaying] 无法提前显示网易云歌词', error);
+          }
+        }, Math.max(0, earlyAt - performance.now()));
+      }
       await fetchLyricSources(song, request, current, (rows, source, details) => {
         const valid = hasLyricText(rows);
-        if (!cached || (sourcesChanged && valid)) publishLyrics(rows, source, details, snapshot.duration);
+        const busy = lyrics.length && (copyMode || !view.rowMenu.hidden || browseUntil > performance.now() ||
+          lyricView.player.isManualScrolling || (settingsOpen && view.settingsCategory === 'tools'));
+        if (!busy && rows !== rawLyrics && (!cached || (sourcesChanged && valid))) {
+          publishLyrics(rows, source, details, snapshot.duration);
+        }
         if (!cache || !valid) return;
-        if (cached && !sourcesChanged &&
-            lyricSourceRank(source, details, sources.order) > lyricSourceRank(cached.source, cached.details, sources.order)) return;
-        writeLyricCache(cache.fs, cache.directory, cache.file, { version: lyricCacheVersion, id,
-          sourceRevision: sources.revision, savedAt: Date.now(), source, details, rows });
-      }, { cached, sources });
+        writeLyricCache(cache, { version: lyricCacheVersion, id,
+          sourceRevision: sources.revision, savedAt: Date.now(), source, details, rows }, sources.order);
+      }, { cached, sources, readNative });
       if (current()) prefetchNextLyrics(snapshot);
     } catch (error) {
       if (!current()) return;
       if (!lyrics.length) publishLyrics([], '歌词获取失败', undefined, snapshot.duration);
       console.warn('[AppleNowPlaying] 无法处理歌词', error);
     } finally {
+      clearTimeout(earlyTimer);
+      request.abort();
       if (lyricRequest === request) lyricRequest = undefined;
     }
   }
@@ -8941,7 +8998,8 @@ window.AppleNowPlayingExtView = class {
     const entry = ordered[currentIndex + 1]?.item;
     if (!entry) return;
     const track = entry.track?.name ? entry.track : entry.localTrack?.origin || entry.localTrack || entry;
-    const id = String(entry.resourceId || entry.trackId || track.id || '');
+    const id = String(entry.trackId || entry.track?.id || entry.localTrack?.origin?.id ||
+      (entry.resourceType === 'localTrack' ? '' : entry.resourceId || track.id) || '');
     if (!/^\d+$/.test(id) || id === current.id) return;
     const duration = number(track.duration ?? entry.duration ?? 0);
     return {
@@ -8969,10 +9027,10 @@ window.AppleNowPlayingExtView = class {
         if (cached && !sourcesChanged && Date.now() - cached.savedAt < lyricCacheMaxAge) return;
         await fetchLyricSources(song, request, () => !request.signal.aborted, (rows, source, details) => {
           if (!hasLyricText(rows)) return;
-          writeLyricCache(cache.fs, cache.directory, cache.file, {
+          writeLyricCache(cache, {
             version: lyricCacheVersion, id: song.id, sourceRevision: sources.revision,
             savedAt: Date.now(), source, details, rows,
-          });
+          }, sources.order);
         }, { cached, sources });
       } catch (_) {
         // Prefetch failure must not affect playback.
@@ -8987,45 +9045,62 @@ window.AppleNowPlayingExtView = class {
     await task;
   }
 
-  async function fetchLyricSources(song, request, current, accept, { cached, sources, cacheMode }) {
+  function nativeLyricReader(id, request, cacheMode) {
+    let pending;
+    async function read() {
+      const url = new URL('/api/song/lyric/v1', window.APP_CONF?.domain || 'https://music.163.com');
+      url.search = 'id=' + id + '&lv=0&tv=0&rv=0&kv=0&yv=0&ytv=0&yrv=0&cp=false';
+      const { data, missing } = await requestLyrics(url, request, 5000, response => response.json(), cacheMode);
+      const available = data && typeof data === 'object' && (data.code == null || data.code === 200);
+      const rows = available ? parseNativeLyrics(data, true) : [];
+      const pure = available && (data.nolyric === true || /纯音乐[，,、 ]?请欣赏/.test(data.lrc?.lyric || ''));
+      const source = rows.some(row => row.words.length) ? '网易云 YRC' : pure ? '纯音乐' :
+        rows.length ? '网易云 LRC' : available || missing ? '暂无同步歌词' : '歌词获取失败';
+      const details = { url: url.href, contributors: available ? extractNativeContributors(data) : [], metadata: [], supplements: [] };
+      return { available, rows: source === '纯音乐' ? [] : rows, source, details };
+    }
+    // The early display, TTML supplements and normal source order share one request.
+    return () => pending || (pending = read());
+  }
+
+  async function fetchLyricSources(song, request, current, accept, {
+    cached, sources, cacheMode, wordsOnly, readNative = nativeLyricReader(song.id, request, cacheMode),
+  }) {
     const { id, name, artist, album, duration } = song;
     const track = { id, title: name, artist, album, durationMs: Math.round(duration * 1000) };
-    const nativeUrl = new URL('/api/song/lyric/v1',window.APP_CONF?.domain || 'https://music.163.com');
-    nativeUrl.search='id='+id+'&lv=0&tv=0&rv=0&kv=0&yv=0&ytv=0&yrv=0&cp=false';
     const amllPath = 'ncm-lyrics/' + id + '.ttml';
     const amllSources = [
       ['GDBA', 'https://amll-ttml-db.gbclstudio.cn/' + amllPath],
       ['作者镜像', 'https://amll-ttml-db.stevexmh.net/ncm/' + id],
       ['GitHub AMLL', 'https://raw.githubusercontent.com/amll-dev/amll-ttml-db/refs/heads/main/' + amllPath],
     ];
-    let nativeRequest, nativeFallback;
-    const readNative = () => nativeRequest || (nativeRequest = requestLyrics(nativeUrl, request, 5000, response => response.json(), cacheMode));
-    const validNative = data => data && typeof data === 'object' && (data.code == null || data.code === 200);
+    let nativeFallback;
+    const usable = wordsOnly ? hasWordLyrics : hasLyricText;
     const providers = {
       async amll() {
         for (const [mirror, url] of amllSources) {
           const result = await requestLyrics(url, request, 4000, response => response.text(), cacheMode);
           if (!current()) return;
           const rows = result.data ? parseTtml(result.data) : [];
-          if (!rows.length) continue;
+          if (!usable(rows)) continue;
           const details = { url, mirror, metadata: extractTtmlMetadata(result.data), contributors: [], supplements: [] };
 
           // Native sidecars can fill missing fields without replacing the selected TTML.
           const missing = vocal => !vocal.translation || !vocal.roman || (vocal.roman && !vocal.romanWords?.length);
           const needsSidecars = rows.some(row => missing(row) || row.backingLines.some(missing));
-          const deferWrite = needsSidecars && cached?.source === 'AMLL TTML' && cached.details.supplements.length;
+          const deferWrite = !wordsOnly && needsSidecars && cached?.source === 'AMLL TTML' && cached.details.supplements.length;
           if (!deferWrite) accept(rows, 'AMLL TTML', details);
           if (!needsSidecars) return true;
-          const { data } = await readNative();
-          if (!current() || !validNative(data)) return true;
-          const merged = mergeLyricSidecars(rows, parseNativeLyrics(data, true));
+          const native = await readNative();
+          if (!current() || !native.available) return true;
+          const merged = mergeLyricSidecars(rows, native.rows);
           const fields = ['translation', 'roman'].filter(field => merged.some((row, i) =>
             (row[field] && !rows[i][field]) || row.backingLines.some((vocal, j) => vocal[field] && !rows[i].backingLines[j]?.[field])));
           if (!fields.includes('roman') && merged.some((row, i) =>
             (row.romanWords?.length && !rows[i].romanWords?.length) ||
             row.backingLines.some((v, j) => v.romanWords?.length && !rows[i].backingLines[j]?.romanWords?.length))) fields.push('roman');
           if (fields.length) accept(merged, 'AMLL TTML', { ...details,
-            contributors: fields.includes('translation') ? extractNativeContributors(data).filter(c => c.role.includes('译文')) : [],
+            contributors: fields.includes('translation') ? native.details.contributors.filter(c => c.role.includes('译文')) : [],
             supplements: fields.map(field => '网易云' + (field === 'roman' ? '罗马音' : '译文')),
           });
           else if (deferWrite) accept(rows, 'AMLL TTML', details);
@@ -9033,13 +9108,19 @@ window.AppleNowPlayingExtView = class {
         }
       },
       async qq() {
-        const qq = await window.AppleNowPlayingQQLyrics?.fetchLyrics(track, request.signal).catch(error => {
+        let timedRows;
+        const qq = await window.AppleNowPlayingQQLyrics?.fetchLyrics(track, request.signal, payload => {
+          const rows = parseQQLyrics(payload);
+          if (!hasWordLyrics(rows)) return false;
+          timedRows = rows;
+          return true;
+        }).catch(error => {
           console.warn('[AppleNowPlaying] QQ 歌词不可用', error);
           return null;
         });
-        if (!current() || !qq) return;
-        const rows = parseQQLyrics(qq);
-        if (!rows.length) return;
+        if (!current() || !qq || (wordsOnly && qq.format !== 'qrc')) return;
+        const rows = timedRows || parseQQLyrics(qq);
+        if (!usable(rows)) return;
         accept(rows, 'QQ 音乐 ' + (qq.format === 'qrc' ? 'QRC' : 'LRC'), {
           url: qq.url, contributors: [], supplements: [],
           metadata: [{ key: 'QQ 匹配歌曲', value: qq.candidate?.title || track.title },
@@ -9048,15 +9129,9 @@ window.AppleNowPlayingExtView = class {
         return true;
       },
       async netease() {
-        const { data, missing } = await readNative();
+        const { rows, source, details } = await readNative();
         if (!current()) return;
-        const available = validNative(data);
-        const rows = available ? parseNativeLyrics(data, true) : [];
-        const pure = available && (data.nolyric === true || /纯音乐[，,、 ]?请欣赏/.test(data.lrc?.lyric || ''));
-        const source = rows.some(row => row.words.length) ? '网易云 YRC' : pure ? '纯音乐' :
-          rows.length ? '网易云 LRC' : available || missing ? '暂无同步歌词' : '歌词获取失败';
-        const details = { url: nativeUrl.href, contributors: available ? extractNativeContributors(data) : [], metadata: [], supplements: [] };
-        if (rows.length && source !== '纯音乐') {
+        if (usable(rows)) {
           accept(rows, source, details);
           return true;
         }
@@ -9070,7 +9145,7 @@ window.AppleNowPlayingExtView = class {
         continue;
       }
       const custom = sources.custom.find(source => source.id === sourceId);
-      if (!custom) continue;
+      if (!custom || (wordsOnly && custom.format === 'lrc')) continue;
       const url = customLyricUrl(custom.url, song);
       if (!url) continue;
       const result = await requestLyrics(url, request, 4000, async response => {
@@ -9089,7 +9164,7 @@ window.AppleNowPlayingExtView = class {
         } else rows = parseNativeLyrics({ [custom.format]: { lyric: result.data } }, custom.format === 'yrc');
       } catch (_) { continue; }
       if (!current()) return;
-      if (!hasLyricText(rows)) continue;
+      if (!usable(rows)) continue;
       accept(rows, '自定义 ' + custom.format.toUpperCase(), {
         url: url.origin, customSourceId: custom.id, customSourceName: custom.name, contributors: [],
         metadata: custom.website ? [{ key: '歌词源网站', value: custom.website }] : [], supplements: [],
@@ -9099,11 +9174,11 @@ window.AppleNowPlayingExtView = class {
     if (current()) accept([], nativeFallback?.source || '歌词获取失败', nativeFallback?.details);
   }
 
-  async function refreshCurrentLyrics() {
+  async function refreshCurrentLyrics(wordsOnly = false) {
     if (manualLyricRefresh?.request || lifetime.signal.aborted) return;
     const song = host.read();
     const { id } = song;
-    const job = manualLyricRefresh = { id };
+    const job = manualLyricRefresh = { id, wordsOnly };
     if (!/^\d+$/.test(id)) {
       job.message = '请先选择一首歌曲';
       refreshSettingsSource();
@@ -9112,22 +9187,38 @@ window.AppleNowPlayingExtView = class {
     const request = job.request = new AbortController();
     const current = () => !request.signal.aborted && host.trackId() === id;
     const sources = lyricSourceSettings;
+    // The plugin settings card can refresh lyrics while the playback page is closed.
+    const unsubscribe = host.onTrackChange(id, () => request.abort());
+    const finish = () => {
+      unsubscribe?.();
+      job.request = undefined;
+      refreshSettingsSource();
+    };
+    request.signal.addEventListener('abort', finish, { once: true });
     refreshSettingsSource();
     try {
       const cache = await openLyricCache(id);
       if (!current()) return;
       const previous = cache?.entry || (lyricTrackId === id ? { source: lyricSource, details: lyricDetails } : undefined);
       if (host.canFetchPublicQQLyrics()) window.AppleNowPlayingQQLyrics?.setNativeFetch?.((url, signal) => host.fetchPublicQQLyrics(url, signal));
-      let updated;
+      let updated, emptySource;
       await fetchLyricSources(song, request, current, (rows, source, details) => {
         if (hasLyricText(rows)) updated = { version: lyricCacheVersion, id, sourceRevision: sources.revision,
           savedAt: Date.now(), source, details, rows };
-      }, { cached: previous, sources, cacheMode: 'reload' });
+        else emptySource = source;
+      }, { cached: previous, sources, cacheMode: 'reload', wordsOnly });
       if (!current()) return;
       if (!updated) {
-        job.message = cache?.entry || (lyricTrackId === id && rawLyrics.length) ? '未获取到新歌词，现有歌词已保留' : '未获取到可用歌词';
+        const retained = cache?.entry || (lyricTrackId === id && rawLyrics.length);
+        if (!wordsOnly && !retained && lyricTrackId === id && lyricSource === '歌词获取失败' &&
+            (emptySource === '纯音乐' || emptySource === '暂无同步歌词')) {
+          publishLyrics([], emptySource, undefined, song.duration);
+        }
+        job.message = wordsOnly ? '未找到逐字歌词' : retained ? '未获取到新歌词' : '未获取到可用歌词';
+        if (retained) job.message += '，现有歌词已保留';
         return;
       }
+      if (lyricPrefetchId === id) lyricPrefetch?.abort();
       if (lyricTrackId === id && lyricRequest) {
         lyricRequest.abort();
         lyricRequest = undefined;
@@ -9135,14 +9226,19 @@ window.AppleNowPlayingExtView = class {
       lyricTrackId = id;
       restartLyrics = false;
       publishLyrics(updated.rows, updated.source, updated.details, song.duration);
-      const saved = cache && await writeLyricCache(cache.fs, cache.directory, cache.file, updated);
-      job.message = saved ? '歌词已刷新' : '歌词已刷新，本次未写入本地缓存';
+      const saved = cache && await writeLyricCache(cache, updated);
+      if (wordsOnly) {
+        job.message = '已找到逐字歌词（' + (updated.details.customSourceName || updated.source) + '）';
+        if (!preferences.karaoke) job.message += '，可在「歌词与字体」开启逐字';
+      } else {
+        job.message = hasWordLyrics(updated.rows) ? '歌词已刷新' : '歌词已刷新，当前为逐行歌词';
+      }
+      if (!saved) job.message += '，本次未写入本地缓存';
     } catch (error) {
-      if (current()) job.message = '刷新歌词失败';
+      if (current()) job.message = wordsOnly ? '查找逐字歌词失败' : '刷新歌词失败';
       console.warn('[AppleNowPlaying] 刷新歌词失败', error);
     } finally {
-      job.request = undefined;
-      refreshSettingsSource();
+      if (job.request) finish();
     }
   }
 
@@ -9156,11 +9252,13 @@ window.AppleNowPlayingExtView = class {
   }
 
   function renderLyrics() {
-    const offset = captureLyricAnchor();
-    const ms = Math.max(0, Math.round(playbackTime(performance.now()) * 1000 + currentOffset()));
-    lyricView.set(lyrics, preferences, (snapshot?.duration || 0) * 1000, ms);
-    restoreLyricAnchor(offset);
-    lyricFocus = lyricView.nodes.keys().next().value ?? -1;
+    if (tab === 'lyrics') {
+      const offset = captureLyricAnchor();
+      const ms = Math.max(0, Math.round(playbackTime(performance.now()) * 1000 + currentOffset()));
+      lyricView.set(lyrics, preferences, (snapshot?.duration || 0) * 1000, ms);
+      restoreLyricAnchor(offset);
+      lyricFocus = lyricView.nodes.keys().next().value ?? -1;
+    } else if (!lyricView.released) lyricView.releaseRows();
     view.status.hidden = copyMode || tab !== 'lyrics' || lyrics.length > 0;
     if (!lyrics.length) setLyricStatus(lyricSource);
     if (copyMode) updateCopyText();
@@ -9237,7 +9335,10 @@ window.AppleNowPlayingExtView = class {
     const rate = clock?.running && !drag && !pendingSeek ? clock.rate : 0;
     lyricView.tick(seconds * 1000 + currentOffset(), time, rate, !smooth);
     const current = lyricView.currentNode;
-    if (current && !view.lyrics.contains(document.activeElement)) setLyricFocus(Number(current.dataset.index));
+    if (current) {
+      const index = Number(current.dataset.index);
+      if ((current !== lyricView.focusNode || index !== lyricFocus) && !view.lyrics.contains(document.activeElement)) setLyricFocus(index);
+    }
     if (browseUntil && preferences.scrollbar) {
       const p = lyricView.player;
       const [min, max] = p.scrollBoundary;
@@ -9277,6 +9378,7 @@ window.AppleNowPlayingExtView = class {
     artist.className = 'apple-now-playing-queue-artist';
     title.textContent = item.name;
     artist.textContent = item.artist;
+    button.title = [item.name, item.artist].filter(Boolean).join(' — ');
     button.append(title, artist);
     wrapper.append(button);
     if (snapshot.can.queueEdit && item.editable) {
@@ -9331,7 +9433,7 @@ window.AppleNowPlayingExtView = class {
     queueView.set(queueRows, row => row.key);
     if (sameQueue) queueView.restore(anchor);
     else if (panelPositions.queue?.id === snapshot.id) queueView.restore(panelPositions.queue.anchor);
-    else queueView.scrollTo(Math.max(0, queueRows.findIndex(row => row.current)), .35, false);
+    else queueView.scrollTo(Math.max(0, queueRows.findIndex(row => row.current)), .35);
   }
 
   function showQueueMenu(id, type, x, y) {
@@ -9374,6 +9476,7 @@ window.AppleNowPlayingExtView = class {
     if (signature === metadataSignature) return;
     metadataSignature = signature;
     text(view.title, snapshot.name || '暂无播放');
+    text(view.statusSong, snapshot.id ? [snapshot.name, artists(data.artists) || snapshot.artist].filter(Boolean).join(' — ') : '');
     view.title.title = snapshot.name;
     view.title.disabled = !snapshot.id || !snapshot.can.navigate;
     const aliases = (Array.isArray(data.aliases) ? data.aliases : []).filter(value => typeof value === 'string' && value !== snapshot.name);
@@ -9502,16 +9605,19 @@ window.AppleNowPlayingExtView = class {
     return Math.floor(value / 60) + ':' + String(value % 60).padStart(2, '0');
   }
 
-  let nextTimelinePaint = 0, lastTimelinePosition = NaN;
+  let nextTimelinePaint = 0, lastTimelinePosition = NaN, lastTimelineDuration;
   function renderTime(seconds, time) {
     syncLyrics(seconds, time);
+    const duration = snapshot?.duration || 0;
     // Progress text and the track are coarse controls. Give every display
     // refresh to the lyrics without invalidating a range control at 160 Hz.
-    if (clock?.running && !drag && !pendingSeek && time < nextTimelinePaint &&
-        Math.abs(lastTimelinePosition - seconds) < .15) return;
+    if (!drag && !pendingSeek && duration === lastTimelineDuration) {
+      if (seconds === lastTimelinePosition && Math.abs(view.seek.valueAsNumber - seconds) < .005) return;
+      if (clock?.running && time < nextTimelinePaint && Math.abs(lastTimelinePosition - seconds) < .15) return;
+    }
     lastTimelinePosition = seconds;
+    lastTimelineDuration = duration;
     nextTimelinePaint = time + 1000 / 30;
-    const duration = snapshot?.duration || 0;
     if ((!drag || drag.cancelled) && Math.abs(view.seek.valueAsNumber - seconds) >= .005) view.seek.value = seconds;
     fillRange(view.seek);
     text(view.elapsed, formatTime(seconds));
@@ -9683,58 +9789,45 @@ window.AppleNowPlayingExtView = class {
     view.coverBox.style.removeProperty('background-image');
   }
 
-  // A cover that neither loads nor errors must not hold the backdrop forever.
   const coverWait = 4000;
 
   function updateCover(id, url) {
-    const key = id + '|' + url;
-    if (key === coverKey) return;
-    coverKey = key;
+    if (coverRequest?.id === id && coverRequest?.url === url) return;
+    cancelCoverRequest();
+    const request = coverRequest = { id, url };
     clearSharedArt();
     page.style.setProperty('--apple-now-playing-cover-image', url ? 'url(' + JSON.stringify(url) + ')' : 'none');
-    const img = document.createElement('img');
-    img.alt = '';
-    img.hidden = true;
     let readyResolve;
     const ready = new Promise(resolve => { readyResolve = resolve; });
-    let loaded = false;
-    let timedOut = false;
-    let settled = false;
-    let timer;
-    // Settle on load, error or timeout so a stuck request still releases the
-    // backdrop swap. On timeout the old cover stays visible.
-    const settle = value => {
-      if (settled) return;
-      settled = true;
-      loaded = value;
-      clearTimeout(timer);
+    const fallback = updateBackdrop(request, ready);
+    const show = img => {
       readyResolve();
-    };
-    const swap = () => {
-      if (coverKey !== key || host.trackId() !== id || view.cover === img) return;
-      if (timedOut) return;
-      if (loaded) {
-        img.hidden = false;
+      if (request !== coverRequest) return;
+      const current = host.read();
+      if (current.id !== id || current.cover !== url) return;
+      clearSharedArt();
+      if (img) {
         view.cover.replaceWith(img);
         view.cover = img;
-        clearSharedArt();
       } else {
-        const blank = document.createElement('img');
-        blank.alt = '';
-        blank.hidden = true;
-        view.cover.replaceWith(blank);
-        view.cover = blank;
+        view.cover.hidden = true;
+        view.cover.removeAttribute('src');
       }
     };
-    img.addEventListener('load', () => settle(true), { once: true });
-    img.addEventListener('error', () => settle(false), { once: true });
-    if (url) {
-      timer = setTimeout(() => { timedOut = true; settle(false); }, coverWait);
-      img.src = url;
-    } else {
-      settle(true);
-    }
-    updateBackdrop(id, url, ready, swap);
+    if (!url) { show(); return; }
+    const img = request.main = document.createElement('img');
+    img.alt = '';
+    img.onload = img.onerror = event => {
+      img.onload = img.onerror = null;
+      request.main = undefined;
+      show(event.type === 'load' ? img : undefined);
+    };
+    request.timer = setTimeout(() => {
+      // Drop the previous cover, but let a late current image replace the placeholder.
+      if (request.main) show();
+      fallback();
+    }, coverWait);
+    img.src = url;
   }
 
   function paintSnapshot(previous, time) {
@@ -9784,13 +9877,15 @@ window.AppleNowPlayingExtView = class {
 
   function refresh(time) {
     const previous = snapshot;
-    snapshot = host.read();
+    const next = host.read();
+    if (!next.ready && previous) return;
+    snapshot = next;
     const trackChanged = !previous || previous.id !== snapshot.id;
     const sessionChanged = previous?.playId && snapshot.playId && previous.playId !== snapshot.playId;
     if (trackChanged || sessionChanged) {
       clearLyricScrollIndicator();
       hidePreview();
-      closePopups();
+      if (!settingsOpen) closePopups();
       if (trackChanged) cancelCoverFlight();
       if (previous?.id !== snapshot.id) {
         detailRequest?.abort();
@@ -9822,7 +9917,7 @@ window.AppleNowPlayingExtView = class {
     paintSnapshot(previous, time);
     syncAudioAnalysis();
     if (!detailRequest && snapshot.songId && (preferences.alias !== 'hidden' || !snapshot.artistItems?.length || !snapshot.albumItem?.name)) loadDetails();
-    if (snapshot.id !== lyricTrackId || restartLyrics) loadLyrics(snapshot.id);
+    syncLyricDemand(!previous);
   }
 
   function tick(time) {
@@ -10021,11 +10116,12 @@ window.AppleNowPlayingExtView = class {
           <span class="anp-config-icon">${icon('lyrics')}</span>
           <div class="anp-config-copy"><strong>当前曲目歌词来源：</strong><output aria-live="polite"></output></div>
           <button type="button" class="anp-config-action" data-refresh-lyrics>刷新本曲歌词</button>
+          <button type="button" class="anp-config-action" data-find-word-lyrics>查找逐字歌词</button>
           <small class="anp-config-result" role="status" hidden></small>
         </section>
         <section class="anp-config-card anp-source-config">
           <strong>歌词来源优先级</strong>
-          <small>从上到下尝试，取到可用歌词后即停止。</small>
+          <small>按顺序选择可用歌词。加载较慢时先显示网易云歌词。查找逐字歌词时跳过逐行版本。</small>
           <ol data-lyric-source-order aria-label="歌词来源优先级"></ol>
         </section>
         <section class="anp-config-card anp-source-config">
@@ -10074,8 +10170,9 @@ window.AppleNowPlayingExtView = class {
       metadataSignature = '';
     });
     lyricSettings = { source: settings.querySelector('output'), button: settings.querySelector('[data-refresh-lyrics]'),
-      result: settings.querySelector('.anp-config-result') };
-    lyricSettings.button.addEventListener('click', refreshCurrentLyrics);
+      find: settings.querySelector('[data-find-word-lyrics]'), result: settings.querySelector('.anp-config-result') };
+    lyricSettings.button.addEventListener('click', () => refreshCurrentLyrics());
+    lyricSettings.find.addEventListener('click', () => refreshCurrentLyrics(true));
     refreshSettingsSource();
     const entry = settings.querySelector('button');
     entry.addEventListener('click', () => open(entry));
