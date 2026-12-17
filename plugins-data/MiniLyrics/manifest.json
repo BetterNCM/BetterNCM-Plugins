@@ -2,7 +2,7 @@
   "manifest_version": 1,
   "name": "MiniLyrics",
   "slug": "MiniLyrics",
-  "version": "0.9.11",
+  "version": "0.9.27",
   "author": "shoebillback",
   "description": "网易云音乐的 Windows 桌面歌词小窗，支持逐字歌词、翻译、播放控制、置顶、鼠标穿透和封面动态背景。",
   "type": "extension",
