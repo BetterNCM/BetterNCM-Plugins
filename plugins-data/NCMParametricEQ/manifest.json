@@ -1,0 +1,45 @@
+{
+  "manifest_version": 1,
+  "name": "NCMParametricEQ",
+  "slug": "NCMParametricEQ",
+  "type": "extension",
+  "version": "1.0",
+  "betterncm_version": ">=1.0.0",
+  "author": "FFlollipop",
+  "author_link": "https://github.com/FFlollipop/NCMParametricEQ",
+  "description": "A vibecoding project (user + AI coding assistant). Pro-Q style parametric EQ: AudioWorklet DSP engine, vertical output meters + true-peak limiter, dedicated 16k-point spectrum, A/B and AutoEQ-compatible presets. Requires the FrontendPlay3 Web Audio graph.",
+  "preview": "preview.jpg",
+  "ncm3-compatible": true,
+  "requirements": ["FrontendPlay3"],
+  "injects": {
+    "Main": [
+      {
+        "file": "fp-audio-bus.js"
+      },
+      {
+        "file": "peq-dsp-core.js"
+      },
+      {
+        "file": "peq-preset.js"
+      },
+      {
+        "file": "peq-worklet-engine.js"
+      },
+      {
+        "file": "peq-core.js"
+      },
+      {
+        "file": "peq-dsp.js"
+      },
+      {
+        "file": "peq-plot.js"
+      },
+      {
+        "file": "peq-ui.js"
+      },
+      {
+        "file": "peq-boot.js"
+      }
+    ]
+  }
+}
