@@ -1,0 +1,45 @@
+{
+    "manifest_version": 1,
+    "name": "FrontendPlay3",
+    "slug": "FrontendPlay3",
+    "fork_of": "LibFrontendPlay",
+    "type": "extension",
+    "version": "1.0",
+    "betterncm_version": ">=1.0.0",
+    "author": "FFlollipop",
+    "author_link": "https://github.com/FFlollipop/FrontendPlay3",
+    "description": "A vibecoding project (user + AI coding assistant). Frontend playback layer for NCM 3.x: Web Audio graph with a pluggable DSP rack, Worker-based .ncm decryption, stall self-healing watchdog, and an optional native mirror that restores desktop lyrics. Based on LibFrontendPlay (2.x) by MicroBlock. GPL-3.0.",
+    "preview": "preview.jpg",
+    "ncm3-compatible": true,
+    "injects": {
+        "Main": [
+            {
+                "file": "fp-audio-bus.js"
+            },
+            {
+                "file": "fp3-ncm.js"
+            },
+            {
+                "file": "fp3-core.js"
+            },
+            {
+                "file": "fp3-watchdog.js"
+            },
+            {
+                "file": "fp3-lyrics.js"
+            },
+            {
+                "file": "fp3-audio.js"
+            },
+            {
+                "file": "fp3-bridge.js"
+            },
+            {
+                "file": "fp3-ui.js"
+            },
+            {
+                "file": "fp3-boot.js"
+            }
+        ]
+    }
+}
