@@ -3,7 +3,7 @@
 	"manifest_version": 1,
 	"name": "InfLink-rs",
 	"fork_of": "InfLink",
-	"version": "3.4.0",
+	"version": "3.4.1",
 	"author": "apoint123",
 	"ncm3-compatible": true,
 	"description": "SMTC 支持，使用 Rust 实现",
@@ -30,6 +30,14 @@
 				{
 					"type": "regex",
 					"id": "inflink-disable-native-smtc-new",
+					"from": "(setSMTCEnable\\s*\\([^)]*\\)\\s*\\{)",
+					"to": "$1 /* This method has been patched by InfLink-rs to disable native SMTC. */ return Promise.resolve();"
+				}
+			],
+			"orpheus://orpheus/pub/hybrid/subApp.chunk": [
+				{
+					"type": "regex",
+					"id": "inflink-disable-native-smtc-subapp",
 					"from": "(setSMTCEnable\\s*\\([^)]*\\)\\s*\\{)",
 					"to": "$1 /* This method has been patched by InfLink-rs to disable native SMTC. */ return Promise.resolve();"
 				}
