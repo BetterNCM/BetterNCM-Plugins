@@ -187,7 +187,7 @@
                 st.lastTime = -1;
                 // 原生「应该在播」但进度戳（onPlayProgress）已经 8 秒没动 → 原生也哑了。
                 // 重置间隔同样用 8 秒，避免每 500ms 抖一次 load。
-                var silentFor = (s.playing && s.nativeProgressAt) ? (t - s.nativeProgressAt) : 0;
+                var silentFor = (s.playing && s.nativeProgressAt && s.hasLoad !== false) ? (t - s.nativeProgressAt) : 0;
                 if (silentFor > 8000 && t - st.nativeDeadSince > 8000) {
                     st.nativeDeadSince = t;
                     log("warn", "watchdog: 原生回退后仍无进度 → 重新下发原生 load");
@@ -205,10 +205,14 @@
 
             if (!s.hasPlayer) {
                 st.lastTime = -1;
-                // 认为在播却没有播放器 → 这是一条独立故障
-                if (s.playing && s.sinceLoad > o.stallMs * 2) {
+                // 认为在播却没有播放器 → 这是一条独立故障；
+                // 但必须是插件确实接管/尝试播放（有 playIntent 且可重放 load），
+                // 否则只是原生在播或插件刚重新启用，不能自愈轰炸原生。
+                if (s.playing && s.playIntent && s.hasLoad !== false && s.sinceLoad > o.stallMs * 2) {
                     if (!st.stalledSince) st.stalledSince = t;
                     if (t - st.stalledSince >= o.stallMs) escalate("no-player", s);
+                } else {
+                    st.stalledSince = 0;
                 }
                 return st.state;
             }

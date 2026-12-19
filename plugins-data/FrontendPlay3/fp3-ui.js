@@ -19,7 +19,7 @@
     var A = g.FP3Audio;
     if (!C || !B || !A) throw new Error("fp3-ui.js requires core/audio/bridge");
 
-    var VERSION = "1.0";
+    var VERSION = "1.01";
     // GitHub 仓库地址（作者：FFlollipop）
     var REPO_URL = "https://github.com/FFlollipop/FrontendPlay3";
     var FEEDBACK_URL = REPO_URL + "/issues";

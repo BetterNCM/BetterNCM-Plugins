@@ -24,7 +24,7 @@
     if (!C) throw new Error("fp3-bridge.js requires fp3-core.js");
     if (!A) throw new Error("fp3-bridge.js requires fp3-audio.js");
 
-    var VERSION = "1.0";
+    var VERSION = "1.01";
 
     // =====================================================================
     // 状态（与 0.1.x 的 `self` 字段保持同名，便于插件 facade 兼容）
@@ -57,6 +57,7 @@
         _errorRecoveryAttempted: false,
         _errorRecoveryExhausted: false,
         _pendingNativeFallback: false,
+        _disableHandoff: null,
         _pendingSeek: -1,        // softReload / rebuild 后要在 loadedmetadata 里恢复的位置
         // ---- 1.0.3 媒体错误恢复状态机 ----
         _loadToken: 0,           // 每次客户端 audioplayer.load 递增，用于校验异步刷新结果
@@ -73,6 +74,10 @@
         _softReloadCount: 0,     // 本次 load 已原地重载的次数
         _nativeResumePos: -1,    // 原生回退后：等待原生 load 成功后补 seek 的位置
         _nativeResumePlayId: null,
+        _nativePlayArgs: null,   // 最近一次客户端 play 命令的 [playId, playToken]
+        _nativePendingPlay: null, // 原生回退后：等待原生 load 成功后补发的 play 参数
+        _nativeReloadTimer: null, // 原生回退 load 失败后的重试定时器
+        _nativeReloadTries: 0,    // 原生回退 load 自动重试次数
         _synDepth: 0,            // >0 表示当前正在派发我们自己合成的事件（用来区分原生回调）
         _nativeBypass: 0,        // >0 表示正在向原生下发命令，必须绕过自己（含被宿主嵌套的旧钩子）
         readIntercepts: 0,       // 3.2.0：被前端回答的读取类命令次数（getPlayedTime 等）
@@ -187,6 +192,9 @@
         if (!S.lyrics || typeof S.lyrics.isMirroring !== "function") return false;
         if (S.temporaryDisabled || S.isDolbyAtm) return false;
         if (MIRROR_SHIELD.indexOf(name) < 0) return false;
+        if (typeof S.lyrics.shouldShieldNative === "function") {
+            return S.lyrics.shouldShieldNative() === true;
+        }
         return S.lyrics.isMirroring() === true;
     }
 
@@ -221,13 +229,66 @@
         }
         if (name === "audioplayer.onLoad") {
             return function () {
-                if (!S.enabled) return callback.apply(this, arguments);
+                if (!S.enabled) {
+                    // 运行中禁用交给原生后，等原生真正的 onLoad 成功再补 seek + play。
+                    // 只发 load 时原生只加载不出声（实测 playedTime 一直为 0），必须自己启动。
+                    try {
+                        if (S._disableHandoff) {
+                            var handoff = S._disableHandoff;
+                            var loadedId = arguments[0] == null ? "" : String(arguments[0]);
+                            var loadedOk = arguments[1] && arguments[1].code === 0;
+                            if (loadedOk && loadedId === handoff.id0
+                                && typeof channel !== "undefined" && channel && typeof channel.call === "function") {
+                                S._disableHandoff = null;
+                                if (handoff.pos > 0) {
+                                    try {
+                                        channel.call("audioplayer.seek", function () { },
+                                            [handoff.playId, "fp3disable-" + Date.now(), handoff.pos]);
+                                    } catch (e) { C.log("warn", "disable handoff seek failed: " + C.safeErr(e)); }
+                                }
+                                if (handoff.playing) {
+                                    try {
+                                        channel.call("audioplayer.play", function () { }, [handoff.id0, handoff.id1]);
+                                        C.log("info", "disable handoff: 原生恢复播放 @" + (handoff.pos || 0).toFixed(2) + "s");
+                                    } catch (e) { C.log("warn", "disable handoff play failed: " + C.safeErr(e)); }
+                                } else {
+                                    C.log("info", "disable handoff: 原生态暂停 @" + (handoff.pos || 0).toFixed(2) + "s");
+                                }
+                                S._nativeResumePos = -1;
+                                S._nativeResumePlayId = null;
+                            } else if (arguments[1] && arguments[1].code !== 0) {
+                                S._disableHandoff = null;
+                            }
+                        }
+                    } catch (e) { C.log("warn", "disable handoff event failed: " + C.safeErr(e)); }
+                    return callback.apply(this, arguments);
+                }
                 if (mirrorShielding(name)) {
                     try { if (S.lyrics) S.lyrics.noteNativeEvent(name, arguments); } catch (e) { /* ignore */ }
                     return;
                 }
                 try {
                     var payload = arguments[1];
+                    if (!S._synDepth && payload && payload.code !== 0) {
+                        if (S.temporaryDisabled && S.playIntent && S._nativePendingPlay
+                            && (S._nativeReloadTries | 0) < 3) {
+                            S._nativeReloadTries = (S._nativeReloadTries | 0) + 1;
+                            var retryDelay = 150 * S._nativeReloadTries;
+                            C.log("warn", "原生回退 load 失败 code=" + payload.code + "，"
+                                + retryDelay + "ms 后重试 (" + S._nativeReloadTries + "/3)");
+                            if (!S._nativeReloadTimer) {
+                                S._nativeReloadTimer = setTimeout(function () {
+                                    S._nativeReloadTimer = null;
+                                    if (S.temporaryDisabled && S.enabled) nativeReload("retry");
+                                }, retryDelay);
+                            }
+                            return; // 重试期间不把这次失败回传给客户端
+                        }
+                        C.log("warn", "原生 onLoad 失败 code=" + payload.code + " temp=" + S.temporaryDisabled);
+                    } else if (!S._synDepth && payload && payload.code === 0 && S.temporaryDisabled) {
+                        cancelNativeRetry();
+                        C.log("info", "原生回退 onLoad 成功");
+                    }
                     if (payload && typeof payload.duration === "number") S.info.duration = payload.duration;
                     S.info.currentAudioId = String(S.currentAudioId[0] || "");
                     if (!S._synDepth && payload && payload.code === 0) maybeResumeNativePosition(payload);
@@ -1045,11 +1106,19 @@
     }
 
     /** 原生回退后原生自己也没进展时的最后一招：重新下发一次 load */
-    function nativeReload() {
+    function cancelNativeRetry() {
+        if (S._nativeReloadTimer) {
+            clearTimeout(S._nativeReloadTimer);
+            S._nativeReloadTimer = null;
+        }
+        S._nativeReloadTries = 0;
+    }
+
+    function nativeReload(reason) {
         var last = S._lastLoad;
         if (!originCall || !last || !last.args) return false;
-        C.log("warn", "看门狗：重新下发原生 audioplayer.load");
-        C.emit("watchdogAction", { step: "nativeReload" });
+        C.log("warn", (reason ? "原生回退 load 重试：" : "看门狗：") + "重新下发原生 audioplayer.load");
+        C.emit("watchdogAction", { step: "nativeReload", reason: reason || "watchdog" });
         try {
             nativeBypassCall("audioplayer.load", last.callback || function () { }, last.args);
             S.progressStamp = C.nowMs();
@@ -1215,6 +1284,7 @@
         // 统一原生回退：把这次 load 原样交回 native 播放器。
         // 依赖 S._lastLoad（onAudioplayerLoad 入口处写入），因此同步/异步失败路径共用。
         var last = S._lastLoad || {};
+        cancelNativeRetry();
         var resumeAt = 0;
         if (S.currentAudioPlayer) {
             var ct = Number(S.currentAudioPlayer.currentTime);
@@ -1224,6 +1294,12 @@
         if (resumeAt <= 0) resumeAt = Number(S._lastKnownPos) || 0;
         S._nativeResumePos = resumeAt > 0 ? resumeAt : -1;
         S._nativeResumePlayId = last.args ? last.args[0] : null;
+        // 自动播放被拒等回退：客户端原本的 play 命令被前端“假成功”吞掉了，
+        // 原生只收到 load 不会自己出声（真机实测 playedTime 一直为 0）。
+        // 记录原 play 参数，原生 onLoad 成功后补发一次原生 play。
+        S._nativePendingPlay = (reason === "disabled")
+            ? null
+            : ((S.playIntent && S._nativePlayArgs) ? S._nativePlayArgs.slice(0, 2) : null);
         if (resumeAt > 0) notePosition(resumeAt);
         clearErrorRetryTimer();
         clearRefresh();
@@ -1231,7 +1307,6 @@
         S._pendingMediaRecovery = false;
         S._recovering = false;
         S._errorRecoveryExhausted = true;
-        S.temporaryDisabled = true;
         S.info.url = "(native-fallback) " + (last.path || (last.args && last.args[1] && last.args[1].musicurl) || "");
         S.generation++;
         stopCurrentPlayer();
@@ -1241,13 +1316,24 @@
         C.log("warn", "native fallback: " + (reason || "unknown"));
         C.emit("nativeFallback", { reason: reason || "unknown" });
         if (!originCall || !last.args) {
+            S.temporaryDisabled = false;
+            S.playIntent = false;
+            S._nativePendingPlay = null;
             reportTerminalLoadError("native-fallback-unavailable");
             return false;
         }
+        S.temporaryDisabled = true;
         try {
-            nativeBypassCall("audioplayer.load", last.callback || function () { }, last.args);
+            nativeBypassCall("audioplayer.load", function () {
+                var p = arguments[0];
+                C.log("info", "native fallback load callback: code=" + (p && p.code) + " args=" + arguments.length);
+                if (typeof last.callback === "function") return last.callback.apply(this, arguments);
+            }, last.args);
             return true;
         } catch (e) {
+            S.temporaryDisabled = false;
+            S.playIntent = false;
+            S._nativePendingPlay = null;
             C.log("error", "native fallback load failed: " + C.safeErr(e));
             reportTerminalLoadError("native-fallback-failed");
             return false;
@@ -1259,22 +1345,36 @@
         if (!S.temporaryDisabled || !originCall) return;
         if (!payload || payload.code !== 0) return;
         var pos = Number(S._nativeResumePos);
-        if (!isFinite(pos) || pos <= 0) return;
         var last = S._lastLoad || {};
         var playId = S._nativeResumePlayId != null
             ? String(S._nativeResumePlayId)
             : String((last.args && last.args[0]) || "");
-        S._nativeResumePos = -1;
-        S._nativeResumePlayId = null;
-        if (!playId) return;
-        var seekId = "fp3resume-" + (++S._refreshSeq);
-        try {
-            nativeBypassCall("audioplayer.seek", function () { }, [playId, seekId, pos]);
-            notePosition(pos);
-            C.log("info", "原生续播：恢复位置 " + pos.toFixed(2) + "s");
-            C.emit("nativeResumeSeek", { pos: pos });
-        } catch (e) {
-            C.log("warn", "原生续播 seek 失败：" + C.safeErr(e));
+        if (isFinite(pos) && pos > 0 && playId) {
+            S._nativeResumePos = -1;
+            S._nativeResumePlayId = null;
+            var seekId = "fp3resume-" + (++S._refreshSeq);
+            try {
+                nativeBypassCall("audioplayer.seek", function () { }, [playId, seekId, pos]);
+                notePosition(pos);
+                C.log("info", "原生续播：恢复位置 " + pos.toFixed(2) + "s");
+                C.emit("nativeResumeSeek", { pos: pos });
+            } catch (e) {
+                C.log("warn", "原生续播 seek 失败：" + C.safeErr(e));
+            }
+        } else {
+            S._nativeResumePos = -1;
+            S._nativeResumePlayId = null;
+        }
+        if (S._nativePendingPlay && S.playIntent) {
+            var pargs = S._nativePendingPlay;
+            S._nativePendingPlay = null;
+            try {
+                nativeBypassCall("audioplayer.play", function () { }, [String(pargs[0]), String(pargs[1])]);
+                C.log("info", "原生回退：补发 play 启动原生播放");
+                C.emit("nativeResumePlay", { audioId: String(pargs[0]) });
+            } catch (e2) {
+                C.log("warn", "原生续播 play 失败：" + C.safeErr(e2));
+            }
         }
     }
 
@@ -1289,6 +1389,10 @@
 
         // 记录本次 load 供任意异步失败路径回退（nativeNcmFallback 使用）
         S._lastLoad = { args: args, callback: callback, path: audioInfo.path };
+        S._disableHandoff = null;
+        S._nativePlayArgs = null;
+        S._nativePendingPlay = null;
+        cancelNativeRetry();
         clearErrorRetryTimer();
         clearRefresh();
         S._loadToken = (S._loadToken | 0) + 1;
@@ -1451,6 +1555,12 @@
                 // 1.0.3：原生回退后必须保持 sticky，绝不在 play-command 上自动重装前端
                 // （旧逻辑会重放同一个过期 URL，再次 error → fallback → play 死循环）。
                 if (S.temporaryDisabled && name !== "audioplayer.load" && !S.isDolbyAtm) {
+                    if (name === "audioplayer.pause" || name === "audioplayer.stop") {
+                        // 等待原生 load 时用户已经按了暂停/停止：不能再补发之前的 play
+                        S._nativePendingPlay = null;
+                        S.playIntent = false;
+                        cancelNativeRetry();
+                    }
                     return origin.apply(this, arguments);
                 }
 
@@ -1502,7 +1612,10 @@
 
                 if (name === "audioplayer.play") {
                     if (S.isDolbyAtm || S.temporaryDisabled) return origin.apply(this, arguments);
-                    if (args && args.length >= 2 && idMatchesTrack(args)) S.currentAudioId = [args[0], args[1]];
+                    if (args && args.length >= 2 && idMatchesTrack(args)) {
+                        S.currentAudioId = [args[0], args[1]];
+                        S._nativePlayArgs = [args[0], args[1]];
+                    }
                     // 用户的"想播"意图先落到状态上：即使元素拒绝 play()，
                     // 看门狗也能凭 playState=1 判定"应该在播却没动"并开始自愈。
                     S.playIntent = true;
@@ -1534,6 +1647,8 @@
                 if (name === "audioplayer.pause") {
                     if (S.isDolbyAtm || S.temporaryDisabled) return origin.apply(this, arguments);
                     S.playIntent = false;
+                    S._nativePlayArgs = null;
+                    S._nativePendingPlay = null;
                     clearRefresh();
                     clearErrorRetryTimer();
                     if (S.currentAudioPlayer) {
@@ -1554,6 +1669,8 @@
                     // 前端持有音频时原生并无播放源：若透传，前端会继续出声且状态机错位
                     S.generation++;
                     S.playIntent = false;
+                    S._nativePlayArgs = null;
+                    S._nativePendingPlay = null;
                     clearRefresh();
                     S._recovering = false;
                     S._pendingMediaRecovery = false;
@@ -1708,9 +1825,32 @@
             if (S.watchdog && C.cfgGet("watchdog.enabled", true) !== false) S.watchdog.start();
             applyDisabledStyle(false);
         } else {
+            // 播放中禁用：先把当前曲目与进度交回原生播放器，避免“禁用即静音”和 UI 状态残留。
+            if (S.currentAudioPlayer && S._lastLoad && S._lastLoad.args && originCall) {
+                var wasPlaying = !S.currentAudioPlayer.paused && !!S.playIntent;
+                try {
+                    nativeNcmFallback("disabled");
+                    var h0 = String(S.currentAudioId[0] || "");
+                    var h1 = String(S.currentAudioId[1] || "");
+                    if (!h1 && S._lastLoad && S._lastLoad.args) h1 = String(S._lastLoad.args[0] || "");
+                    var hPos = Number(S._nativeResumePos);
+                    S._disableHandoff = {
+                        id0: h0,
+                        id1: h1,
+                        pos: isFinite(hPos) && hPos > 0 ? hPos : 0,
+                        playing: wasPlaying,
+                        playId: S._nativeResumePlayId != null
+                            ? String(S._nativeResumePlayId)
+                            : String((S._lastLoad && S._lastLoad.args && S._lastLoad.args[0]) || h0)
+                    };
+                } catch (e) {
+                    C.log("error", "disable handoff failed: " + C.safeErr(e));
+                }
+            }
             S.generation++;
             S.playIntent = false;
             S._lastLoad = null;
+            cancelNativeRetry();
             if (S.watchdog) S.watchdog.stop();
             // 禁用时必须解除歌词镜像，否则原生音量还停在 0（用户会以为"插件禁用后没声音"）
             if (S.lyrics) S.lyrics.stopMirror({ dropLoad: true, reason: "disabled" });
@@ -1797,6 +1937,8 @@
             temporaryDisabled: S.temporaryDisabled,
             hasPlayer: !!audio,
             playing: S.info.playState === 1,
+            playIntent: !!S.playIntent,
+            hasLoad: !!(S._lastLoad && S._lastLoad.args),
             paused: audio ? !!audio.paused : true,
             currentTime: audio ? audio.currentTime : 0,
             readyState: audio ? audio.readyState : -1,
@@ -1873,6 +2015,9 @@
                 }
             }
         });
+        if (S.lyrics && typeof S.lyrics.cleanupStaleClock === "function") {
+            try { S.lyrics.cleanupStaleClock(); } catch (e) { /* ignore */ }
+        }
         C.log("info", "lyrics bridge ready (mode=" + C.cfgGet("lyrics.mode", "probe") + ")");
         return S.lyrics;
     }
