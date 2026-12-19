@@ -23,7 +23,7 @@
     var C = g.FP3PeqCore;
     if (!D || !C) throw new Error("peq-dsp.js requires peq-dsp-core.js + peq-core.js");
 
-    var VERSION = "1.0";
+    var VERSION = "1.01";
     var SLOT_ID = "parametriceq";
     var SLOT_PRIORITY = 100;
 
