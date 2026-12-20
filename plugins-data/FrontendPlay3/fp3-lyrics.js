@@ -59,6 +59,9 @@
     var POLICIES = ["always", "on-demand"];
     var CLOCK_RATE = 8000;            // 静音时钟 WAV：8kHz / 单声道 / 8bit PCM
     var MAX_CLOCK_SEC = 1800;         // 超过 30 分钟的歌回退原音频镜像（文件最大约 14.4MB）
+    var CLOCK_FILE_KEY = "fp3.lastClockFile";
+    var CLOCK_REMOVE_DELAYS = [120, 250, 500, 1000, 2000];
+    var NATIVE_GUARD_MS = 1500;
 
     function noop() { }
 
@@ -79,6 +82,8 @@
             mirroredId: null,
             mirrorPair: null,
             mutedNative: false,
+            nativeGuardUntil: 0,
+            removeJobs: Object.create(null),
             startedAt: 0,
             requestedAt: 0,
             native: { load: 0, progress: 0, playState: 0, seek: 0, lastProgressAt: 0, lastEventAt: 0 },
@@ -551,14 +556,103 @@
             return info;
         }
 
+        function rememberClockFile(path) {
+            try {
+                if (g.localStorage && path) g.localStorage.setItem(CLOCK_FILE_KEY, String(path));
+            } catch (e) { /* ignore */ }
+        }
+
+        function forgetClockFile(path) {
+            try {
+                if (!g.localStorage) return;
+                if (!path || g.localStorage.getItem(CLOCK_FILE_KEY) === String(path)) {
+                    g.localStorage.removeItem(CLOCK_FILE_KEY);
+                }
+            } catch (e) { /* ignore */ }
+        }
+
+        /**
+         * 删除静音时钟 WAV。Windows 上原生播放器刚收到 stop 时文件句柄可能还没释放，
+         * 所以失败后按退避节奏重试；最终成功才清掉 localStorage 里的待清理记录。
+         */
         function removeClockFile(path) {
             if (!path) return;
-            try {
-                var fs = g.betterncm && g.betterncm.fs;
-                if (fs && typeof fs.remove === "function") {
-                    var r = fs.remove(path);
-                    if (r && typeof r.then === "function") r.then(noop, noop);
+            var fs = g.betterncm && g.betterncm.fs;
+            if (!fs || typeof fs.remove !== "function") return;
+            path = String(path);
+            if (st.removeJobs[path]) return;
+            var job = { path: path, attempt: 0, timer: 0 };
+            st.removeJobs[path] = job;
+
+            function finish(ok, err) {
+                if (ok) {
+                    delete st.removeJobs[path];
+                    forgetClockFile(path);
+                    return;
                 }
+                if (job.attempt < CLOCK_REMOVE_DELAYS.length) {
+                    var delay = CLOCK_REMOVE_DELAYS[job.attempt++];
+                    job.timer = setTimer(function () {
+                        job.timer = 0;
+                        attempt();
+                    }, delay);
+                    return;
+                }
+                delete st.removeJobs[path];
+                log("warn", "lyrics mirror: 删除静音时钟文件失败（" + path + "）："
+                    + String((err && err.message) || err || "unknown"));
+            }
+
+            function attempt() {
+                var r;
+                try {
+                    r = fs.remove(path);
+                } catch (e) {
+                    finish(false, e);
+                    return;
+                }
+                if (r && typeof r.then === "function") {
+                    r.then(function (out) {
+                        if (out === false) finish(false, new Error("remove returned false"));
+                        else finish(true);
+                    }, function (err) { finish(false, err); });
+                } else if (r === false) {
+                    finish(false, new Error("remove returned false"));
+                } else {
+                    finish(true);
+                }
+            }
+            attempt();
+        }
+
+        /** 启动时清理上次进程退出/崩溃遗留的时钟文件（记录在 localStorage） */
+        function cleanupStaleClock() {
+            var stored = null;
+            try {
+                if (g.localStorage) stored = g.localStorage.getItem(CLOCK_FILE_KEY);
+            } catch (e) { stored = null; }
+            if (stored && (!st.clock || st.clock.path !== stored)) removeClockFile(stored);
+
+            // localStorage 只记得最近一个路径；旧版本或异常退出留下的文件按文件名一并扫掉。
+            var fs = g.betterncm && g.betterncm.fs;
+            var dir = clockDir();
+            if (!dir || !fs || typeof fs.readDir !== "function") return;
+            try {
+                function processListing(entries) {
+                    if (!entries || typeof entries.length !== "number") return;
+                    for (var i = 0; i < entries.length; i++) {
+                        var p = entries[i];
+                        if (typeof p !== "string") continue;
+                        var name = p.replace(/\\/g, "/");
+                        name = name.substring(name.lastIndexOf("/") + 1);
+                        if (!/^fp3-clock-[\d.]+-\d+\.wav$/i.test(name)) continue;
+                        if (st.clock && st.clock.path && String(st.clock.path).toLowerCase() === p.toLowerCase()) continue;
+                        removeClockFile(p);
+                    }
+                }
+                var listing = fs.readDir(dir);
+                if (listing && typeof listing.then === "function") listing.then(processListing, noop);
+                else processListing(listing);
             } catch (e) { /* ignore */ }
         }
 
@@ -746,6 +840,7 @@
             var path = (g.FP3Core && typeof g.FP3Core.joinPath === "function")
                 ? g.FP3Core.joinPath(dir, fname)
                 : dir.replace(/[\\/]+$/, "") + (dir.indexOf("\\") >= 0 ? "\\" : "/") + fname;
+            rememberClockFile(path);
             var bytes = 44 + Math.max(1, Math.ceil(sec * CLOCK_RATE));
             var dur = Number(audioInfo && audioInfo.songDuration);
             if (!isFinite(dur) || dur <= 0) dur = Number(audioInfo && audioInfo.duration) || 0;
@@ -921,9 +1016,14 @@
             if (!st.mirroring && !st.mutedNative) return false;
             var id = st.mirroredId;
             var oldClockPath = (st.clock && st.clock.path) || null;
+            var stalePrevPath = st.prevClockPath && st.prevClockPath !== oldClockPath ? st.prevClockPath : null;
             var pair = st.mirrorPair || [id, id];
+            // 影子播放器停止后，它排队中的 onPlayState/onLoad 等回调可能晚一点才到；
+            // 这段时间继续屏蔽，否则停在镜像后 UI 会误以为前端播放被暂停（播放按钮图标错位）。
+            st.nativeGuardUntil = now() + NATIVE_GUARD_MS;
             try {
-                safeCall("audioplayer.pause", [pair[0], pair[1]]);
+                if (oldClockPath) safeCall("audioplayer.stop", [pair[0], pair[1]]);
+                else safeCall("audioplayer.pause", [pair[0], pair[1]]);
                 if (st.mutedNative) {
                     // 恢复原生音量（用我们当前音量，避免把用户的音量设置留成 0）
                     var v = H.getVolume ? H.getVolume() : 0.5;
@@ -937,7 +1037,9 @@
             st.mutedNative = false;
             st.lastStopReason = o.reason || (o.silent ? "silent" : "manual");
             resetClock(st.lastStopReason);
+            st.prevClockPath = null;
             if (oldClockPath) removeClockFile(oldClockPath);
+            if (stalePrevPath) removeClockFile(stalePrevPath);
             if (!o.silent) {
                 log("info", "lyrics mirror: 已停止镜像并恢复原生音量（" + st.lastStopReason + "）");
                 emit("lyricsMirror", { on: false, audioId: id, reason: st.lastStopReason });
@@ -1009,8 +1111,12 @@
                 }
                 if (name === "audioplayer.stop") {
                     st.forwards++;
+                    var wasMirroring = st.mirroring || st.mutedNative;
+                    var hadClock = !!(st.clock && st.clock.enabled && st.clock.path);
                     stopMirror({ silent: true, reason: "front-stop" });
-                    return safeCall("audioplayer.stop", [a[0], a[1]]);
+                    if (!wasMirroring || !hadClock) return safeCall("audioplayer.stop", [a[0], a[1]]);
+                    // 静音时钟的 stop 已由 stopMirror 发送（用于释放 WAV 句柄）
+                    return true;
                 }
                 if (name === "audioplayer.setVolume") {
                     // 原生必须保持 0：音量由前端元素承担。
@@ -1202,6 +1308,7 @@
             stopMirror: stopMirror,
             mirrorCommand: mirrorCommand,
             onNativeFallback: onNativeFallback,
+            cleanupStaleClock: cleanupStaleClock,
             tick: tick,
             pin: pin,
             setMode: setMode,
@@ -1211,6 +1318,9 @@
             getPolicy: function () { return c().policy; },
             // 镜像期间原生播放器只是"影子"，它的状态不许回灌给 UI
             isMirroring: function () { return st.mirroring === true; },
+            shouldShieldNative: function () {
+                return st.mirroring === true || (st.nativeGuardUntil && now() < st.nativeGuardUntil);
+            },
             status: status,
             state: st
         };
