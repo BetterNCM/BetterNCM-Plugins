@@ -16,7 +16,7 @@
     var D = g.FP3PeqDspCore;
     if (!D) throw new Error("peq-core.js requires peq-dsp-core.js");
 
-    var VERSION = "1.0";
+    var VERSION = "1.01";
     var STATE_KEY = "peq.v3.state";
     var LEGACY_STATE_KEY = "peq.state";
     var PRESET_KEY = "peq.presets";        // 0.1.2 的旧键：只读，用于迁移 & 回滚安全
