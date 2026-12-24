@@ -1,0 +1,46 @@
+{
+  "manifest_version": 1,
+  "name": "OriginalCoverDL",
+  "slug": "OriginalCoverDL",
+  "preview": "preview.jpg",
+  "version": "0.1.0",
+  "author": "SmallM1NG",
+  "description": "自定义下载普通曲目以及播客曲目时内嵌的封面尺寸。",
+  "type": "extension",
+  "betterncm_version": ">=1.0.0",
+  "ncm3-compatible": true,
+  "ncm-version-req": ">=2.10.0 <2.11.0 || >=3.1.0 <3.2.0",
+  "injects": {
+    "Main": [
+      {
+        "file": "main.js"
+      }
+    ]
+  },
+  "hijacks": {
+    ">=2.10.0 <2.11.0": {
+      "orpheus://orpheus/pub/core": [
+        {
+          "type": "regex",
+          "id": "original-cover-dl-download",
+          "from": "(\"download\\.start\",\\{id:[\\w$]+,url:)([\\w$]+\\.[\\w$]+\\(\"\"\\.concat\\(([\\w$]+)\\.picUrl,\"\\?param=640y640&quality=100\"\\),\\{noWebp:!0\\}\\))(,rel_path:[\\w$]+\\.tmpPicUrl)",
+          "to": "$1(window.__originalCoverDL ? window.__originalCoverDL($3,()=>$2) : $2)$4"
+        },
+        {
+          "type": "regex",
+          "id": "original-cover-dl-program-v2",
+          "from": "(programId:([\\w$]+)\\.id,djId:.{0,1800}?lyricId:([\\w$]+)\\?0:[\\w$]+\\.musicId,picUrl:)([\\w$]+\\.albumPic),tmpPicUrl:",
+          "to": "$1($3&&window.__ocdlProgramCover&&window.__ocdlProgramCover($2)||$4),tmpPicUrl:"
+        }
+      ]
+    },
+    ">=3.1.0 <3.2.0": {
+      "orpheus://orpheus/pub/hybrid/": {
+        "type": "regex",
+        "id": "original-cover-dl-download-v3",
+        "from": "(Object\\([\\w$]+\\.[\\w$]+\\)\\(\"\"\\.concat\\(([\\w$]+)\\.picUrl,\"\\?param=640y640&quality=100\"\\),\\{noWebp:!0\\}\\))(,\\{type:[\\w$]+\\}=yield [\\w$]+\\([\\w$]+\\.Download\\.downloadSync\\.bind\\([\\w$]+\\.Download\\),\\{id:[\\w$]+\\.id,url:[\\w$]+,relativePath:[\\w$]+\\.tmpPicUrl)",
+        "to": "(window.__originalCoverDL ? window.__originalCoverDL($2,()=>$1) : $1)$3"
+      }
+    }
+  }
+}
