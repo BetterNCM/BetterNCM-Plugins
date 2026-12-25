@@ -1,0 +1,23 @@
+{
+  "$schema": "https://raw.githubusercontent.com/BetterNCM/BetterNCM-Plugins/refs/heads/master/manifest-schema.json",
+  "manifest_version": 1,
+  "slug": "skyline-lyric",
+  "name": "天际屏桌面歌词",
+  "version": "0.1.1",
+  "betterncm_version": ">=1.0.0",
+  "author": "lemonno2333",
+  "author_link": "https://github.com/lemonno2333",
+  "description": "把桌面歌词换成小米 YU7 天际屏样式：宿主是独立悬浮窗，插件只负责把歌词与播放进度喂给它。",
+  "preview": "preview.jpg",
+  "type": "extension",
+  "require_restart": false,
+  "ncm-version-req": "> 3.1.11",
+  "ncm3-compatible": true,
+  "injects": {
+    "Main": [
+      {
+        "file": "main.js"
+      }
+    ]
+  }
+}
