@@ -1,0 +1,362 @@
+{
+    "$schema": "https://raw.githubusercontent.com/BetterNCM/BetterNCM-Plugins/refs/heads/master/manifest-schema.json",
+    "manifest_version": 1,
+    "name": "NCM Tweaks",
+    "slug": "ncm-tweaks",
+    "version": "0.4.3",
+    "author": "eepytofu",
+    "author_link": "https://github.com/eepytofu",
+    "description": "含原生进程补丁：修复歌词延迟、降低开销、优化缓存库(WAL)、拦截遥测推广与 P2P",
+    "preview": "preview.webp",
+    "type": "extension",
+    "betterncm_version": ">=1.3.4",
+    "ncm-version-req": ">=3.1.45 <3.1.47",
+    "ncm3-compatible": true,
+    "require_restart": true,
+    "native_plugin": "backend.dll",
+    "injects": {
+        "Main": [
+            {
+                "file": "src/settings.js"
+            },
+            {
+                "file": "src/telemetry.js"
+            },
+            {
+                "file": "src/ui.js"
+            },
+            {
+                "file": "src/panel.js"
+            },
+            {
+                "file": "src/main.js"
+            }
+        ]
+    },
+    "hijacks": {
+        ">=3.1.45 <3.1.47": {
+            "orpheus://orpheus/pub/app.html": [
+                {
+                    "type": "replace",
+                    "id": "ncm-tweaks-early-telemetry",
+                    "from": "<script>window._enterAppTime=(new Date).getTime()</script>",
+                    "to": "<script>window._enterAppTime=(new Date).getTime();(function(){var e={fixLyricTiming:true,blockTelemetry:true,blockPromoPopups:true,optimizePerf:true,optimizeStorage:true,hideHomeBanners:false,hidePetIcon:false,hideFollowRedDot:false};try{var s=JSON.parse(localStorage.getItem('ncm-tweaks:settings')||'{}');['fixLyricTiming','blockTelemetry','blockPromoPopups','optimizePerf','optimizeStorage','hideHomeBanners','hidePetIcon'].forEach(function(k){if(typeof s[k]==='boolean')e[k]=s[k];});var cs=typeof s.cleanSidebar==='boolean'?s.cleanSidebar:false;var hf=typeof s.hideSidebarFollowing==='boolean'?s.hideSidebarFollowing:true;e.hideFollowRedDot=cs&&hf;}catch(_){}window.__ncmTweaksEarly=e;window.__ncmTweaksBlockTelemetry=e.blockTelemetry;window.__ncmTweaksEarlyBlocked=[];window.__ncmTweaksEarlyBlockedCount=0;window.__ncmTweaksSkipApi=function(f,res){var w=window.__ncmTweaks||window.__ncmTweaksEarly;if(w&&w[f]){if(window.__ncmTweaks)window.__ncmTweaks._apiBlocked=(window.__ncmTweaks._apiBlocked||0)+1;return Promise.resolve(res);}return null;};window.__ncmTweaksAudit=function(f,flag){return function(src){var O=f(Boolean)(src).constructor;return new O(function(sub){var t=0,last,has=false;function fl(){t=0;if(has){has=false;sub.next(last);}}var inner=src.subscribe({next:function(v){var w=window.__ncmTweaks||window.__ncmTweaksEarly;if(window.__ncmTweaks)window.__ncmTweaks[flag]=true;if(w&&w.fixLyricTiming){if(t){clearTimeout(t);t=0;}has=false;sub.next(v);return;}last=v;has=true;if(!t)t=setTimeout(fl,500);},error:function(er){if(t){clearTimeout(t);t=0;}sub.error(er);},complete:function(){if(t){clearTimeout(t);t=0;}has=false;sub.complete();}});return function(){if(t){clearTimeout(t);t=0;}inner.unsubscribe();};});};};var neteaseRe=/(?:^|\\.)(?:163\\.com|126\\.net|163yun\\.com|netease\\.com)$/i;var fileRe=/^(?:musicapm|desktopApmSdk|music-corona)[^/]*\\.js$/i;function hit(u){if(!u)return false;try{var p=new URL(u,location.href);if(p.protocol!=='orpheus:'&&!neteaseRe.test(p.hostname.toLowerCase()))return false;var path=p.pathname||'';var idx=path.lastIndexOf('/');return fileRe.test(idx===-1?path:path.slice(idx+1));}catch(_){return false;}}window.__ncmTweaksMatchScript=hit;['appendChild','insertBefore'].forEach(function(m){var o=Node.prototype[m];if(typeof o!=='function')return;Node.prototype[m]=function(n){if(window.__ncmTweaksBlockTelemetry&&n&&n.tagName==='SCRIPT'){var u=n.src||(n.getAttribute&&n.getAttribute('src'))||'';if((window.__ncmTweaksMatchScript||hit)(u)){window.__ncmTweaksEarlyBlockedCount+=1;if(window.__ncmTweaksEarlyBlocked.length>=20)window.__ncmTweaksEarlyBlocked.shift();window.__ncmTweaksEarlyBlocked.push(u);setTimeout(function(){try{n.dispatchEvent(new Event('load'));}catch(_){}},0);return n;}}return o.apply(this,arguments);};});window.__ncmTweaksEarlyHook=true;})();</script>"
+                }
+            ],
+            "orpheus://orpheus/pub/hybrid/app.chunk": [
+                {
+                    "type": "replace",
+                    "id": "ncm-tweaks-lyric-sync-main",
+                    "from": "Object(c.auditTime)(500),Object(c.filter)(()=>!(null===l||void 0===l||!l.current))",
+                    "to": "(window.__ncmTweaksAudit?window.__ncmTweaksAudit(Object(c.filter),'_hijackMain'):Object(c.auditTime)(500)),Object(c.filter)(()=>!(null===l||void 0===l||!l.current))"
+                },
+                {
+                    "type": "replace",
+                    "id": "ncm-tweaks-lyric-sync-mini",
+                    "from": "Object(c.auditTime)(500),Object(c.map)(e=>{const t=Number(e.current),n=Object(et.a)(",
+                    "to": "(window.__ncmTweaksAudit?window.__ncmTweaksAudit(Object(c.filter),'_hijackMini'):Object(c.auditTime)(500)),Object(c.map)(e=>{const t=Number(e.current),n=Object(et.a)("
+                },
+                {
+                    "type": "replace",
+                    "id": "ncm-tweaks-vip-cashier-auto",
+                    "from": "static openCashier(e){",
+                    "to": "static openCashier(e){var __nt=window.__ncmTweaks||window.__ncmTweaksEarly;if(e&&e.refer==='iosCashierPopWindow'&&__nt&&__nt.blockPromoPopups){if(window.__ncmTweaks)window.__ncmTweaks._cashierBlocked=(window.__ncmTweaks._cashierBlocked||0)+1;return;}"
+                },
+                {
+                    "type": "replace",
+                    "id": "ncm-tweaks-vip-send-modal",
+                    "from": "static openGeneralSendVipModel(e){",
+                    "to": "static openGeneralSendVipModel(e){var __nt=window.__ncmTweaks||window.__ncmTweaksEarly;if(e&&e.exposureCode&&__nt&&__nt.blockPromoPopups){if(window.__ncmTweaks)window.__ncmTweaks._sendVipBlocked=(window.__ncmTweaks._sendVipBlocked||0)+1;return;}"
+                },
+                {
+                    "type": "replace",
+                    "id": "ncm-tweaks-dawn-skip",
+                    "from": "v.a.load({loader:()=>Promise.all([n.e(23),n.e(171)]).then(n.bind(null,2983)),process:()=>{}})",
+                    "to": "v.a.load({loader:()=>(window.__ncmTweaks||window.__ncmTweaksEarly||{}).blockTelemetry?((window.__ncmTweaksBoot||(window.__ncmTweaksBoot={})).dawn=!0,Promise.resolve()):Promise.all([n.e(23),n.e(171)]).then(n.bind(null,2983)),process:()=>{}})"
+                },
+                {
+                    "type": "replace",
+                    "id": "ncm-tweaks-logstack-follow",
+                    "from": "v.a.load({loader:()=>n.e(173).then(n.bind(null,2982)),process:async e=>{let{intervalLogStack:t}=e;await t(),await Object(b.Jf)({resourcePositions:\"MainTabFollow\"}),setInterval(()=>{Object(b.Jf)({resourcePositions:\"MainTabFollow\"})},36e5)}})",
+                    "to": "v.a.load({loader:()=>(window.__ncmTweaks||window.__ncmTweaksEarly||{}).blockTelemetry?((window.__ncmTweaksBoot||(window.__ncmTweaksBoot={})).logStack=!0,Promise.resolve({intervalLogStack:()=>{}})):n.e(173).then(n.bind(null,2982)),process:async e=>{let{intervalLogStack:t}=e;await t();var __nt=window.__ncmTweaks||window.__ncmTweaksEarly;if(!(__nt&&__nt.hideFollowRedDot)){await Object(b.Jf)({resourcePositions:\"MainTabFollow\"});setInterval(()=>{var __w=window.__ncmTweaks||window.__ncmTweaksEarly;if(!(__w&&__w.hideFollowRedDot))Object(b.Jf)({resourcePositions:\"MainTabFollow\"})},36e5)}}})"
+                },
+                {
+                    "type": "replace",
+                    "id": "ncm-tweaks-wapm-fps-skip",
+                    "from": "v.a.load({loader:()=>Promise.all([n.e(8),n.e(169)]).then(n.bind(null,3110)),process:e=>{let{default:t}=e;t()}})",
+                    "to": "v.a.load({loader:()=>(window.__ncmTweaks||window.__ncmTweaksEarly||{}).blockTelemetry?((window.__ncmTweaksBoot||(window.__ncmTweaksBoot={})).wapmFps=!0,Promise.resolve({default:()=>{}})):Promise.all([n.e(8),n.e(169)]).then(n.bind(null,3110)),process:e=>{let{default:t}=e;t()}})"
+                },
+                {
+                    "type": "replace",
+                    "id": "ncm-tweaks-wapm-upload-skip",
+                    "from": "v.a.load({loader:()=>n.e(227).then(n.bind(null,2268)),process:e=>{let{startUpload:t}=e;t()}})",
+                    "to": "v.a.load({loader:()=>(window.__ncmTweaks||window.__ncmTweaksEarly||{}).blockTelemetry?((window.__ncmTweaksBoot||(window.__ncmTweaksBoot={})).wapmUpload=!0,Promise.resolve({startUpload:()=>{}})):n.e(227).then(n.bind(null,2268)),process:e=>{let{startUpload:t}=e;t()}})"
+                },
+                {
+                    "type": "replace",
+                    "id": "ncm-tweaks-applog-mute",
+                    "from": "return yield Nt.call(\"app.log\",e),!0",
+                    "to": "if((window.__ncmTweaks||window.__ncmTweaksEarly||{}).optimizePerf){if(window.__ncmTweaks)window.__ncmTweaks._appLogSuppressed=(window.__ncmTweaks._appLogSuppressed||0)+1;return!0}return yield Nt.call(\"app.log\",e),!0"
+                },
+                {
+                    "type": "replace",
+                    "id": "ncm-tweaks-statis-ipc",
+                    "from": "return yield Nt.call(\"app.statis\",e,JSON.stringify(n)),!0}catch(am){return!1}})))(...e)}));return yield n(e,t)}))}sendStatis(){return c(this,void 0,void 0,(function*(){const e=(...e)=>c(this,void 0,void 0,(function*(){return yield(()=>c(this,void 0,void 0,(function*(){return yield Nt.call(\"app.sendStatis\"),!0})))(...e)}));return yield e()}))}report2Dawn(e){return c(this,void 0,void 0,(function*(){const t=(...e)=>c(this,void 0,void 0,(function*(){return yield(e=>c(this,void 0,void 0,(function*(){return yield Nt.call(\"app.statisV2\",\"dawn\",e),!0})))(...e)}));return yield t(e)}))}reportApm(e){return c(this,void 0,void 0,(function*(){const t=(...e)=>c(this,void 0,void 0,(function*(){return yield(e=>c(this,void 0,void 0,(function*(){return yield Nt.call(\"app.statisV2\",\"apm\",e),!0})))(...e)}));return yield t(e)}))}",
+                    "to": "if((window.__ncmTweaks||window.__ncmTweaksEarly||{}).blockTelemetry){if(window.__ncmTweaks)window.__ncmTweaks._statisBlocked=(window.__ncmTweaks._statisBlocked||0)+1;return!0}return yield Nt.call(\"app.statis\",e,JSON.stringify(n)),!0}catch(am){return!1}})))(...e)}));return yield n(e,t)}))}sendStatis(){if((window.__ncmTweaks||window.__ncmTweaksEarly||{}).blockTelemetry){if(window.__ncmTweaks)window.__ncmTweaks._statisBlocked=(window.__ncmTweaks._statisBlocked||0)+1;return Promise.resolve(!0)}return c(this,void 0,void 0,(function*(){const e=(...e)=>c(this,void 0,void 0,(function*(){return yield(()=>c(this,void 0,void 0,(function*(){return yield Nt.call(\"app.sendStatis\"),!0})))(...e)}));return yield e()}))}report2Dawn(e){if((window.__ncmTweaks||window.__ncmTweaksEarly||{}).blockTelemetry){if(window.__ncmTweaks)window.__ncmTweaks._statisBlocked=(window.__ncmTweaks._statisBlocked||0)+1;return Promise.resolve(!0)}return c(this,void 0,void 0,(function*(){const t=(...e)=>c(this,void 0,void 0,(function*(){return yield(e=>c(this,void 0,void 0,(function*(){return yield Nt.call(\"app.statisV2\",\"dawn\",e),!0})))(...e)}));return yield t(e)}))}reportApm(e){if((window.__ncmTweaks||window.__ncmTweaksEarly||{}).blockTelemetry){if(window.__ncmTweaks)window.__ncmTweaks._statisBlocked=(window.__ncmTweaks._statisBlocked||0)+1;return Promise.resolve(!0)}return c(this,void 0,void 0,(function*(){const t=(...e)=>c(this,void 0,void 0,(function*(){return yield(e=>c(this,void 0,void 0,(function*(){return yield Nt.call(\"app.statisV2\",\"apm\",e),!0})))(...e)}));return yield t(e)}))}"
+                },
+                {
+                    "type": "replace",
+                    "id": "ncm-tweaks-api-ad-data",
+                    "from": "Hi=Object(r.a)(\"/api/ad/monitor/impress\"),Fi=Object(r.a)(\"/api/ad/monitor/click\"),zi=Object(r.a)(\"/api/ad/get\"),Ui=e=>Object(r.a)({url:\"/api/ad/sdk/data\",method:\"POST\",cacheStrategy:g})(e,{shouldUseRawJsonBody:!0})",
+                    "to": "Hi=(...e)=>(window.__ncmTweaksSkipApi&&window.__ncmTweaksSkipApi(\"blockTelemetry\",{code:200}))||Object(r.a)(\"/api/ad/monitor/impress\")(...e),Fi=(...e)=>(window.__ncmTweaksSkipApi&&window.__ncmTweaksSkipApi(\"blockTelemetry\",{code:200}))||Object(r.a)(\"/api/ad/monitor/click\")(...e),zi=(...e)=>(window.__ncmTweaksSkipApi&&window.__ncmTweaksSkipApi(\"blockPromoPopups\",{code:200,data:null}))||Object(r.a)(\"/api/ad/get\")(...e),Ui=e=>(window.__ncmTweaksSkipApi&&window.__ncmTweaksSkipApi(\"blockPromoPopups\",{code:200,data:null}))||Object(r.a)({url:\"/api/ad/sdk/data\",method:\"POST\",cacheStrategy:g})(e,{shouldUseRawJsonBody:!0})"
+                },
+                {
+                    "type": "replace",
+                    "id": "ncm-tweaks-api-ad-pc",
+                    "from": "Er=()=>Object(r.a)({url:\"/api/ad/sdk/pc/visible\",cacheStrategy:y(y({},O),{},{privilegeRelated:!0})})({adextjson:\"{}\"}),Rr=e=>Object(r.a)(\"/api/ad/sdk/pc/audit\")({material_info:JSON.stringify(e)})",
+                    "to": "Er=()=>(window.__ncmTweaksSkipApi&&window.__ncmTweaksSkipApi(\"blockPromoPopups\",{code:200,data:{vipNeedRequest:0}}))||Object(r.a)({url:\"/api/ad/sdk/pc/visible\",cacheStrategy:y(y({},O),{},{privilegeRelated:!0})})({adextjson:\"{}\"}),Rr=e=>(window.__ncmTweaksSkipApi&&window.__ncmTweaksSkipApi(\"blockPromoPopups\",{code:200,data:null}))||Object(r.a)(\"/api/ad/sdk/pc/audit\")({material_info:JSON.stringify(e)})"
+                },
+                {
+                    "type": "replace",
+                    "id": "ncm-tweaks-vip-renew-auto",
+                    "from": "const{abtest:t,app:n}=c.a.getStore(),{osxVersionLimit:i}=n;if(i)return;const a=(null===e||void 0===e?void 0:e.resourceData)||{};c.a.getDispatch()({type:\"app/setOpenRenewModal\",payload:{isOpenRenewModal:!0}});",
+                    "to": "const{abtest:t,app:n}=c.a.getStore(),{osxVersionLimit:i}=n;if(i||(window.__ncmTweaks||window.__ncmTweaksEarly||{}).blockPromoPopups){if(!i&&window.__ncmTweaks)window.__ncmTweaks._cashierBlocked=(window.__ncmTweaks._cashierBlocked||0)+1;return;}const a=(null===e||void 0===e?void 0:e.resourceData)||{};c.a.getDispatch()({type:\"app/setOpenRenewModal\",payload:{isOpenRenewModal:!0}});"
+                },
+                {
+                    "type": "replace",
+                    "id": "ncm-tweaks-api-popup-home",
+                    "from": "il=e=>Object(r.a)({url:\"/api/music/multi/terminal/pc/home/global/popup\",format:e=>200===e.code?e.data:null,cacheStrategy:g})({interactRecords:e})",
+                    "to": "il=e=>(window.__ncmTweaksSkipApi&&window.__ncmTweaksSkipApi(\"blockPromoPopups\",null))||Object(r.a)({url:\"/api/music/multi/terminal/pc/home/global/popup\",format:e=>200===e.code?e.data:null,cacheStrategy:g})({interactRecords:e})"
+                },
+                {
+                    "type": "replace",
+                    "id": "ncm-tweaks-api-popup-notvip",
+                    "from": "Tl=(e,t)=>Object(r.a)({url:\"/api/resniche/tspopup/pc/notvip/show\",cacheStrategy:g})({listenCount:e,songList:t})",
+                    "to": "Tl=(e,t)=>(window.__ncmTweaksSkipApi&&window.__ncmTweaksSkipApi(\"blockPromoPopups\",{code:200,data:null}))||Object(r.a)({url:\"/api/resniche/tspopup/pc/notvip/show\",cacheStrategy:g})({listenCount:e,songList:t})"
+                },
+                {
+                    "type": "replace",
+                    "id": "ncm-tweaks-api-activity-report",
+                    "from": "Dl=e=>Object(r.a)({url:\"/api/music/multi/terminal/pc/desktop/activity/report\",cacheStrategy:g})(e)",
+                    "to": "Dl=e=>(window.__ncmTweaksSkipApi&&window.__ncmTweaksSkipApi(\"blockTelemetry\",{code:200}))||Object(r.a)({url:\"/api/music/multi/terminal/pc/desktop/activity/report\",cacheStrategy:g})(e)"
+                },
+                {
+                    "type": "replace",
+                    "id": "ncm-tweaks-api-banner",
+                    "from": "Nr=e=>Object(r.a)({url:\"/api/v2/banner/get\",cacheStrategy:y(y({},O),{},{userRelated:!1,demoteScene:\"choicePage\"})})({clientType:u.isOSX?\"osx\":\"pc\",adextjson:null!==e&&void 0!==e?e:\"{}\"})",
+                    "to": "Nr=e=>(window.__ncmTweaksSkipApi&&window.__ncmTweaksSkipApi(\"hideHomeBanners\",{code:200,banners:[]}))||Object(r.a)({url:\"/api/v2/banner/get\",cacheStrategy:y(y({},O),{},{userRelated:!1,demoteScene:\"choicePage\"})})({clientType:u.isOSX?\"osx\":\"pc\",adextjson:null!==e&&void 0!==e?e:\"{}\"})"
+                },
+                {
+                    "type": "replace",
+                    "id": "ncm-tweaks-api-pet-entry",
+                    "from": "Jl=()=>Object(r.a)({url:\"/api/usertool/terminal/pc/pet/entry/check\",format:e=>200===e.code?e.data:null,cacheStrategy:g})()",
+                    "to": "Jl=()=>(window.__ncmTweaksSkipApi&&window.__ncmTweaksSkipApi(\"hidePetIcon\",null))||Object(r.a)({url:\"/api/usertool/terminal/pc/pet/entry/check\",format:e=>200===e.code?e.data:null,cacheStrategy:g})()"
+                },
+                {
+                    "type": "replace",
+                    "id": "ncm-tweaks-api-pet-list",
+                    "from": "Yl=()=>Object(r.a)({url:\"/api/usertool/terminal/pc/pet/my/pets\",format:e=>200===e.code?e.data:null,cacheStrategy:O})()",
+                    "to": "Yl=()=>(window.__ncmTweaksSkipApi&&window.__ncmTweaksSkipApi(\"hidePetIcon\",null))||Object(r.a)({url:\"/api/usertool/terminal/pc/pet/my/pets\",format:e=>200===e.code?e.data:null,cacheStrategy:O})()"
+                },
+                {
+                    "type": "replace",
+                    "id": "ncm-tweaks-api-device-upload",
+                    "from": "Y=e=>Object(r.a)(\"/api/deviceinfo/center/upload\")({deviceName:e})",
+                    "to": "Y=e=>(window.__ncmTweaksSkipApi&&window.__ncmTweaksSkipApi(\"blockTelemetry\",{code:200}))||Object(r.a)(\"/api/deviceinfo/center/upload\")({deviceName:e})"
+                },
+                {
+                    "type": "replace",
+                    "id": "ncm-tweaks-marquee-focus",
+                    "from": "windowFocus:!1,windowShow:!0,vinylPage:\"all\"",
+                    "to": "windowFocus:!0,windowShow:!0,vinylPage:\"all\""
+                },
+                {
+                    "type": "replace",
+                    "id": "ncm-tweaks-typography-css-mount",
+                    "from": "componentDidMount(){this.props.ellipsis&&(this.getEllipsisState(),this.resizeObserver=new ResizeObserver(e=>{let[t]=e;this.offsetSizeRef={offsetHeight:t.contentRect.height,offsetWidth:t.contentRect.width},this.onResize()}))}",
+                    "to": "componentDidMount(){this.props.ellipsis&&!((window.__ncmTweaks||window.__ncmTweaksEarly||{}).optimizePerf&&this.canUseCSSEllipsis())&&(this.getEllipsisState(),this.resizeObserver=new ResizeObserver(e=>{let[t]=e;this.offsetSizeRef={offsetHeight:t.contentRect.height,offsetWidth:t.contentRect.width},this.onResize()}))}"
+                },
+                {
+                    "type": "replace",
+                    "id": "ncm-tweaks-typography-css-derived",
+                    "from": "static getDerivedStateFromProps(e,t){const{prevChildren:n}=t,i={};return i.prevChildren=e.children,e.ellipsis&&n!==e.children&&(i.isOverflowed=!0,i.ellipsisContent=e.children,i.expanded=!1,i.isTruncated=!0),i}",
+                    "to": "static getDerivedStateFromProps(e,t){const{prevChildren:n}=t,i={};if(i.prevChildren=e.children,e.ellipsis&&n!==e.children){const r=\"object\"===typeof e.ellipsis?e.ellipsis:null,a=!!(window.__ncmTweaks||window.__ncmTweaksEarly||{}).optimizePerf&&!e.copyable&&(!r||(!r.expandable&&Object(Ze.a)(r.expandText)&&(!r.pos||\"end\"===r.pos)&&!(r.suffix&&r.suffix.length)));i.isOverflowed=!0,i.ellipsisContent=e.children,i.expanded=!1,i.isTruncated=!a}return i}"
+                },
+                {
+                    "type": "replace",
+                    "id": "ncm-tweaks-typography-css-update",
+                    "from": "componentDidUpdate(e){this.props.children!==e.children&&(this.forceUpdate(),this.props.ellipsis&&this.getEllipsisState())}",
+                    "to": "componentDidUpdate(e){this.props.children!==e.children&&!((window.__ncmTweaks||window.__ncmTweaksEarly||{}).optimizePerf&&this.canUseCSSEllipsis())&&(this.forceUpdate(),this.props.ellipsis&&this.getEllipsisState())}"
+                },
+                {
+                    "type": "replace",
+                    "id": "ncm-tweaks-row-playback-dedup",
+                    "from": "Object(r.useEffect)(()=>{let e;const t=l.c.subscribe(t=>{setTimeout(()=>{e=requestIdleCallback(()=>{b(v(t,s))},d)},y)});return()=>{e&&cancelIdleCallback(e),t.unsubscribe()}},[s,y]),Object(r.useEffect)(()=>{let e;if(a){const r=l.b.pipe(Object(i.map)(e=>f(n,t,e))).subscribe(t=>{setTimeout(()=>{e=requestIdleCallback(()=>{u(t)},d)},y)});return()=>{e&&cancelIdleCallback(e),r.unsubscribe()}}const r=l.a.pipe(Object(i.map)(e=>p(n,t,e))).subscribe(t=>{setTimeout(()=>{e=requestIdleCallback(()=>{u(t)},d)},y)});return()=>{e&&cancelIdleCallback(e),r.unsubscribe()}},[a,t,n,y])",
+                    "to": "Object(r.useEffect)(()=>{let e,m=0,k=h;const t=l.c.subscribe(t=>{const w=v(t,s);if((window.__ncmTweaks||window.__ncmTweaksEarly||{}).optimizePerf){if(w===k)return;k=w;m&&clearTimeout(m);e&&cancelIdleCallback(e);e=0}m=setTimeout(()=>{m=0;e=requestIdleCallback(()=>{e=0;b(w)},d)},y)});return()=>{m&&clearTimeout(m),e&&cancelIdleCallback(e),t.unsubscribe()}},[s,y]),Object(r.useEffect)(()=>{let e,m=0,k=s;const o=a?l.b.pipe(Object(i.map)(e=>f(n,t,e))):l.a.pipe(Object(i.map)(e=>p(n,t,e)));const r=o.subscribe(t=>{if((window.__ncmTweaks||window.__ncmTweaksEarly||{}).optimizePerf){if(t===k)return;k=t;m&&clearTimeout(m);e&&cancelIdleCallback(e);e=0}m=setTimeout(()=>{m=0;e=requestIdleCallback(()=>{e=0;u(t)},d)},y)});return()=>{m&&clearTimeout(m),e&&cancelIdleCallback(e),r.unsubscribe()}},[a,t,n,y])"
+                },
+                {
+                    "type": "replace",
+                    "id": "ncm-tweaks-lyric-csstext",
+                    "from": "if(!t.current){const t=26;return void(e.current.style.cssText=\"\".concat(e.current.style.cssText,\";--top: \").concat(a.current-t/2-u.current,\"px;--bottom: \").concat(a.current+t/2+u.current,\"px;\"))}const i=t.current.offsetHeight,r=t.current.offsetTop+i/2+u.current/4;e.current.style.cssText=\"\".concat(e.current.style.cssText,\";--top: \").concat(a.current-i/2-u.current,\"px;--bottom: \").concat(a.current+i/2+u.current,\"px;\")",
+                    "to": "if(!t.current){const t=26;e.current.style.setProperty(\"--top\",(a.current-t/2-u.current)+\"px\");e.current.style.setProperty(\"--bottom\",(a.current+t/2+u.current)+\"px\");return}const i=t.current.offsetHeight,r=t.current.offsetTop+i/2+u.current/4;e.current.style.setProperty(\"--top\",(a.current-i/2-u.current)+\"px\");e.current.style.setProperty(\"--bottom\",(a.current+i/2+u.current)+\"px\")"
+                },
+                {
+                    "type": "replace",
+                    "id": "ncm-tweaks-search-interval-leak",
+                    "from": "nt||$e.length||(it(),nt=setInterval(()=>{it()},tt)),()=>{it=d.a};it=d.a",
+                    "to": "nt||$e.length||(it(),nt=setInterval(()=>{it()},tt)),()=>{it=d.a;nt&&(clearInterval(nt),nt=null)};it=d.a;nt&&(clearInterval(nt),nt=null)"
+                },
+                {
+                    "type": "replace",
+                    "id": "ncm-tweaks-promo-scheduler",
+                    "from": "n=setTimeout(()=>{e(),t=setInterval(e,18e5)},a)",
+                    "to": "if(!(window.__ncmTweaks||window.__ncmTweaksEarly||{}).blockPromoPopups)n=setTimeout(()=>{if(!(window.__ncmTweaks||window.__ncmTweaksEarly||{}).blockPromoPopups)e();t=setInterval(()=>{if(!(window.__ncmTweaks||window.__ncmTweaksEarly||{}).blockPromoPopups)e()},18e5)},a)"
+                },
+                {
+                    "type": "replace",
+                    "id": "ncm-tweaks-wheel-passive",
+                    "from": "const e=u.current,t=e=>{e.stopPropagation()};return e.addEventListener(\"wheel\",t),()=>{e.removeEventListener(\"wheel\",t)}",
+                    "to": "const e=u.current,t=e=>{e.stopPropagation()};return e.addEventListener(\"wheel\",t,{passive:!0}),()=>{e.removeEventListener(\"wheel\",t)}"
+                },
+                {
+                    "type": "replace",
+                    "id": "ncm-tweaks-reqcache-init-prune",
+                    "from": "a.b.info(v,\"init\",\"load \".concat(this.cachedKeys.size,\" keys with duration \").concat(Date.now()-e))",
+                    "to": "a.b.info(v,\"init\",\"load \".concat(this.cachedKeys.size,\" keys with duration \").concat(Date.now()-e)),this.cachedKeys.size>40&&setTimeout(()=>{(window.__ncmTweaks||window.__ncmTweaksEarly||{}).optimizeStorage&&this.invalidateCache({privilege:!1,size:!0})},5e3)"
+                },
+                {
+                    "type": "replace",
+                    "id": "ncm-tweaks-reqcache-clamp-flush",
+                    "from": "const u=(null===(n=l.a.getStore().configCenter)||void 0===n||null===(r=n[\"preload#requestFallback\"])||void 0===r?void 0:r.maxCacheCountInLocal)||d.a[\"preload#requestFallback\"].maxCacheCountInLocal",
+                    "to": "const u0=(null===(n=l.a.getStore().configCenter)||void 0===n||null===(r=n[\"preload#requestFallback\"])||void 0===r?void 0:r.maxCacheCountInLocal)||d.a[\"preload#requestFallback\"].maxCacheCountInLocal,u=(window.__ncmTweaks||window.__ncmTweaksEarly||{}).optimizeStorage?Math.min(u0,40):u0"
+                },
+                {
+                    "type": "replace",
+                    "id": "ncm-tweaks-reqcache-clamp-inv",
+                    "from": "const o=l.a.getStore().host.uid,c=(null===(t=l.a.getStore().configCenter)||void 0===t||null===(n=t[\"preload#requestFallback\"])||void 0===n?void 0:n.maxCacheCountInLocal)||d.a[\"preload#requestFallback\"].maxCacheCountInLocal",
+                    "to": "const o=l.a.getStore().host.uid,c0=(null===(t=l.a.getStore().configCenter)||void 0===t||null===(n=t[\"preload#requestFallback\"])||void 0===n?void 0:n.maxCacheCountInLocal)||d.a[\"preload#requestFallback\"].maxCacheCountInLocal,c=(window.__ncmTweaks||window.__ncmTweaksEarly||{}).optimizeStorage?Math.min(c0,40):c0"
+                },
+                {
+                    "type": "replace",
+                    "id": "ncm-tweaks-vinyl-lazy-state",
+                    "from": "Object(r.useLayoutEffect)(()=>{const e=f.d.pipe(Object(c.distinctUntilChanged)()).subscribe(e=>{switch(e){case f.a.closing:V(),M.current=!1,document.removeEventListener(\"copy\",F),document.removeEventListener(\"mousemove\",z),a({type:\"app/onUpdate\",payload:{isOpenTextCopyFilter:!1}});break;case f.a.opening:L.current&&(L.current.style.display=\"unset\"),H(),M.current=!0",
+                    "to": "const[ntV,setNtV]=Object(r.useState)(()=>!(window.__ncmTweaks||window.__ncmTweaksEarly||{}).optimizePerf);Object(r.useLayoutEffect)(()=>{const e=f.d.pipe(Object(c.distinctUntilChanged)()).subscribe(e=>{switch(e){case f.a.closing:V(),M.current=!1,document.removeEventListener(\"copy\",F),document.removeEventListener(\"mousemove\",z),a({type:\"app/onUpdate\",payload:{isOpenTextCopyFilter:!1}});break;case f.a.opening:setNtV(!0),L.current&&(L.current.style.display=\"unset\"),H(),M.current=!0"
+                },
+                {
+                    "type": "replace",
+                    "id": "ncm-tweaks-vinyl-lazy-body",
+                    "from": "q?Object(x.jsx)(vi,{_nk:\"\".concat(\"5fw6\",\"41\")}):Z?Object(x.jsx)(ci,{_nk:\"\".concat(\"5fw6\",\"51\")}):Object(x.jsx)(Zn,{_nk:\"\".concat(\"5fw6\",\"61\")})",
+                    "to": "(\"undefined\"==typeof ntV||ntV)?(q?Object(x.jsx)(vi,{_nk:\"\".concat(\"5fw6\",\"41\")}):Z?Object(x.jsx)(ci,{_nk:\"\".concat(\"5fw6\",\"51\")}):Object(x.jsx)(Zn,{_nk:\"\".concat(\"5fw6\",\"61\")})):null"
+                },
+                {
+                    "type": "replace",
+                    "id": "ncm-tweaks-sidebar-autologin-no-wipe",
+                    "from": "const k={starPlaylistId:\"\",favPlaylist:[],favPlaylistIdsMap:{}};u||(k.createPlaylist=[]),yield r({type:\"async:hostResource/onUpdate\",payload:k}),",
+                    "to": "if(!u){const k={starPlaylistId:\"\",favPlaylist:[],favPlaylistIdsMap:{},createPlaylist:[]};yield r({type:\"async:hostResource/onUpdate\",payload:k});}"
+                }
+            ],
+            "orpheus://orpheus/pub/hybrid/11.chunk": [
+                {
+                    "type": "replace",
+                    "id": "ncm-tweaks-carousel-width-11",
+                    "from": "document.querySelector(\".right-container\").offsetWidth",
+                    "to": "(document.querySelector(\".right-container:not(.remove-scroll)\")?.offsetWidth||Math.max(0,window.innerWidth-284))"
+                }
+            ],
+            "orpheus://orpheus/pub/hybrid/38.chunk": [
+                {
+                    "type": "replace",
+                    "id": "ncm-tweaks-carousel-width-38",
+                    "from": "document.querySelector(\".right-container\").offsetWidth",
+                    "to": "(document.querySelector(\".right-container:not(.remove-scroll)\")?.offsetWidth||Math.max(0,window.innerWidth-284))"
+                }
+            ],
+            "orpheus://orpheus/pub/hybrid/39.chunk": [
+                {
+                    "type": "replace",
+                    "id": "ncm-tweaks-home-feature-skeleton",
+                    "from": "featureRecommend:Z?Object(G.jsx)(zl,{featureRecommendResources:N,cache:W,extInfo:q,loading:U,dispatch:a,contentRef:D,useNewDailyRecommendCard:w,showMoreResource:B,homeFrameNewExpireGroup:z,orderedBlocks:ce,showRefreshButton:y,_nk:\"\".concat(\"Bw7X\",\"101\")},\"featureRecommend\"):null",
+                    "to": "featureRecommend:(Z||U||s)?Object(G.jsx)(zl,{featureRecommendResources:N,cache:W,extInfo:q,loading:U||!Z,dispatch:a,contentRef:D,useNewDailyRecommendCard:w,showMoreResource:B,homeFrameNewExpireGroup:z,orderedBlocks:ce,showRefreshButton:y,_nk:\"\".concat(\"Bw7X\",\"101\")},\"featureRecommend\"):null"
+                },
+                {
+                    "type": "replace",
+                    "id": "ncm-tweaks-home-feature-skeleton-alt",
+                    "from": "featureRecommend:Z?Object(G.jsx)(rc,{featureRecommendResources:N,cache:W,extInfo:q,loading:U,dispatch:a,contentRef:D,useNewDailyRecommendCard:w,showMoreResource:B,homeFrameNewExpireGroup:z,orderedBlocks:ce,showRefreshButton:y,_nk:\"\".concat(\"R7wE\",\"101\")},\"featureRecommend\"):null",
+                    "to": "featureRecommend:(Z||U||s)?Object(G.jsx)(rc,{featureRecommendResources:N,cache:W,extInfo:q,loading:U||!Z,dispatch:a,contentRef:D,useNewDailyRecommendCard:w,showMoreResource:B,homeFrameNewExpireGroup:z,orderedBlocks:ce,showRefreshButton:y,_nk:\"\".concat(\"R7wE\",\"101\")},\"featureRecommend\"):null"
+                },
+                {
+                    "type": "replace",
+                    "id": "ncm-tweaks-home-feature-cards",
+                    "from": "children:[i?Object(G.jsx)(Un,{dawnOid:\"cell_pc_daily_recommend_mix\",isMini:o,loading:a,_nk:\"\".concat(\"Bw7X\",\"a2\")}):Object(G.jsx)(Tn,{isMini:o,loading:a,_nk:\"\".concat(\"Bw7X\",\"d1\")}),m.slice(0,9)]",
+                    "to": "children:[i?Object(G.jsx)(Un,{dawnOid:\"cell_pc_daily_recommend_mix\",isMini:o,loading:a,_nk:\"\".concat(\"Bw7X\",\"a2\")}):Object(G.jsx)(Tn,{isMini:o,loading:a,_nk:\"\".concat(\"Bw7X\",\"d1\")}),m.length?m.slice(0,9):(a?[0,1,2,3,4,5].map(e=>Object(G.jsx)(wn.b,{type:wn.a.Card,loading:!0},\"nt-sk-\"+e)):[])]"
+                },
+                {
+                    "type": "replace",
+                    "id": "ncm-tweaks-home-feature-cards-alt",
+                    "from": "children:[i?Object(G.jsx)(Un,{dawnOid:\"cell_pc_daily_recommend_mix\",isMini:o,loading:a,_nk:\"\".concat(\"R7wE\",\"a2\")}):Object(G.jsx)(Tn,{isMini:o,loading:a,_nk:\"\".concat(\"R7wE\",\"d1\")}),m.slice(0,9)]",
+                    "to": "children:[i?Object(G.jsx)(Un,{dawnOid:\"cell_pc_daily_recommend_mix\",isMini:o,loading:a,_nk:\"\".concat(\"R7wE\",\"a2\")}):Object(G.jsx)(Tn,{isMini:o,loading:a,_nk:\"\".concat(\"R7wE\",\"d1\")}),m.length?m.slice(0,9):(a?[0,1,2,3,4,5].map(e=>Object(G.jsx)(wn.b,{type:wn.a.Card,loading:!0},\"nt-sk-\"+e)):[])]"
+                },
+                {
+                    "type": "replace",
+                    "id": "ncm-tweaks-daily-card-loading",
+                    "from": ":Object(G.jsx)(Tn,{_nk:\"\".concat(\"t/hC\",\"11\")})",
+                    "to": ":Object(G.jsx)(Tn,{loading:r,isMini:h,_nk:\"\".concat(\"t/hC\",\"11\")})"
+                },
+                {
+                    "type": "replace",
+                    "id": "ncm-tweaks-carousel-width-39",
+                    "from": "document.querySelector(\".right-container\").offsetWidth",
+                    "to": "(document.querySelector(\".right-container:not(.remove-scroll)\")?.offsetWidth||Math.max(0,window.innerWidth-284))"
+                }
+            ],
+            "orpheus://orpheus/pub/hybrid/40.chunk": [
+                {
+                    "type": "replace",
+                    "id": "ncm-tweaks-carousel-width-40",
+                    "from": "document.querySelector(\".right-container\").offsetWidth",
+                    "to": "(document.querySelector(\".right-container:not(.remove-scroll)\")?.offsetWidth||Math.max(0,window.innerWidth-284))"
+                }
+            ],
+            "orpheus://orpheus/pub/hybrid/41.chunk": [
+                {
+                    "type": "replace",
+                    "id": "ncm-tweaks-carousel-width-41",
+                    "from": "document.querySelector(\".right-container\").offsetWidth",
+                    "to": "(document.querySelector(\".right-container:not(.remove-scroll)\")?.offsetWidth||Math.max(0,window.innerWidth-284))"
+                }
+            ],
+            "orpheus://orpheus/pub/hybrid/45.chunk": [
+                {
+                    "type": "replace",
+                    "id": "ncm-tweaks-carousel-width-45",
+                    "from": "document.querySelector(\".right-container\").offsetWidth",
+                    "to": "(document.querySelector(\".right-container:not(.remove-scroll)\")?.offsetWidth||Math.max(0,window.innerWidth-284))"
+                }
+            ],
+            "orpheus://orpheus/pub/hybrid/54.chunk": [
+                {
+                    "type": "replace",
+                    "id": "ncm-tweaks-carousel-width-54",
+                    "from": "document.querySelector(\".right-container\").offsetWidth",
+                    "to": "(document.querySelector(\".right-container:not(.remove-scroll)\")?.offsetWidth||Math.max(0,window.innerWidth-284))"
+                }
+            ],
+            "orpheus://orpheus/pub/hybrid/55.chunk": [
+                {
+                    "type": "replace",
+                    "id": "ncm-tweaks-carousel-width-55",
+                    "from": "document.querySelector(\".right-container\").offsetWidth",
+                    "to": "(document.querySelector(\".right-container:not(.remove-scroll)\")?.offsetWidth||Math.max(0,window.innerWidth-284))"
+                }
+            ],
+            "orpheus://orpheus/pub/hybrid/198.chunk": [
+                {
+                    "type": "replace",
+                    "id": "ncm-tweaks-together-throttle-gate",
+                    "from": "subscriptions:{init:async e=>{let{dispatch:t}=e;const i=a.e.pipe(Object(r.throttleTime)(50)).subscribe(e=>{Object(g.f)()&&t({type:\"onPositionChange\",payload:{current:e.current,playId:e.playId}})});return t({type:\"onPlayByTrackId\",payload:{}}),t({type:\"onPlayingChange\",payload:{}}),()=>{i.unsubscribe()}}}",
+                    "to": "subscriptions:{init:e=>{let{dispatch:t}=e;const s=new a.e.constructor(sub=>a.e.subscribe({next:v=>{if(!(window.__ncmTweaks||window.__ncmTweaksEarly||{}).optimizePerf||Object(g.f)())sub.next(v)},error:er=>sub.error(er),complete:()=>sub.complete()}));const i=s.pipe(Object(r.throttleTime)(50)).subscribe(e=>{Object(g.f)()&&t({type:\"onPositionChange\",payload:{current:e.current,playId:e.playId}})});return t({type:\"onPlayByTrackId\",payload:{}}),t({type:\"onPlayingChange\",payload:{}}),()=>{i.unsubscribe()}}}"
+                }
+            ]
+        }
+    }
+}
