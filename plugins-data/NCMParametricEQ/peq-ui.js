@@ -1,21 +1,6 @@
 /**
  * peq-ui.js — NCMParametricEQ 面板（Pro-Q 风格交互 + 预设管理器）
- * frontendplay-parametric-eq 3.2.0
- *
- * 这一版重写的三件事（对应用户报告）：
- *   #1 刚进入 EQ 界面会诡异拉伸 → 不再用假的兜底尺寸建位图；改为
- *      ResizeObserver + 双 rAF + 「矩形不可用就不画」的重试策略（见 peq-plot.js）。
- *   #4 界面专业化 → 单行品牌头 + 全宽画布 + 紧凑 inspector + 快捷键，
- *      浅色卡片质感、频段彩色节点、实时频谱、电平表。
- *   #6 预设管理 → 独立管理器（搜索/载入/重命名/保存/删除/导出/导入），
- *      删除与「保存到已有预设」一律二次确认；**双击一行即可载入**；
- *      导入支持 AutoEQ / EqualizerAPO / JSON / 旧版裸数组（见 peq-preset.js）。
- *
- * 3.2.0（用户第三轮反馈）：
- *   #1 频谱显示失真 → 改用 getFloatFrequencyData 的真 dBFS 数据（-96…-6），
- *      不再「低频永远顶到 +18dB」；峰值用二次曲线 + 线性插值绘制，不再出现方块。
- *   #2 频段条 → 收起时是左下角色块，点「频段 ▾」展开成一行一行的 EQ 参数
- *      （类型 / 频率 / 增益 / Q / 斜率，可单独启停与删除）。
+ * 频响画布、频段编辑、预设预览及对话框。
  *
  * 兼容性：
  *   - 不碰 channel 命令桥（NCMParametricEQ 的硬契约），只调 core/dsp。
@@ -34,7 +19,7 @@
     var PL = g.FP3PeqPlot;
     var PZ = g.FP3PeqPreset || null;
 
-    var VERSION = "1.01";
+    var VERSION = "1.1.0";
     // GitHub 仓库地址（作者：FFlollipop）
     var REPO_URL = "https://github.com/FFlollipop/NCMParametricEQ";
     var FEEDBACK_URL = REPO_URL + "/issues";
@@ -43,14 +28,14 @@
     var THEME_DARK = "dark";
     var THEME_LIGHT = "light";
     var TYPE_CHOICES = [
-        ["peaking", "峰值 Peaking"],
-        ["lowshelf", "低架 Low Shelf"],
-        ["highshelf", "高架 High Shelf"],
-        ["lowpass", "低通 Low Pass"],
-        ["highpass", "高通 High Pass"],
-        ["notch", "陷波 Notch"],
-        ["bandpass", "带通 Band Pass"],
-        ["tilt", "倾斜 Tilt"]
+        ["peaking", "峰值"],
+        ["lowshelf", "低架"],
+        ["highshelf", "高架"],
+        ["lowpass", "低通"],
+        ["highpass", "高通"],
+        ["notch", "陷波"],
+        ["bandpass", "带通"],
+        ["tilt", "倾斜"]
     ];
 
     // =====================================================================
@@ -74,9 +59,7 @@
     var spectrumBins = 0;
     var bandListOpen = false;
     var editorBand = null;
-    var dismissTimer = 0;
-    var fadeTimer = 0;
-    var overEditor = false;
+    var previewBand = null, previewTimer = 0, leaveTimer = 0;
     var tapEpoch = -1;
     var meterTick = 0;
     // 专用高分辨率频谱分析仪（3.3.0）：见 spectrumAnalyser()
@@ -129,9 +112,7 @@
         if (root && root.setAttribute) root.setAttribute("data-theme", theme);
         if (modalLayer && modalLayer.setAttribute) modalLayer.setAttribute("data-theme", theme);
         if (refs && refs.themeBtn) {
-            refs.themeBtn.textContent = theme === THEME_LIGHT ? "切换深色" : "切换浅色";
-            refs.themeBtn.setAttribute("title", theme === THEME_LIGHT ? "当前浅色主题，点击切换为深色" : "当前深色主题，点击切换为浅色");
-            refs.themeBtn.setAttribute("aria-label", "切换界面主题");
+            setIcon(refs.themeBtn, theme === THEME_LIGHT ? "dark" : "light", theme === THEME_LIGHT ? "深色" : "浅色");
         }
         if (plot && plot.setTheme) plot.setTheme(theme);
         if (persist) persistTheme(theme);
@@ -155,6 +136,44 @@
         b.setAttribute("data-act", act);
         b.type = "button";
         return b;
+    }
+
+    var icons = {
+        undo: "M9 5 3 11l6 6M3 11h11a6 6 0 0 1 6 6v2",
+        redo: "m15 5 6 6-6 6m6-6H10a6 6 0 0 0-6 6v2",
+        trash: "M4 6h16m-12 0V3h8v3M6 6l1 15h10l1-15M10 10v7m4-7v7",
+        save: "M4 3h13l4 4v14H3V3h1M8 3v6h8V3M7 21v-8h10v8",
+        zoom: "M4 10V4h6m4 0h6v6m0 4v6h-6m-4 0H4v-6",
+        shrink: "M10 4v6H4m16 0h-6V4M4 14h6v6m4 0v-6h6",
+        light: "M17 12a5 5 0 1 1-10 0 5 5 0 1 1 10 0M12 1v2m0 18v2M1 12h2m18 0h2M4 4l1.5 1.5m13 13L20 20M4 20l1.5-1.5m13-13L20 4",
+        dark: "M20.7 14.1A9 9 0 0 1 9.9 3.3a9 9 0 1 0 10.8 10.8Z",
+        settings: "M4 7h3m5 0h8M4 17h8m5 0h3M12 7a2.5 2.5 0 1 1-5 0 2.5 2.5 0 0 1 5 0m5 10a2.5 2.5 0 1 1-5 0 2.5 2.5 0 0 1 5 0"
+    };
+    function setIcon(button, name, label) {
+        button.setAttribute("aria-label", label);
+        button.setAttribute("title", label);
+        if (button.getAttribute("data-icon") === name) return;
+        button.setAttribute("data-icon", name);
+        clearChildren(button);
+        button.textContent = "";
+        var ns = "http://www.w3.org/2000/svg";
+        var svg = document.createElementNS(ns, "svg");
+        svg.setAttribute("viewBox", "0 0 24 24");
+        svg.setAttribute("fill", "none");
+        svg.setAttribute("stroke", "currentColor");
+        svg.setAttribute("stroke-width", "1.8");
+        svg.setAttribute("stroke-linecap", "round");
+        svg.setAttribute("stroke-linejoin", "round");
+        svg.setAttribute("aria-hidden", "true");
+        var path = document.createElementNS(ns, "path");
+        path.setAttribute("d", icons[name]);
+        svg.appendChild(path);
+        button.appendChild(svg);
+    }
+    function iconButton(label, act, name) {
+        var button = btn("", act, "peq-icon");
+        setIcon(button, name || act, label);
+        return button;
     }
 
     function openExternal(url) {
@@ -215,20 +234,15 @@
                 try { a = bus.audioAnalyser(); } catch (e) { a = null; }
             }
         }
-        // 兜底分析仪（宿主的 1024 bin）只做很轻的平滑，主要交给 peq-plot 的 dB 域 attack/release
-        if (a && a.smoothingTimeConstant !== undefined) a.smoothingTimeConstant = 0.3;
         return a;
     }
 
     // ---------------------------------------------------------------------
-    // 专用频谱分析仪（3.3.0）
-    // 宿主那个 analyser 是 2048 点 FFT（1024 bin，48k 下 23Hz 一格）。
-    // 20~300Hz 只落到十几个 bin 上，再铺到 240 根对数轴上必然是台阶状——这正是
-    // 「频谱看起来很奇怪」的主因。这里自己开一个 16384 点（8192 bin ≈ 5.9Hz）的
-    // 分析仪，从 EQ 输出节点分出一路（旁路时等价于输入），后面串一个 0 增益出口，
-    // 只是为了让这个节点进入渲染图（不然 getFloatFrequencyData 只会读到 -Infinity），
-    // 音量上不会有任何重复叠加。
-    // ---------------------------------------------------------------------
+    // Match input and output windows (~85–93 ms at common sample rates).
+    function analysisSize(ctx) {
+        return ctx.sampleRate > 96000 ? 16384 : ctx.sampleRate > 48000 ? 8192 : 4096;
+    }
+
     function spectrumAnalyser() {
         var A = g.FP3Audio;
         var D = g.FP3PeqDsp;
@@ -241,8 +255,8 @@
 
         try {
             specTap = ctx.createAnalyser();
-            if (specTap.fftSize !== undefined) specTap.fftSize = 16384;
-            specTap.smoothingTimeConstant = 0;      // 平滑全在 peq-plot 里做，避免两层叠加变迟钝
+            if (specTap.fftSize !== undefined) specTap.fftSize = analysisSize(ctx);
+            specTap.smoothingTimeConstant = 0;
             if (specTap.minDecibels !== undefined) specTap.minDecibels = -120;
             if (specTap.maxDecibels !== undefined) specTap.maxDecibels = 0;
             specTapSrc = src;
@@ -261,6 +275,7 @@
     }
 
     function releaseSpectrumTap() {
+        releaseInput();
         try { if (specTapSrc && specTap) specTapSrc.disconnect(specTap); } catch (e) { /* already detached */ }
         try { if (specSink) specSink.disconnect(); } catch (e) { /* ignore */ }
         try { if (specTap) specTap.disconnect(); } catch (e) { /* ignore */ }
@@ -277,7 +292,50 @@
         }, 500);
     }
 
+    // Undo belongs to the current preset and A/B slot. A drag is a single edit.
+    var edits = [], cursor = -1;
+    function historyState() {
+        var st = state();
+        return JSON.stringify({ bands: st.bands, outputGain: st.outputGain,
+            autoGain: st.autoGain, limiter: st.limiter });
+    }
+    function historyButtons() {
+        if (refs.undo) refs.undo.disabled = cursor <= 0;
+        if (refs.redo) refs.redo.disabled = cursor + 1 >= edits.length;
+    }
+    function resetHistory() {
+        edits = [historyState()];
+        cursor = 0;
+        historyButtons();
+    }
+    function checkpoint() {
+        if (!root || drag) return;
+        var value = historyState();
+        if (edits[cursor] === value) return;
+        edits.splice(cursor + 1);
+        edits.push(value);
+        if (edits.length > 41) edits.shift();
+        cursor = edits.length - 1;
+        historyButtons();
+    }
+    function travel(step) {
+        if (drag || !edits[cursor + step]) return;
+        var snapshot = JSON.parse(edits[cursor += step]);
+        closeEditor();
+        C.applySnapshot(snapshot);
+        state().autoGain = snapshot.autoGain;
+        state().limiter = snapshot.limiter;
+        historyButtons();
+        scheduleSave();
+        X.apply();
+        syncAll();
+    }
+
     function commit(audioToo) {
+        if (audioToo !== false) {
+            checkpoint();
+            if (refs.star && C.isPresetDirty) refs.star.className = "peq-star" + (C.isPresetDirty() ? " on" : "");
+        }
         C.markDirty();
         if (audioToo !== false) {
             try { X.apply(); } catch (e) { /* ignore */ }
@@ -286,6 +344,13 @@
     }
 
     function flash(msg) {
+        if (modalStack.length) {
+            var note = modalStack[modalStack.length - 1].note;
+            note.textContent = msg;
+            clearTimeout(note.timer);
+            note.timer = setTimeout(function () { note.textContent = ""; }, 2600);
+            return;
+        }
         if (!refs.flash) return;
         if (!flashPrev) flashPrev = refs.status ? refs.status.textContent : "";
         refs.flash.textContent = msg;
@@ -309,8 +374,7 @@
     ".peq-root button,.peq-root summary{cursor:pointer}",
     ".peq-root :focus-visible,.peq-card :focus-visible{outline:2px solid var(--accent);outline-offset:2px}",
     ".peq-root [hidden]{display:none!important}",
-    ".peq-head{display:flex;align-items:center;gap:10px 12px;flex-wrap:wrap;flex:0 0 auto;padding-bottom:2px}",
-    ".peq-brand{display:flex;align-items:baseline;gap:4px;margin-right:auto;white-space:nowrap;cursor:default}",
+    ".peq-head{flex-wrap:wrap;flex:none}",
     ".peq-brand b,.peq-brand i{font-size:21px;font-weight:700;letter-spacing:-.02em;line-height:1.2;color:var(--text-strong)}",
     ".peq-brand i{font-style:normal;color:var(--accent)}",
     ".peq-ver{margin-left:5px;font:11px/1.4 Consolas,monospace;color:var(--dim);background:var(--chip);border-radius:999px;padding:2px 8px;white-space:nowrap}",
@@ -328,11 +392,6 @@
     ".peq-btn.danger:hover,.peq-tbtn.danger:hover{background:var(--danger-bg);border-color:var(--danger);color:var(--danger)}",
     ".peq-tbtn.muted{opacity:.55}",
     ".peq-theme{min-width:78px;gap:5px}",
-    ".peq-head-actions{display:flex;align-items:center;gap:8px;flex:0 0 auto}",
-    ".peq-btn.peq-bypass{gap:6px;padding:6px 13px;letter-spacing:0;font-weight:600}",
-    ".peq-btn.peq-bypass:before{content:'';display:inline-block;width:7px;height:7px;border-radius:50%;background:var(--ok)}",
-    ".peq-btn.peq-bypass.on{color:var(--danger);border-color:var(--line2);background:var(--danger-bg)}",
-    ".peq-btn.peq-bypass.on:before{background:var(--danger)}",
     ".peq-right{margin-left:auto;display:flex;align-items:center;gap:8px;flex-wrap:wrap}",
     ".peq-gain{display:flex;align-items:center;gap:10px;padding:5px 12px;border-radius:12px;border:1px solid var(--line);background:var(--panel2)}",
     ".peq-gain span{font-size:12px;font-weight:600;color:var(--dim)}",
@@ -340,20 +399,11 @@
     ".peq-gain b{font-size:12px;font-variant-numeric:tabular-nums;color:var(--text-strong);min-width:52px;text-align:right}",
     ".peq-sel{height:30px;border-radius:8px;border:1px solid var(--line2);background:var(--input);color:var(--text);font-size:12px;padding:0 8px;cursor:pointer}",
     ".peq-graph,.peq-ins,.peq-output{min-width:0;background:var(--panel);border:1px solid var(--line);border-radius:16px;box-shadow:var(--shadow);overflow:hidden}",
-    ".peq-section-head{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px}",
-    ".peq-section-head h3{position:relative;font-family:inherit;font-size:14px;font-weight:650;line-height:1.4;margin:0;padding-left:11px;color:var(--text-strong)}",
-    ".peq-section-head h3:before{content:'';position:absolute;left:0;top:50%;width:3px;height:14px;border-radius:999px;background:var(--accent);transform:translateY(-50%)}",
-    ".peq-graph>.peq-section-head{padding:12px 16px}",
     ".peq-graph-tools{display:flex;align-items:center;flex-wrap:wrap;gap:6px}",
     ".peq-graph-tools .peq-btn{padding:4px 10px;min-height:28px;font-size:11.5px}",
     ".peq-stage{position:relative;height:clamp(280px,32vw,430px);min-height:190px;flex:1 1 auto;border-radius:0;border:0;border-top:1px solid var(--line);background:var(--stage);overflow:hidden;contain:layout paint}",
-    ".peq-canvas{display:block;width:100%;height:100%;touch-action:none}",
+    ".peq-canvas{position:absolute;inset:0;display:block;width:100%;height:100%;touch-action:none}",
     ".peq-legend{display:flex;flex-wrap:wrap;gap:6px 18px;margin:0;padding:10px 16px 12px;border-top:1px solid var(--line);color:var(--dim);font-size:11.5px}",
-    ".peq-legend-item{display:inline-flex;align-items:center;gap:6px}",
-    ".peq-legend-dot{display:inline-block;width:8px;height:8px;border-radius:50%;flex:0 0 auto}",
-    ".peq-legend-dot.curve{background:var(--accent)}",
-    ".peq-legend-dot.spec{background:linear-gradient(180deg,rgba(91,156,255,.75),rgba(91,156,255,.18))}",
-    ".peq-legend-dot.vu{background:linear-gradient(0deg,#22c55e,#f59e0b 80%,#ef4444)}",
     ".peq-ins{display:flex;flex-direction:column;align-items:stretch;gap:12px;padding:14px 16px}",
     ".peq-bandstrip{display:flex;flex-direction:column;gap:6px;flex:1 1 auto;min-width:0;width:100%}",
     ".peq-chiprow{display:flex;align-items:center;gap:6px;flex-wrap:wrap;min-width:0;width:100%}",
@@ -393,11 +443,10 @@
     ".peq-field input[type=number]:focus{outline:none;border-color:var(--accent);box-shadow:0 0 0 2px var(--accent2)}",
     ".peq-field select{height:30px;border-radius:8px;border:1px solid var(--line);background:var(--input);color:var(--text);font-size:12px;padding:0 6px;max-width:150px}",
     ".peq-field em{font-style:normal;color:var(--dim);font-size:10.5px}",
-    ".peq-editor-empty{color:var(--dim);font-size:12px}",
     ".peq-limrow{display:flex;align-items:center;gap:8px;padding:0 2px 4px;flex-wrap:wrap}",
     ".peq-limhint{font-size:10px;color:var(--warn)}",
     ".peq-sidem{position:absolute;top:12px;right:10px;bottom:12px;width:96px;display:flex;flex-direction:column;align-items:stretch;gap:4px;pointer-events:none;z-index:3;background:var(--panel2);border:1px solid var(--line);border-radius:10px;padding:7px 6px 5px;box-shadow:inset 0 0 0 1px rgba(255,255,255,.02)}",
-    ".peq-meters{position:relative;display:grid;grid-template-columns:28px 1fr 1fr;gap:2px;flex:1 1 auto;min-height:0;width:100%;padding:3px 3px 4px;border-radius:8px;background:var(--chip);border:1px solid var(--line);overflow:hidden}",
+    ".peq-meters{position:relative;display:grid;grid-template-columns:28px 1fr 1fr;gap:2px;flex:1 1 auto;min-height:0;width:100%;padding:11px 3px 4px;border-radius:8px;background:var(--chip);border:1px solid var(--line);overflow:hidden}",
     ".peq-mrow{display:flex;flex-direction:column;align-items:center;gap:2px;flex:1 1 0;min-height:0}",
     ".peq-mtag{font-size:9px;line-height:1;color:var(--dim);text-align:center;flex:0 0 auto}",
     ".peq-mbar{position:relative;width:100%;flex:1 1 auto;min-height:0;border-radius:2px;overflow:hidden;background:var(--stage);box-shadow:inset 0 0 0 1px var(--line)}",
@@ -424,16 +473,12 @@
     ".peq-link{border:0;background:transparent;color:var(--dim);font:inherit;font-size:11px;padding:2px 5px;border-radius:6px;cursor:pointer}",
     ".peq-link:hover{color:var(--accent);background:var(--hover)}",
     ".peq-float{position:absolute;z-index:4;width:300px;max-width:calc(100% - 72px);max-height:calc(100% - 16px);overflow:auto;padding:14px;border:1px solid var(--line);border-top:3px solid var(--accent);border-radius:14px;background:var(--panel);color:var(--text);box-shadow:0 12px 36px rgba(0,0,0,.30),0 2px 8px rgba(0,0,0,.18);opacity:.74;transform-origin:center;transition:opacity 120ms ease,transform 140ms ease-out}",
-    ".peq-float:hover,.peq-float:focus-within{opacity:1}",
-    ".peq-float[data-hot=\"1\"]{opacity:1}",
     ".peq-float header{display:flex;align-items:center;justify-content:space-between;gap:6px;margin-bottom:10px;padding-bottom:8px;border-bottom:1px solid var(--line);color:var(--text-strong);cursor:move;touch-action:none;user-select:none}",
-    ".peq-float[data-dragging=1] header{cursor:grabbing}",
+    ".peq-float[data-dragging='1'] header{cursor:grabbing}",
     ".peq-float .peq-fields{padding:4px 0;gap:8px 10px}",
     ".peq-float header button{border:0;color:var(--dim);background:transparent;font-size:17px;line-height:1;cursor:pointer;padding:2px 5px;border-radius:6px}",
     ".peq-float header button:hover{background:var(--hover);color:var(--text-strong)}",
-    ".peq-float[data-phase=drag]{opacity:.24;pointer-events:none;transition:opacity 100ms}",
-    ".peq-float[data-phase=leaving]{opacity:0;transform:translateY(3px) scale(.985);pointer-events:none}",
-    ".peq-dialog{position:fixed;inset:0;z-index:99999;display:flex;align-items:center;justify-content:center;background:var(--dialog-bg);padding:24px}",
+    ".peq-dialog{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;background:var(--dialog-bg);padding:24px}",
     ".peq-card{width:min(620px,94vw);max-height:min(78vh,720px);display:flex;flex-direction:column;border-radius:16px;border:1px solid var(--line);background:var(--panel);color:var(--text);box-shadow:0 24px 64px rgba(0,0,0,.35);font:13px/1.5 -apple-system,'Segoe UI',system-ui,'Microsoft YaHei',sans-serif;overflow:hidden}",
     ".peq-card.wide{width:min(760px,96vw)}",
     ".peq-card-head{display:flex;align-items:center;gap:8px;padding:14px 18px;border-bottom:1px solid var(--line)}",
@@ -461,9 +506,187 @@
     ".peq-row .peq-n{font-size:11px;color:var(--dim);white-space:nowrap}",
     ".peq-empty{padding:24px;text-align:center;color:var(--dim);font-size:12px}",
     ".peq-danger-note{color:var(--danger)}",
-    "@media(max-width:640px){.peq-head{gap:8px}.peq-graph>.peq-section-head{padding:10px 12px}.peq-ins,.peq-output{padding:12px}.peq-stage{height:280px}.peq-float{width:260px;max-width:calc(100% - 24px)}.peq-sidem{width:84px}.peq-meters{grid-template-columns:22px 1fr 1fr}}",
     "@media(prefers-reduced-motion:reduce){.peq-float{transition:none!important}}"
 ].join("\n");
+
+    CSS += [
+        ".peq-root[data-theme=dark],.peq-modal-layer[data-theme=dark]{--panel:#191b26;--panel2:#20232f;--chip:#2b2f40;--accent:#f6d875;--accent2:#f6d87518;--line:#2e3140;--line2:#3e4353;--dim:#aaafc1;--input:#11131d;--stage:#10111c;--hover:#303446;--ok:#5de0b2;--ink:#151722;--dial:#303543;--rim:#555c70}",
+        ".peq-root[data-theme=light],.peq-modal-layer[data-theme=light]{--panel:#fcfcfe;--panel2:#f0f2f7;--chip:#e4e8f1;--accent:#4d4fbd;--accent2:#e9eaff;--line:#dfe3ec;--line2:#cdd2e0;--dim:#596177;--hover:#eef0f9;--ok:#008965;--ink:white;--dial:#fff;--rim:#b9c3d5}",
+        ".peq-root{font-variant-numeric:tabular-nums;background:var(--panel);isolation:isolate;gap:0;padding:0;border-radius:12px;border:1px solid var(--line);--shadow:none}",
+        ".peq-root.peq-wide{position:fixed!important;inset:0 0 80px!important;width:auto!important;height:auto!important;border-radius:0;border:none;z-index:2147483000;overscroll-behavior:contain;-webkit-app-region:no-drag;box-shadow:0 6px 20px #07081933}",
+        ".peq-root[aria-hidden=true],.peq-dialog[aria-hidden=true]{pointer-events:none}",
+        ".peq-root .peq-head{gap:7px;display:flex;padding:9px 12px;align-items:center}",
+        ".peq-brand{display:flex;align-items:center;gap:3px;margin-right:8px;white-space:nowrap;cursor:default}",
+        ".peq-brand b,.peq-brand i{font-size:16px;letter-spacing:-.5px}",
+        ".peq-brand .peq-ver{display:none}",
+        ".peq-emblem{display:inline-flex;gap:2px;height:26px;align-items:center;margin-right:5px}",
+        ".peq-emblem span{width:2px;background:var(--accent);border-radius:4px}",
+        ".peq-head-actions,.peq-tools2,.peq-history{display:flex;align-items:center;gap:2px}",
+        ".peq-tools2,.peq-history{padding-right:7px;border-right:1px solid var(--line)}",
+        ".peq-head-actions{margin-left:auto}",
+        ".peq-root .peq-presetgrp{flex:1 1 180px;max-width:480px;margin:auto;gap:4px}",
+        ".peq-root .peq-preset{flex:1;max-width:none;min-height:30px;background:var(--input);border-color:var(--line);border-radius:6px;box-shadow:none}",
+        ".peq-preset-label{font-size:12px}",
+        ".peq-pname{font-weight:600}",
+        ".peq-presetgrp .peq-caret{margin-left:auto}",
+        ".peq-root .peq-btn,.peq-root .peq-tbtn,.peq-modal-layer button{cursor:pointer;box-shadow:none;border-radius:6px;font-size:12px}",
+        ".peq-root .peq-btn{min-height:29px;padding:5px 9px;border:1px solid transparent;background:transparent;color:var(--dim)}",
+        ".peq-root .peq-btn:hover:not(:disabled),.peq-root .peq-chevbtn:hover{background:var(--hover);color:var(--text-strong)}",
+        ".peq-root .peq-btn.on,.peq-root .peq-chevbtn[aria-expanded=true]{background:var(--accent2);color:var(--accent)}",
+        ".peq-root .peq-active{font-weight:700;color:var(--accent)}",
+        ".peq-root .peq-btn:disabled{opacity:.38;cursor:default}",
+        ".peq-root .peq-btn.peq-icon{padding:0;width:30px;min-width:30px;height:30px}",
+        ".peq-icon svg,.peq-preset svg{width:17px;height:17px;flex:none;pointer-events:none}",
+        ".peq-bypass{position:relative;display:flex;align-items:center;gap:7px;padding:0 8px;height:30px;cursor:pointer;color:var(--dim);font-size:12px;white-space:nowrap;user-select:none}",
+        ".peq-bypass input{position:absolute;width:1px;height:1px;opacity:0;margin:0}",
+        ".peq-bypass i{position:relative;width:23px;height:13px;border-radius:12px;background:var(--rim);transition:background .16s}",
+        ".peq-bypass i:before{content:'';position:absolute;top:2px;left:2px;width:9px;height:9px;border-radius:50%;background:white;transition:transform .18s cubic-bezier(.2,.8,.2,1)}",
+        ".peq-bypass input:checked+i{background:var(--accent)}",
+        ".peq-bypass input:checked+i:before{transform:translateX(10px);background:var(--ink)}",
+        ".peq-bypass input:focus-visible+i{outline:2px solid var(--accent);outline-offset:3px}",
+        ".peq-bypass:hover,.peq-bypass input:checked~span{color:var(--accent)}",
+        ".peq-root.peq-compact .peq-presetgrp{order:5;flex:1 1 100%;max-width:100%}",
+        ".peq-root.peq-compact .peq-head{gap:5px;padding:7px 10px}",
+        ".peq-compact .peq-brand{margin-right:auto}",
+        ".peq-root.peq-small .peq-brand b,.peq-root.peq-small .peq-emblem{display:none}",
+        ".peq-root.peq-small .peq-head-actions{margin-left:0}",
+        ".peq-root.peq-tiny .peq-head{gap:3px;padding:5px}.peq-tiny .peq-brand{display:none}.peq-tiny .peq-tools2,.peq-tiny .peq-history{padding-right:2px}.peq-tiny .peq-head-actions{margin-left:auto!important}",
+        ".peq-root.peq-tiny .peq-icon{width:25px;min-width:25px}.peq-tiny .peq-bypass{padding:0 3px;gap:4px}",
+        ".peq-root.peq-tiny .peq-graph-tools .peq-btn{font-size:10px;padding:2px;gap:2px}.peq-tiny .peq-graph-tools [data-act=spec]:before,.peq-tiny .peq-graph-tools [data-act=input-spectrum]:before{width:6px}",
+        ".peq-root.peq-tiny .peq-steps .peq-btn{width:21px}.peq-tiny .peq-scale{gap:2px;font-size:10px}.peq-root.peq-tiny .peq-graph-tools{gap:0}",
+        ".peq-root.peq-tiny .peq-plot-bar{left:3px;right:3px}.peq-root.peq-tiny .peq-links{margin-left:0;padding-left:0}",
+        ".peq-root.peq-tiny .peq-float header strong{font-size:11px;white-space:nowrap}.peq-root.peq-tiny .peq-float header{gap:1px}.peq-root.peq-tiny .peq-float header .peq-sel{width:52px;padding:0}",
+        ".peq-root.peq-short .peq-float,.peq-root.peq-small .peq-float{width:274px;padding:6px 8px}.peq-short .peq-float .peq-dial,.peq-small .peq-float .peq-dial{width:35px;height:35px}",
+        ".peq-root.peq-short .peq-float header,.peq-root.peq-small .peq-float header{margin:0 0 3px}.peq-root.peq-short .peq-float .peq-field,.peq-root.peq-small .peq-float .peq-field{gap:0}",
+        ".peq-root.peq-short .peq-float .peq-dial:after,.peq-root.peq-small .peq-float .peq-dial:after{inset:5px 16.5px}",
+        ".peq-root.peq-short .peq-float .peq-field:not([hidden]){display:grid;grid-template-columns:29px minmax(0,1fr);grid-template-rows:15px 19px;min-width:0;justify-items:center}",
+        ".peq-root.peq-short .peq-float .peq-dial{grid-area:1/1/3/2;width:28px;height:28px}.peq-root.peq-short .peq-float .peq-dial:after{inset:4px 13px}",
+        ".peq-root.peq-short .peq-float .peq-field span{font-size:10px}.peq-root.peq-short .peq-float .peq-field input{height:19px;font-size:11px;padding:0}",
+        ".peq-root.peq-short.peq-tiny .peq-float .peq-field:not([hidden]){grid-template-columns:minmax(0,1fr)}.peq-short.peq-tiny .peq-float .peq-dial{display:none}",
+        ".peq-root .peq-graph,.peq-root .peq-ins,.peq-root .peq-output{box-shadow:none;border:0;border-radius:0;flex:none}",
+        ".peq-root .peq-graph{display:flex;flex-direction:column;border-top:1px solid var(--line)}",
+        ".peq-root .peq-stage{height:var(--plot-height,clamp(260px,46vh,520px));border:0}",
+        ".peq-root.peq-wide .peq-graph{flex:1 0 auto}",
+        ".peq-root.peq-wide .peq-stage{height:0;min-height:220px;flex:1 0 220px}",
+        ".peq-root .peq-sidem{top:28px;right:3px;bottom:4px;width:55px;gap:0;padding:0 3px 0 0;border:0;background:transparent;box-shadow:none}",
+        ".peq-root .peq-meters{border:none;grid-template-columns:24px 1fr 1fr;padding:11px 2px 4px;background:transparent}",
+        ".peq-root .peq-mbar{background:var(--chip)}",
+        ".peq-root .peq-mbar i{background:linear-gradient(0deg,#168d90,#58ddb4 67%,#fed565 86%,#ff6a63 95%);background-position:bottom;background-repeat:no-repeat}",
+        ".peq-root .peq-vu-scale{margin:1px 0 14px;border:0}",
+        ".peq-vu-tick:first-child em{transform:translateY(-4px)}",
+        ".peq-root .peq-ins{padding:7px 12px;border-top:1px solid var(--line)}",
+        ".peq-root .peq-chiprow{flex-wrap:nowrap;gap:10px}",
+        ".peq-root .peq-chips{flex:1;min-width:0;gap:5px;max-height:86px;overflow:auto;scrollbar-width:thin}",
+        ".peq-root .peq-chip,.peq-root .peq-add{border-radius:6px;padding:0 6px;min-width:27px;height:26px;min-height:26px;font-size:12px;box-shadow:none}",
+        ".peq-root .peq-chip{border:1px solid transparent;background:var(--panel2);border-bottom:2px solid var(--band)}",
+        ".peq-root .peq-chip.sel,.peq-root .peq-chip:hover{color:var(--text-strong);border:1px solid var(--band);box-shadow:inset 0 -2px var(--band)}",
+        ".peq-root .peq-add{font:18px/1 Arial;color:var(--dim)}",
+        ".peq-root .peq-chevbtn{width:auto;flex:none;gap:9px;padding:0 8px;background:transparent;border:0}.peq-chevbtn:after{content:'';width:5px;height:5px;border-right:1px solid;border-bottom:1px solid;transform:rotate(45deg) translateY(-1px);transition:transform .16s}.peq-chevbtn[aria-expanded=true]:after{transform:rotate(225deg)}",
+        ".peq-root .peq-output{align-items:center;gap:6px 14px;border-top:1px solid var(--line);padding:7px 12px;background:var(--panel2)}",
+        // The player overlays an MV shortcut in the lower-right corner.
+        ".peq-root:not(.peq-wide) .peq-output{padding-right:60px}",
+        ".peq-root.peq-compact .peq-output{padding-top:4px;padding-bottom:4px;row-gap:2px}.peq-root.peq-compact .peq-ins{padding-block:5px}",
+        ".peq-root.peq-small .peq-output{padding-right:10px}.peq-root.peq-small .peq-advanced{margin-right:46px}",
+        ".peq-root.peq-tiny .peq-output-head{flex-basis:100%}.peq-root.peq-tiny .peq-gain{gap:4px}",
+        ".peq-root .peq-output-head{display:flex;align-items:center;gap:8px;flex:1 1 230px}",
+        ".peq-plot-bar{position:absolute;z-index:2;top:6px;left:13px;right:13px;display:flex;justify-content:space-between;align-items:center;pointer-events:none}",
+        ".peq-plot-bar>*{pointer-events:auto}",
+        ".peq-scale,.peq-steps{display:flex;align-items:center;font:12px 'Segoe UI',sans-serif;color:var(--dim);gap:5px}",
+        ".peq-steps{position:relative;isolation:isolate;border-radius:7px;padding:2px;background:var(--panel2);gap:0}",
+        ".peq-steps:before{content:'';position:absolute;left:2px;top:2px;width:calc((100% - 4px)/3);height:22px;background:var(--chip);border-radius:5px;transform:translateX(200%);transition:transform .2s cubic-bezier(.2,.85,.2,1);z-index:-1}",
+        ".peq-steps[data-step='0']:before{transform:translateX(0)}.peq-steps[data-step='1']:before{transform:translateX(100%)}",
+        ".peq-root .peq-steps .peq-btn{height:22px;min-height:0;width:32px;padding:0;background:none!important;border:0;font:12px 'Segoe UI',sans-serif}",
+        ".peq-root .peq-steps .peq-btn[aria-pressed=true]{color:var(--accent);font-weight:600}",
+        ".peq-root .peq-graph-tools{gap:2px;flex-wrap:nowrap}",
+        ".peq-root .peq-graph-tools .peq-btn{padding:3px 8px;min-height:25px;gap:6px;background:none;font-weight:400}",
+        ".peq-graph-tools [data-act=spec]:before,.peq-graph-tools [data-act=input-spectrum]:before{content:'';width:13px;height:2px;border-radius:2px;background:var(--rim)}",
+        ".peq-root .peq-graph-tools .peq-btn.on{color:var(--text-strong)}",
+        ".peq-graph-tools [data-act=spec].on:before{background:#95abda}.peq-graph-tools [data-act=input-spectrum].on:before{background:#e9974a}",
+        ".peq-graph-tools [data-act=freeze]:before{content:'';height:10px;width:3px;border-left:2px solid;border-right:2px solid;box-sizing:content-box}",
+        ".peq-root .peq-graph-tools [data-act=freeze].on{color:var(--accent)}",
+        ".peq-graph-tools [data-act=freeze].on:before{height:0;width:0;border:5px solid transparent;border-left:8px solid currentColor;border-right:none}",
+        ".peq-small .peq-plot-bar{left:6px;right:6px}.peq-small .peq-graph-tools .peq-btn{padding:3px 4px;gap:3px;font-size:11px}.peq-small .peq-steps .peq-btn{width:25px}",
+
+        ".peq-root .peq-gain{padding:0;flex:1;min-width:0;gap:7px;border:0;justify-content:flex-end}",
+        ".peq-root .peq-gain span{white-space:nowrap}",
+        ".peq-root .peq-gain input[type=range]{width:90px;flex:1;min-width:40px;max-width:210px;-webkit-appearance:none;background:transparent}",
+        ".peq-gain input[type=range]::-webkit-slider-runnable-track{height:4px;border-radius:3px;background:linear-gradient(90deg,var(--line2) var(--lo),var(--accent) var(--lo),var(--accent) var(--hi),var(--line2) var(--hi))}",
+        ".peq-gain input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:12px;height:12px;margin-top:-4px;border-radius:50%;background:var(--accent);box-shadow:0 0 0 2px var(--panel2);cursor:ew-resize}",
+        ".peq-root .peq-foot{padding:0;font-size:11px;gap:8px;min-height:24px;flex:0 1 auto}.peq-compact .peq-foot{width:100%}",
+        ".peq-root .peq-status{padding:0;background:none;border:0}",
+        ".peq-root .peq-legend{padding:0;border:0;gap:8px;align-items:center}",
+        ".peq-root .peq-links{margin-left:4px;border-left:1px solid var(--line2);padding-left:8px}.peq-compact .peq-links{margin-left:auto;border:0}",
+        ".peq-root .peq-flash{font-size:12px;position:absolute;z-index:5;left:50%;bottom:34px;max-width:90%;transform:translateX(-50%);pointer-events:none;background:var(--panel);box-shadow:0 4px 20px #0003;padding:5px 12px;border-radius:8px}",
+        ".peq-flash:empty{display:none}",
+        ".peq-root .peq-float{width:316px;max-width:calc(100% - 74px);padding:9px 12px 12px;border-radius:12px;opacity:.82;backdrop-filter:blur(7px);border-top-width:2px;box-shadow:0 10px 26px #09091d40}",
+        ".peq-root .peq-float{background:rgba(25,27,38,.86)}.peq-root[data-theme=light] .peq-float{background:rgba(252,252,254,.9)}",
+        ".peq-root .peq-float[data-phase=preview]{opacity:.66}",
+        ".peq-root .peq-float:hover,.peq-root .peq-float:focus-within,.peq-root .peq-float[data-dragging='1'],.peq-root .peq-float[data-phase=dial]{opacity:1;background:var(--panel)}",
+        ".peq-root .peq-float[data-phase=drag]{opacity:0;pointer-events:none;transition-duration:75ms}",
+        ".peq-root .peq-float header strong,.peq-root .peq-float header [data-act=enable][aria-pressed=true]{color:var(--band)}",
+        ".peq-root .peq-float input[type=number]{font-size:13px;color:var(--text-strong)}",
+        ".peq-root .peq-float .peq-dial:hover{filter:brightness(1.15)}",
+        ".peq-root .peq-float header [data-act=band-del]{color:var(--dim)}.peq-root .peq-float header [data-act=band-del]:hover{color:var(--danger)}",
+        "@keyframes peq-open-card{from{transform:translateY(6px) scale(.985)}to{transform:none}}",
+        "@keyframes peq-enter{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}",
+        ".peq-root .peq-float:not([hidden]){animation:peq-open-card .17s ease-out}",
+        ".peq-modal-layer .peq-card,.peq-root .peq-bandlist:not([hidden]),.peq-advanced[open] .peq-limrow{animation:peq-enter .16s ease-out}",
+        ".peq-root .peq-btn,.peq-root .peq-chip,.peq-root .peq-dial,.peq-root .peq-bypass,.peq-modal-layer button{transition:color .14s,background-color .14s,border-color .14s,filter .14s,transform .14s}",
+        ".peq-root .peq-btn:active:not(:disabled),.peq-root .peq-chip:active,.peq-modal-layer button:active{transform:scale(.96)}",
+        ".peq-root .peq-chip:hover{transform:translateY(-1px)}",
+        "@media(prefers-reduced-motion:reduce){.peq-root *,.peq-root *:before,.peq-modal-layer *{transition:none!important;animation:none!important}}",
+
+        ".peq-root .peq-float header{margin:0 0 8px;border:0;padding:0;gap:5px;font-size:12px}",
+        ".peq-root .peq-float header .peq-sel{font-size:12px;background:var(--panel2);width:66px;max-width:30%;height:25px;border:none;color:var(--text)}",
+        ".peq-root .peq-float header .peq-sel option{background:var(--panel)}",
+        ".peq-root .peq-float header strong{margin-right:auto}",
+        ".peq-root .peq-float header button{font-size:12px;height:24px;min-height:24px;padding:2px 5px}",
+        ".peq-root .peq-float header .peq-icon,.peq-root .peq-float header [data-act=close-editor]{font-size:19px;width:24px;height:24px;min-width:0;min-height:0;padding:0}",
+        ".peq-root .peq-float header .peq-icon svg{width:15px;height:15px}",
+        ".peq-root .peq-float header [data-act=enable]:before{content:'';width:6px;height:6px;border-radius:50%;background:currentColor}",
+
+        ".peq-root .peq-float .peq-fields{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:5px;padding:0}",
+        ".peq-float .peq-field{display:flex;flex-direction:column;align-items:center;gap:3px}",
+        ".peq-float .peq-field input[type=number],.peq-float .peq-field select{padding:0 3px;width:100%;min-width:0;text-align:center;height:22px;background:transparent;border:0;font:12px Consolas,monospace;border-radius:4px}",
+        ".peq-float .peq-field input:hover,.peq-float .peq-field input:focus{background:var(--input)}",
+        ".peq-float .peq-field input::-webkit-inner-spin-button{-webkit-appearance:none}",
+        ".peq-float .peq-field em{display:none}",
+        ".peq-dial{display:block;position:relative;width:48px;height:48px;flex:none;cursor:ns-resize;border-radius:50%;touch-action:none;background:conic-gradient(from 140deg,transparent 0deg 80deg,var(--rim) 80deg var(--arc-start),var(--band) var(--arc-start) var(--arc-end),var(--rim) var(--arc-end) 360deg)}",
+        ".peq-dial:before{content:'';position:absolute;inset:3px;border-radius:50%;border:2px solid var(--panel);background:linear-gradient(150deg,var(--rim),var(--dial) 50%);box-shadow:0 3px 5px #10101b55}",
+        ".peq-dial:after{content:'';position:absolute;inset:6px 23px;border-radius:2px;background:linear-gradient(var(--text-strong) 0 28%,transparent 28%);transform:rotate(var(--angle))}",
+        ".peq-dial[aria-disabled=true]{opacity:.32;cursor:default}",
+        ".peq-modal-layer{position:fixed;inset:0;z-index:2147483500;isolation:isolate;overscroll-behavior:contain;-webkit-app-region:no-drag}",
+        ".peq-modal-layer *{box-sizing:border-box}",
+        ".peq-modal-layer .peq-dialog{padding:14px;overscroll-behavior:contain}",
+        ".peq-modal-layer .peq-card{position:relative;max-height:calc(100vh - 40px);box-shadow:0 20px 65px #04081955}",
+        ".peq-dialog[aria-hidden=true] .peq-card{filter:brightness(.86)}",
+        ".peq-modal-layer .peq-card-body{overscroll-behavior:contain}",
+        ".peq-modal-layer .peq-notice:not(:empty){position:absolute;bottom:64px;left:50%;transform:translateX(-50%);background:var(--text-strong);color:var(--panel);padding:6px 12px;border-radius:6px;pointer-events:none}",
+        ".peq-modal-layer .peq-card.peq-library{width:min(818px,97vw);height:min(525px,90vh)}",
+        ".peq-library .peq-card-body{display:grid;grid-template-columns:36% minmax(0,1fr);padding:0}",
+        ".peq-browser{display:flex;flex-direction:column;min-height:0;gap:10px;background:var(--panel2);padding:15px;border-right:1px solid var(--line)}",
+        ".peq-filters{display:flex;gap:3px}",
+        ".peq-filters .peq-btn{flex:1;border:0;background:transparent;padding:4px;color:var(--dim);min-height:26px}",
+        ".peq-filters .peq-btn[aria-pressed=true]{background:var(--panel);color:var(--accent);font-weight:600}",
+        ".peq-results{overflow:auto;overscroll-behavior:contain;flex:1;padding:3px}",
+        ".peq-results .peq-row{width:100%;border:0;flex-wrap:nowrap;height:39px;margin:1px 0;background:transparent;text-align:left;cursor:pointer}",
+        ".peq-results .peq-row:hover{background:var(--hover)}",
+        ".peq-results .peq-row.sel{background:var(--accent2);box-shadow:inset 3px 0 var(--accent)}",
+        ".peq-results .peq-current{color:var(--ok);font-size:11px;white-space:nowrap}",
+        ".peq-preview{display:flex;flex-direction:column;gap:12px;min-width:0;padding:22px 24px;overflow:auto;overscroll-behavior:contain}",
+        ".peq-detail-title,.peq-meta,.peq-operations{display:flex;align-items:center;gap:8px}",
+        ".peq-detail-title b{font-size:20px;color:var(--text-strong);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}",
+        ".peq-meta,.peq-preview-note{color:var(--dim);font-size:12px;font-variant-numeric:tabular-nums;gap:18px}",
+        ".peq-preview .peq-mini{width:100%;height:auto;background:var(--input);border-radius:9px;border:1px solid var(--line);flex:none}",
+        ".peq-preview .peq-operations{margin-top:auto;flex-wrap:wrap}",
+        ".peq-operations .danger{margin-left:auto}",
+        ".peq-operations .peq-btn{background:none;border-color:transparent;padding:4px 7px}",
+        ".peq-preview .peq-primary{background:var(--accent);color:var(--ink);font-weight:600;border:none;min-height:36px}",
+        ".peq-preview .peq-primary:hover{filter:brightness(1.08)}",
+        ".peq-modal-layer .peq-card-foot{gap:5px;flex-shrink:0}",
+        ".peq-modal-layer .peq-card-head{flex-shrink:0}",
+        "@media(max-width:690px){.peq-library .peq-card-body{display:block}.peq-browser{height:210px;border:0}.peq-preview{padding:14px}.peq-library .peq-mini{max-height:140px}.peq-library .peq-card-foot{padding:8px}.peq-library .peq-card-foot button{padding:5px}.peq-library .peq-operations{gap:3px}}"
+    ].join("\n");
 
     function injectStyle() {
         var doc = document;
@@ -481,9 +704,10 @@
     // 对话框系统（含二次确认）
     // =====================================================================
     function ensureModalLayer() {
-        if (modalLayer) return modalLayer;
+        if (modalLayer && modalLayer.parentNode) return modalLayer;
         modalLayer = document.createElement("div");
         modalLayer.className = "peq-modal-layer";
+        modalLayer.addEventListener("keydown", function (ev) { ev.stopPropagation(); });
         if (modalLayer.setAttribute) modalLayer.setAttribute("data-theme", theme);
         document.body.appendChild(modalLayer);
         return modalLayer;
@@ -520,24 +744,35 @@
         card.setAttribute("aria-label", opts.title || "对话框");
         x.setAttribute("aria-label", "关闭对话框");
         var opener = document.activeElement;
-        var entry = { wrap: wrap, card: card, closed: false };
+        var entry = { wrap: wrap, card: card, closed: false, close: close };
+        var note = el("div", "peq-notice");
+        note.setAttribute("role", "status");
+        card.appendChild(note);
+        entry.note = note;
         var api = {
             close: close,
             card: card,
             body: body,
-            foot: foot
+            foot: foot,
+            isTop: function () { return modalStack[modalStack.length - 1] === entry; }
         };
 
         function close() {
             if (entry.closed) return;
+            var wasTop = modalStack[modalStack.length - 1] === entry;
             entry.closed = true;
+            clearTimeout(note.timer);
             try { wrap.parentNode && wrap.parentNode.removeChild(wrap); } catch (e) { /* ignore */ }
             for (var i = modalStack.length - 1; i >= 0; i--) {
                 if (modalStack[i] === entry) { modalStack.splice(i, 1); break; }
             }
             if (!modalStack.length && layer.style) layer.style.display = "none";
             bindKeys();
-            if (opener && opener.isConnected && opener.focus) opener.focus();
+            if (wasTop) {
+                var parent = modalStack[modalStack.length - 1];
+                if (opener && opener.isConnected && opener.focus && (!parent || parent.wrap.contains(opener))) opener.focus();
+                else if (parent && parent.focus) parent.focus();
+            }
             if (typeof opts.onClose === "function") {
                 try { opts.onClose(); } catch (e) { /* ignore */ }
             }
@@ -564,9 +799,12 @@
         }
 
         modalStack.push(entry);
+        entry.focus = function () {
+            var field = body.querySelector && body.querySelector("input:not([disabled]),textarea:not([disabled])");
+            (field || x).focus();
+        };
+        entry.focus();
         bindKeys();
-        var firstInput = body.querySelector && body.querySelector("input:not([disabled])");
-        (firstInput || x).focus();
         return api;
     }
 
@@ -612,10 +850,10 @@
                 body.appendChild(inp);
                 api.input = inp;
                 setTimeout(function () {
-                    try { inp.focus(); inp.select(); } catch (e) { /* ignore */ }
+                    try { if (api.isTop()) { inp.focus(); inp.select(); } } catch (e) { /* ignore */ }
                 }, 30);
                 inp.addEventListener("keydown", function (ev) {
-                    if (ev.key === "Enter") {
+                    if (ev.key === "Enter" && !ev.isComposing) {
                         ev.preventDefault();
                         api.close();
                         if (o.onSubmit) o.onSubmit(String(inp.value || "").trim());
@@ -639,39 +877,135 @@
     // =====================================================================
     // 键盘
     // =====================================================================
+    // The editor and the dialog portal are siblings in wide mode. Only the
+    // top dialog participates in hit testing and keyboard navigation.
     function bindKeys() {
-        if (boundKey) {
-            if (!modalStack.length) {
-                g.removeEventListener("keydown", boundKey, true);
-                boundKey = null;
-            }
+        var active = modalStack.length > 0;
+        if (root) root.setAttribute("aria-hidden", String(active));
+        modalStack.forEach(function (item, index) {
+            item.wrap.setAttribute("aria-hidden", String(index < modalStack.length - 1));
+        });
+        if (!active) {
+            if (boundKey) g.removeEventListener("keydown", boundKey, true);
+            boundKey = null;
             return;
         }
-        if (!modalStack.length || !g.addEventListener) return;
+        if (boundKey || !g.addEventListener) return;
         boundKey = function (ev) {
-            if (ev.key === "Escape" && modalStack.length) {
-                var top = modalStack[modalStack.length - 1];
+            var top = modalStack[modalStack.length - 1];
+            if (!top || ev.isComposing) return;
+            if (ev.key === "Escape") {
                 ev.preventDefault();
-                // 关闭最上层对话框
-                var wrap = top.wrap;
-                var x = null;
-                if (wrap && wrap.lastChild) x = wrap.lastChild;
-                if (x) {
-                    var xs = x.querySelector ? x.querySelector(".peq-x") : null;
-                    if (xs) { xs.click(); return; }
+                ev.stopPropagation();
+                top.close();
+            } else if (ev.key === "Tab" && top.card.querySelectorAll) {
+                var focusable = Array.prototype.filter.call(top.card.querySelectorAll(
+                    "button,input,select,textarea,a[href],[tabindex]"), function (n) {
+                    return !n.disabled && n.tabIndex >= 0 && n.getClientRects().length;
+                });
+                var index = focusable.indexOf(document.activeElement);
+                if (index < 0 || (ev.shiftKey ? index === 0 : index === focusable.length - 1)) {
+                    ev.preventDefault();
+                    var target = focusable[ev.shiftKey ? focusable.length - 1 : 0];
+                    if (target) target.focus();
                 }
-                if (wrap && wrap.parentNode) wrap.parentNode.removeChild(wrap);
-                modalStack.pop();
             }
         };
         g.addEventListener("keydown", boundKey, true);
     }
 
+    var wide = false, hold = false, showInput = true, inputMeter = null;
+    var layoutPending = false, scrollPane = null;
+    function getScrollPane() {
+        for (var p = hostEl; p && p !== document.body && p.nodeType === 1; p = p.parentNode) {
+            if (/(auto|scroll)/.test(g.getComputedStyle(p).overflowY) && p.clientHeight > 200) return p;
+        }
+        return null;
+    }
+    function fitPanel() {
+        if (!root) return;
+        var w = root.clientWidth || 0;
+        var layout = "peq-root" + (wide ? " peq-wide" : "");
+        // Moving in/out of document.body changes the containing block first.
+        if (wide !== (root.className.indexOf("peq-wide") >= 0)) {
+            root.className = layout;
+            w = root.clientWidth || 0;
+        }
+        layout += (w && w < 800 ? " peq-compact" : "") + (w && w < 490 ? " peq-small" : "") +
+            (w && w < 370 ? " peq-tiny" : "");
+        if (root.className.replace(" peq-short", "") !== layout) root.className = layout;
+        if (!w || !refs.stage || !root.style.setProperty) return;
+        if (!wide) {
+            var pane = getScrollPane();
+            if (resizeObserver && pane !== scrollPane) {
+                if (scrollPane && resizeObserver.unobserve) resizeObserver.unobserve(scrollPane);
+                scrollPane = pane;
+                if (pane) resizeObserver.observe(pane);
+            }
+            var available = pane ? pane.clientHeight : (g.innerHeight || 800);
+            // 两个取整后的高度相减会把当前画布的亚像素误差带入下一次布局。
+            // 只量画布之外的三个 border-box，加上外框和图表分隔线。
+            var controls = 3;
+            for (var i = 0; i < refs.controls.length; i++) {
+                var node = refs.controls[i];
+                controls += parseFloat(g.getComputedStyle(node).height) || node.offsetHeight || 0;
+            }
+            var height = clamp(Math.round(Math.min(w * .66, available - controls - 36)), 252, 780);
+            var value = height + "px";
+            if (root.style.getPropertyValue("--plot-height") !== value) root.style.setProperty("--plot-height", value);
+        }
+        if (refs.stage.clientHeight < 385) layout += " peq-short";
+        if (root.className !== layout) root.className = layout;
+    }
+    function toggleWide() {
+        if (!root || !hostEl || !document.body || modalStack.length) return;
+        wide = !wide;
+        if (root.parentNode) root.parentNode.removeChild(root);
+        (wide ? document.body : hostEl).appendChild(root);
+        fitPanel();
+        setIcon(refs.zoom, wide ? "shrink" : "zoom", wide ? "退出全屏" : "全屏");
+        refs.zoom.setAttribute("aria-pressed", String(wide));
+        if (refs.zoom.focus) refs.zoom.focus();
+        onWinResize();
+    }
+    function releaseInput() {
+        if (!inputMeter) return;
+        try { inputMeter.src.disconnect(inputMeter.node); } catch (e) {}
+        try { inputMeter.node.disconnect(); } catch (e) {}
+        inputMeter = null;
+    }
+    function readInput() {
+        var src = X.state.inBus, ctx = X.state.ctx;
+        if (!src || !ctx || !X.state.attached) { releaseInput(); return null; }
+        try {
+            if (!inputMeter || inputMeter.src !== src) {
+                releaseInput();
+                var node = ctx.createAnalyser();
+                node.fftSize = analysisSize(ctx);
+                node.smoothingTimeConstant = 0;
+                inputMeter = { node: node, src: src, values: new Float32Array(node.frequencyBinCount) };
+                src.connect(node);
+                if (specSink) node.connect(specSink);
+            }
+            inputMeter.node.getFloatFrequencyData(inputMeter.values);
+            return inputMeter.values;
+        } catch (e) { releaseInput(); return null; }
+    }
+
     function onPanelKey(ev) {
+        if (!modalStack.length && !ev.defaultPrevented && !ev.isComposing && ev.ctrlKey && !ev.altKey &&
+                !/^(INPUT|TEXTAREA|SELECT)$/i.test(ev.target && ev.target.tagName) &&
+                !(ev.target && ev.target.isContentEditable) && /^[zy]$/i.test(ev.key)) {
+            travel(ev.shiftKey || /^y$/i.test(ev.key) ? 1 : -1);
+            ev.preventDefault();
+            ev.stopPropagation();
+            return;
+        }
         if (modalStack.length || ev.defaultPrevented || ev.ctrlKey || ev.metaKey || ev.altKey || ev.isComposing) return;
-        if (ev.key === "Escape" && editorBand) { closeEditor(); root.focus(); ev.preventDefault(); return; }
+        if (ev.key === "Escape" && (editorBand || previewBand)) { closeEditor(); root.focus(); ev.preventDefault(); ev.stopPropagation(); return; }
+        if (ev.key === "Escape" && wide) { toggleWide(); ev.preventDefault(); ev.stopPropagation(); return; }
         var tag = (ev.target && ev.target.tagName) ? String(ev.target.tagName).toLowerCase() : "";
-        if (tag === "input" || tag === "select" || tag === "textarea" || (ev.target && ev.target.isContentEditable)) return;
+        if ((tag === "input" && ev.target !== refs.bypBtn) || tag === "select" || tag === "textarea" || (ev.target && ev.target.isContentEditable)) return;
         var b = selectedBand();
         var handled = true;
         switch (ev.key) {
@@ -687,7 +1021,7 @@
             case "ArrowRight":
                 if (b) {
                     var step = ev.shiftKey ? 1.05 : 1.005;
-                    b.freq = clamp(Math.round(b.freq * (ev.key === "ArrowLeft" ? 1 / step : step) * 100) / 100, 10, 20000);
+                    b.freq = clamp(Math.round(b.freq * (ev.key === "ArrowLeft" ? 1 / step : step) * 100) / 100, 20, 20000);
                     commit();
                     syncAll();
                 }
@@ -731,12 +1065,13 @@
         }
         var nb = C.makeBand(
             clamp(Math.round(freq || 1000), 20, 20000),
-            clamp(Math.round((gainDb || 0) * 10) / 10, -18, 18),
+            clamp(Math.round((gainDb || 0) * 10) / 10, -24, 24),
             1,
             "peaking"
         );
         st.bands.push(nb);
         st.selected = nb.id;
+        closeEditor();
         editorBand = nb.id;
         commit();
         syncAll();
@@ -771,6 +1106,7 @@
             C.saveAB(other);            // 空槽位：先把当前存进去，避免切过去是空白
         }
         C.loadAB(other);
+        resetHistory();
         scheduleSave();
         X.apply();
         syncAll();
@@ -783,8 +1119,6 @@
             title: "A/B 对比",
             subtitle: "当前 " + st.abSlot,
             build: function (body) {
-                body.appendChild(el("p", "peq-hint",
-                    "A/B 用来快速比较两套设置。切换时会先把当前状态写回所在槽位。"));
                 var row = el("div", "peq-list");
                 ["A", "B"].forEach(function (slot) {
                     var r = el("div", "peq-row" + (st.abSlot === slot ? " sel" : ""));
@@ -833,11 +1167,9 @@
         var cur = st.presetName && st.presetName !== "（未命名）" ? st.presetName : "";
         promptDialog({
             title: "保存预设",
-            message: presetLibAvailable()
-                ? "保存为标准格式（与 AutoEQ / EqualizerAPO 兼容）。同名预设会问一次再保存进去。"
-                : "预设库模块未加载，将保存为旧格式。",
+            message: presetLibAvailable() ? "" : "将保存为旧格式",
             value: cur,
-            placeholder: "例如：HD600 哈曼补偿",
+            placeholder: "预设名称",
             onSubmit: function (name) {
                 if (!name) { flash("预设名不能为空"); return; }
                 doSavePreset(name, false);
@@ -859,8 +1191,7 @@
         if (res && res.reason === "exists") {
             confirmDialog({
                 title: "「" + name + "」已存在，保存进去？",
-                message: "同名预设已经存在，保存会替换它的内容，替换后无法恢复。",
-                detail: "如果想保留旧版本，请先改名（管理器里有「重命名」）。",
+                message: "已有同名预设，覆盖后无法恢复。",
                 danger: true,
                 confirmLabel: "保存",
                 onConfirm: function () { doSavePreset(name, true); }
@@ -873,21 +1204,12 @@
     function loadPresetByName(name) {
         var ok = C.applyPreset ? C.applyPreset(name) : false;
         if (!ok) { flash("载入失败：" + name); return; }
+        resetHistory();
         // core.applyPreset 内部已写好 presetName / baseline / markDirty
         scheduleSave();
         try { X.apply(); } catch (e) { /* ignore */ }
         syncAll();
         flash("已载入：" + name);
-    }
-
-    function loadPresetWithConfirm(name) {
-        if (!C.isPresetDirty || !C.isPresetDirty()) { loadPresetByName(name); return; }
-        confirmDialog({
-            title: "载入「" + name + "」？",
-            message: "当前改动还没有保存成预设，载入后会丢失。",
-            confirmLabel: "载入",
-            onConfirm: function () { loadPresetByName(name); }
-        });
     }
 
     function tagOf(item) {
@@ -897,145 +1219,211 @@
         return { cls: "peq-tag", text: "标准" };
     }
 
+    // Selection in the library is private. Only an explicit load touches DSP state.
+    function drawPresetPreview(canvas, preset) {
+        var dsp = g.FP3PeqDspCore;
+        var fs = X.state.ctx ? X.state.ctx.sampleRate : 48000;
+        var points = new Float32Array(401), i;
+        for (i = 0; i <= 400; i++) points[i] = 20 * Math.pow(1000, i / 400);
+        var bands = preset.bands.map(function (b, index) { return dsp.normalizeBand(b, index); });
+        var curve = dsp.magnitudeDb(bands, fs, points);
+        var range = 6;
+        for (i = 0; i <= 400; i++) range = Math.min(48, Math.max(range, Math.ceil(Math.abs(curve[i]) / 6) * 6));
+        canvas.width = 880;
+        canvas.height = 300;
+        var ctx = canvas.getContext("2d");
+        if (!ctx) return;
+        ctx.setTransform(2, 0, 0, 2, 0, 0);
+        var light = theme === THEME_LIGHT;
+        var accent = light ? "#4741a7" : "#ffe379";
+        ctx.strokeStyle = light ? "#dce7eb" : "#213445";
+        ctx.fillStyle = light ? "#516678" : "#9cb4c9";
+        ctx.font = "11px Segoe UI, Microsoft YaHei, sans-serif";
+        ctx.beginPath();
+        [20, 50, 100, 200, 500, 1000, 2000, 5000, 10000, 20000].forEach(function (freq) {
+            var x = 25 + Math.log(freq / 20) / Math.log(1000) * 390;
+            ctx.moveTo(x, 12); ctx.lineTo(x, 124);
+            ctx.textAlign = "center";
+            ctx.fillText(freq < 1000 ? String(freq) : freq / 1000 + "k", x, 141);
+        });
+        [12, 40, 68, 96, 124].forEach(function (y) {
+            ctx.moveTo(25, y); ctx.lineTo(415, y);
+        });
+        ctx.stroke();
+        ctx.textAlign = "right";
+        ctx.fillText("+" + range, 21, 16);
+        ctx.fillText("0", 21, 72);
+        ctx.fillText("-" + range, 21, 127);
+        ctx.beginPath();
+        for (i = 0; i <= 400; i++) {
+            var y = 68 - clamp(curve[i] / range, -1, 1) * 56;
+            if (i) ctx.lineTo(25 + i * 390 / 400, y);
+            else ctx.moveTo(25, y);
+        }
+        ctx.lineWidth = 2;
+        ctx.strokeStyle = accent;
+        ctx.stroke();
+        ctx.lineTo(415, 68); ctx.lineTo(25, 68); ctx.closePath();
+        ctx.fillStyle = accent + "22";
+        ctx.fill();
+    }
+
     function openPresetManager() {
+        if (managerApi) return managerApi;
         var api = openDialog({
             title: "预设库",
-            subtitle: presetLibAvailable() ? "AutoEQ / EqualizerAPO 兼容" : "预设库模块缺失（降级模式）",
+            subtitle: presetLibAvailable() ? "AutoEQ / EqualizerAPO" : "预设模块不可用",
             wide: true,
             onClose: function () { if (managerApi === api) managerApi = null; },
             build: function (body, dlg) {
+                dlg.card.className += " peq-library";
+                var sidebar = el("div", "peq-browser");
                 var search = el("input", "peq-input");
                 search.type = "text";
-                search.setAttribute("placeholder", "搜索预设名 / 来源…");
-                body.appendChild(search);
-                var listWrap = el("div", "peq-list");
-                if (listWrap.style) listWrap.style.marginTop = "10px";
-                body.appendChild(listWrap);
-
-                dlg.refresh = function () {
-                    var kw = String(search.value || "").trim().toLowerCase();
-                    clearChildren(listWrap);
-                    var items = [];
-                    try { items = C.listPresets() || []; } catch (e) { items = []; }
-                    var shown = 0;
-                    var st = state();
-                    for (var i = 0; i < items.length; i++) {
-                        var it = items[i];
-                        var hay = (it.name + " " + (it.desc || "") + " " + (it.source || "")).toLowerCase();
-                        if (kw && hay.indexOf(kw) < 0) continue;
-                        shown++;
-                        listWrap.appendChild(presetRow(it, st.presetName === it.name, dlg));
+                search.setAttribute("placeholder", "搜索名称或来源");
+                search.setAttribute("aria-label", "搜索预设");
+                sidebar.appendChild(search);
+                var filters = el("div", "peq-filters");
+                sidebar.appendChild(filters);
+                var list = el("div", "peq-results");
+                list.setAttribute("role", "listbox");
+                list.setAttribute("aria-label", "预设列表");
+                sidebar.appendChild(list);
+                body.appendChild(sidebar);
+                var detail = el("div", "peq-preview");
+                body.appendChild(detail);
+                var filter = 0, rows = [], items = [], index = -1, chosen = state().presetName;
+                var groups = ["全部", "我的", "内置"];
+                groups.forEach(function (label, n) {
+                    var button = btn(label, "filter-" + n);
+                    button.addEventListener("click", function () { filter = n; dlg.refresh(); });
+                    filters.appendChild(button);
+                });
+                function apply() {
+                    if (!chosen) return;
+                    var name = chosen;
+                    function accept() { dlg.close(); loadPresetByName(name); }
+                    if (!C.isPresetDirty || !C.isPresetDirty()) { accept(); return; }
+                    confirmDialog({
+                        title: "载入「" + name + "」？",
+                        message: "当前编辑尚未保存，载入后会丢失这些改动。",
+                        confirmLabel: "载入", onConfirm: accept
+                    });
+                }
+                function select(n, focus) {
+                    if (!items[n]) return;
+                    index = n;
+                    var item = items[n];
+                    chosen = item.name;
+                    rows.forEach(function (row, i) {
+                        row.className = "peq-row" + (i === n ? " sel" : "");
+                        row.setAttribute("aria-selected", String(i === n));
+                        row.tabIndex = i === n ? 0 : -1;
+                    });
+                    if (focus) rows[n].focus();
+                    if (rows[n].scrollIntoView) rows[n].scrollIntoView({ block: "nearest" });
+                    clearChildren(detail);
+                    var preset = C.getPreset(chosen);
+                    if (!preset) { detail.appendChild(el("p", "peq-empty", "无法读取预设")); return; }
+                    var title = el("div", "peq-detail-title");
+                    title.appendChild(el("b", null, item.name));
+                    var tag = tagOf(item);
+                    title.appendChild(el("span", tag.cls, tag.text));
+                    detail.appendChild(title);
+                    var meta = el("div", "peq-meta");
+                    meta.appendChild(el("span", null, item.bands + " 个频段"));
+                    meta.appendChild(el("span", null, "前置增益  " + fmtSigned(item.preamp) + " dB"));
+                    detail.appendChild(meta);
+                    var chart = el("canvas", "peq-mini");
+                    chart.setAttribute("aria-label", "预设频响曲线，横轴频率，纵轴增益");
+                    detail.appendChild(chart);
+                    drawPresetPreview(chart, preset);
+                    chart.title = "频响预览";
+                    var ops = el("div", "peq-operations");
+                    function action(label, cls, handle) {
+                        var b = el("button", "peq-btn " + cls, label);
+                        b.type = "button";
+                        b.addEventListener("click", handle);
+                        ops.appendChild(b);
                     }
-                    if (!shown) {
-                        listWrap.appendChild(el("div", "peq-empty",
-                            kw ? "没有匹配「" + kw + "」的预设" : "还没有自定义预设，先用右上角「保存」存一个。"));
+                    if (!item.factory) {
+                        action("重命名", "", function () { renamePresetFlow(item.name, dlg); });
+                        action("保存到此预设", "", function () { overwritePresetFlow(item.name, dlg); });
+                    }
+                    action("导出", "", function () { exportPresetDialog(item.name); });
+                    action("删除", "danger", function () { deletePresetFlow(item.name, dlg); });
+                    detail.appendChild(ops);
+                    var load = btn("载入预设", "apply-preset", "peq-primary");
+                    load.addEventListener("click", apply);
+                    detail.appendChild(load);
+                }
+                function navigate(ev) {
+                    if (ev.isComposing || !items.length) return;
+                    var next = index;
+                    if (ev.key === "ArrowDown") next++;
+                    else if (ev.key === "ArrowUp") next--;
+                    else if (ev.key === "Enter") { ev.preventDefault(); apply(); return; }
+                    else return;
+                    ev.preventDefault();
+                    ev.stopPropagation();
+                    select(clamp(next, 0, items.length - 1), ev.target !== search);
+                }
+                list.addEventListener("keydown", navigate);
+                search.addEventListener("keydown", navigate);
+                search.addEventListener("input", function () { dlg.refresh(); });
+                dlg.refresh = function (preferred) {
+                    if (preferred) { search.value = ""; filter = 0; }
+                    var kw = String(search.value || "").trim().toLowerCase();
+                    var all = C.listPresets() || [];
+                    var counts = [all.length, 0, 0];
+                    items = all.filter(function (item) {
+                        var group = item.factory ? 2 : 1;
+                        counts[group]++;
+                        var hay = [item.name, item.desc, item.source, tagOf(item).text].join(" ").toLowerCase();
+                        return (!filter || filter === group) && hay.indexOf(kw) !== -1;
+                    });
+                    groups.forEach(function (label, n) {
+                        var b = filters.children[n];
+                        b.textContent = label + " " + counts[n];
+                        b.setAttribute("aria-pressed", String(filter === n));
+                    });
+                    clearChildren(list);
+                    clearChildren(detail);
+                    var initial = 0;
+                    rows = items.map(function (item, n) {
+                        var row = el("button", "peq-row");
+                        row.type = "button";
+                        row.setAttribute("role", "option");
+                        row.setAttribute("data-preset", item.name);
+                        row.setAttribute("title", "双击载入「" + item.name + "」");
+                        row.appendChild(el("span", "peq-rname", item.name));
+                        if (item.name === state().presetName) row.appendChild(el("span", "peq-current", "当前"));
+                        row.appendChild(el("span", "peq-n", item.bands + " 段"));
+                        row.addEventListener("click", function () { select(n); });
+                        row.addEventListener("dblclick", function () { select(n); apply(); });
+                        if (item.name === (preferred || chosen)) initial = n;
+                        list.appendChild(row);
+                        return row;
+                    });
+                    if (rows.length) select(initial);
+                    else {
+                        index = -1;
+                        chosen = null;
+                        detail.appendChild(el("div", "peq-empty", kw ? "没有匹配的预设，请更换关键词" : "这里还没有预设，可从文件或剪贴板导入"));
                     }
                 };
-
-                search.addEventListener("input", function () { dlg.refresh(); });
                 dlg.refresh();
             },
             actions: [
-                {
-                    label: "导入文件…", onClick: function () { importFromFile(); }
-                },
-                {
-                    label: "粘贴导入…", onClick: function () { importFromPaste(); }
-                },
-                {
-                    label: "导出全部", onClick: function () { exportAll(); }
-                },
+                { label: "导入文件…", onClick: function () { importFromFile(); } },
+                { label: "粘贴导入…", onClick: function () { importFromPaste(); } },
+                { label: "导出全部", onClick: function () { exportAll(); } },
                 { spacer: true },
-                {
-                    label: "关闭", kind: "on", onClick: function (a) { a.close(); }
-                }
+                { label: "关闭", onClick: function (a) { a.close(); } }
             ]
         });
         managerApi = api;
-        if (typeof api.refresh === "function") {
-            try { api.refresh(); } catch (e) { /* ignore */ }
-        }
         return api;
-    }
-
-    function migratedCount() {
-        var s = C.presetState ? C.presetState() : null;
-        if (!s || !s.migrated) return 0;
-        var m = s.migrated;
-        if (typeof m === "number") return m;
-        if (typeof m.migrated === "number") return m.migrated;
-        return 0;
-    }
-
-    function presetRow(item, isCurrent, dlg) {
-        var row = el("div", "peq-row" + (isCurrent ? " sel" : ""));
-        row.setAttribute("data-preset", item.name);
-        row.setAttribute("title", "双击载入「" + item.name + "」");
-        var tag = tagOf(item);
-        row.appendChild(el("span", "peq-rname", item.name));
-        row.appendChild(el("span", tag.cls, tag.text));
-        if (item.bands) row.appendChild(el("span", "peq-n", item.bands + " 段"));
-        if (item.preamp) {
-            row.appendChild(el("span", "peq-n", "Preamp " + (item.preamp > 0 ? "+" : "") + item.preamp + " dB"));
-        }
-
-        var actWrap = el("div");
-        actWrap.style.display = "flex";
-        actWrap.style.gap = "5px";
-
-        var loadB = el("button", "peq-tbtn", "载入");
-        loadB.type = "button";
-        loadB.addEventListener("click", function () {
-            if (dlg) dlg.close();
-            loadPresetWithConfirm(item.name);
-        });
-        actWrap.appendChild(loadB);
-
-        if (!item.factory) {
-            var renameB = el("button", "peq-tbtn", "重命名");
-            renameB.type = "button";
-            renameB.addEventListener("click", function () { renamePresetFlow(item.name, dlg); });
-            actWrap.appendChild(renameB);
-
-            var replaceB = el("button", "peq-tbtn", "保存");
-            replaceB.type = "button";
-            replaceB.setAttribute("title", "用当前频段设置保存回「" + item.name + "」");
-            replaceB.addEventListener("click", function () { overwritePresetFlow(item.name, dlg); });
-            actWrap.appendChild(replaceB);
-
-        }
-
-        var delB = el("button", "peq-tbtn danger", "删除");
-        delB.type = "button";
-        delB.addEventListener("click", function () { deletePresetFlow(item.name, dlg); });
-        actWrap.appendChild(delB);
-
-        var expB = el("button", "peq-tbtn", "导出");
-        expB.type = "button";
-        expB.addEventListener("click", function () { exportPresetDialog(item.name); });
-        actWrap.appendChild(expB);
-
-        // 单击 = 选中高亮；双击整行 = 直接载入（最常用动作，不必再去按按钮）
-        row.addEventListener("click", function (ev) {
-            var t = ev && ev.target;
-            if (t && t.tagName === "BUTTON") return;
-            var sibs = row.parentNode && row.parentNode.children;
-            if (sibs) {
-                for (var si = 0; si < sibs.length; si++) {
-                    if (sibs[si] && sibs[si].classList) sibs[si].classList.remove("sel");
-                }
-            }
-            if (row.classList) row.classList.add("sel");
-        });
-        row.addEventListener("dblclick", function (ev) {
-            var t = ev && ev.target;
-            if (t && t.tagName === "BUTTON") return;
-            if (dlg) dlg.close();
-            loadPresetWithConfirm(item.name);
-        });
-
-        row.appendChild(actWrap);
-        return row;
     }
 
     function renamePresetFlow(name, dlg) {
@@ -1047,7 +1435,7 @@
                 var res = C.renamePreset ? C.renamePreset(name, next) : { ok: false, reason: "unsupported" };
                 if (res && res.ok) {
                     flash("已重命名为：" + next);
-                    if (dlg && dlg.refresh) dlg.refresh();
+                    if (dlg && dlg.refresh) dlg.refresh(next);
                     syncAll();
                 } else if (res && res.reason === "exists") {
                     confirmDialog({
@@ -1059,7 +1447,7 @@
                             var r2 = C.renamePreset(name, next, { overwrite: true });
                             if (r2 && r2.ok) {
                                 flash("已覆盖并重命名为：" + next);
-                                if (dlg && dlg.refresh) dlg.refresh();
+                                if (dlg && dlg.refresh) dlg.refresh(next);
                                 syncAll();
                             } else {
                                 flash("重命名失败");
@@ -1076,7 +1464,7 @@
     function overwritePresetFlow(name, dlg) {
         confirmDialog({
             title: "保存到「" + name + "」？",
-            message: "会把当前的频段设置写进这个预设，原来的内容无法恢复。",
+            message: "将用当前设置覆盖此预设，操作无法撤销。",
             danger: true,
             confirmLabel: "保存",
             onConfirm: function () {
@@ -1115,10 +1503,11 @@
         inp.type = "file";
         inp.setAttribute("accept", ".txt,.json,.eq,.csv,.peq,text/plain,application/json");
         inp.style.display = "none";
-        document.body.appendChild(inp);
+        (managerApi ? managerApi.body : document.body).appendChild(inp);
+        inp.addEventListener("cancel", cleanup);
         inp.addEventListener("change", function () {
             var f = inp.files && inp.files[0];
-            if (!f) return;
+            if (!f) { cleanup(); return; }
             var baseName = String(f.name || "导入的预设").replace(/\.[^.]+$/, "");
             var FR = g.FileReader || (typeof FileReader !== "undefined" ? FileReader : null);
             if (!FR) { flash("当前环境不支持读取文件，请用「粘贴导入」"); cleanup(); return; }
@@ -1139,15 +1528,9 @@
     function importFromPaste() {
         openDialog({
             title: "粘贴导入",
-            subtitle: "AutoEQ / EqualizerAPO / JSON / 旧版预设",
+            subtitle: "AutoEQ / EqualizerAPO / JSON",
             wide: true,
             build: function (body) {
-                body.appendChild(el("p", "peq-hint",
-                    "直接粘贴 AutoEQ 的 ParametricEQ.txt 内容，或本插件导出的 JSON。例如："));
-                var pre = el("pre", "peq-textarea");
-                pre.style.minHeight = "70px";
-                pre.textContent = "Preamp: -6.0 dB\nFilter 1: ON PK Fc 105 Hz Gain 5.5 dB Q 0.70\nFilter 2: ON LSC Fc 105 Hz Gain 5.5 dB Q 0.70";
-                body.appendChild(pre);
                 var ta = el("textarea", "peq-textarea");
                 ta.setAttribute("placeholder", "在此粘贴预设内容…");
                 body.appendChild(ta);
@@ -1208,8 +1591,7 @@
         if (!res || !res.ok) {
             confirmDialog({
                 title: "无法识别该预设",
-                message: (res && res.error) || "既不是 AutoEQ/EqualizerAPO 文本，也不是本插件的预设 JSON。",
-                detail: "支持的文本形式：Preamp: -6.0 dB + Filter 1: ON PK Fc 105 Hz Gain 5.5 dB Q 0.70",
+                message: (res && res.error) || "不支持的预设格式",
                 confirmLabel: "知道了",
                 onConfirm: function () { }
             });
@@ -1217,13 +1599,13 @@
         }
         if (res.renamed) flash("已导入：" + res.name + "（重名，已加序号）");
         else flash("已导入：" + res.name);
-        refreshManager();
+        refreshManager(res.name);
         return res;
     }
 
-    function refreshManager() {
+    function refreshManager(name) {
         if (managerApi && typeof managerApi.refresh === "function") {
-            try { managerApi.refresh(); } catch (e) { /* ignore */ }
+            try { managerApi.refresh(name); } catch (e) { /* ignore */ }
         }
     }
 
@@ -1298,9 +1680,6 @@
             subtitle: fileName,
             wide: true,
             build: function (body) {
-                body.appendChild(el("p", "peq-hint",
-                    "标准 EqualizerAPO 文本（Preamp + Filter 行），AutoEQ / Wavelet / EqualizerAPO 都能直接读；"
-                    + "插件扩展参数写在 # fp3: 注释里，导入本插件时无损还原。"));
                 var ta = el("textarea", "peq-textarea");
                 ta.value = text;
                 body.appendChild(ta);
@@ -1343,7 +1722,6 @@
             subtitle: user.length + " 个自定义预设",
             wide: true,
             build: function (body) {
-                body.appendChild(el("p", "peq-hint", "JSON 包，可整体再导入（重名自动加序号）。"));
                 var ta = el("textarea", "peq-textarea");
                 ta.value = text;
                 body.appendChild(ta);
@@ -1371,6 +1749,13 @@
         // ---------------- 头部 ----------------
         var head = el("div", "peq-head");
         var brand = el("div", "peq-brand");
+        var emblem = el("span", "peq-emblem");
+        [7, 14, 21, 11, 6].forEach(function (height) {
+            var line = el("span");
+            line.style.height = height + "px";
+            emblem.appendChild(line);
+        });
+        brand.appendChild(emblem);
         brand.appendChild(el("b", null, "NCMParametric"));
         brand.appendChild(el("i", null, "EQ"));
         brand.appendChild(el("span", "peq-ver", "v" + VERSION));
@@ -1380,16 +1765,21 @@
         var presetBtn = el("button", "peq-preset");
         presetBtn.type = "button";
         presetBtn.setAttribute("data-act", "lib");
-        presetBtn.setAttribute("title", "打开预设库（双击也可以）");
+        presetBtn.setAttribute("title", "预设库");
         var pname = el("span", "peq-pname", "（未命名）");
         var star = el("span", "peq-star", "•");
         star.setAttribute("title", "有未保存的改动");
-        presetBtn.appendChild(el("span", "peq-preset-label", "预设"));
+        presetBtn.appendChild(el("span", "peq-preset-label", "预设库"));
         presetBtn.appendChild(pname);
         presetBtn.appendChild(star);
         pgrp.appendChild(presetBtn);
-        pgrp.appendChild(btn("保存", "save"));
+        pgrp.appendChild(iconButton("保存预设", "save"));
         presetBtn.appendChild(el("span", "peq-caret", "▾"));
+        var actions = el("div", "peq-history");
+        var undo = iconButton("撤销  Ctrl+Z", "undo"), redo = iconButton("重做  Ctrl+Y", "redo");
+        actions.appendChild(undo);
+        actions.appendChild(redo);
+        head.appendChild(actions);
         head.appendChild(pgrp);
 
         var tools = el("div", "peq-graph-tools");
@@ -1399,7 +1789,7 @@
         advanced.appendChild(el("summary", null, "引擎与限幅"));
 
         var gainWrap = el("div", "peq-gain");
-        gainWrap.appendChild(el("span", null, "输出增益"));
+        gainWrap.appendChild(el("span", null, "输出"));
         var gainRange = el("input");
         gainRange.type = "range";
         gainRange.setAttribute("min", "-24");
@@ -1408,16 +1798,18 @@
         gainRange.setAttribute("data-act", "outgain");
         gainRange.value = "0";
         gainRange.setAttribute("aria-label", "输出增益（dB）");
-        gainRange.setAttribute("title", "输出增益（AutoEQ 的 Preamp 就在这里）");
+        gainRange.setAttribute("title", "输出增益");
         var gainVal = el("b", null, "0.0 dB");
         gainWrap.appendChild(gainRange);
         gainWrap.appendChild(gainVal);
         outputHead.appendChild(gainWrap);
-        output.appendChild(outputHead);
+        var autoBtn = btn("自动余量", "auto-gain", "peq-auto");
+        autoBtn.setAttribute("title", "自动预留 1 dB 余量");
+        outputHead.appendChild(autoBtn);
 
         var engineSel = el("select", "peq-sel");
         engineSel.setAttribute("data-act", "engine");
-        engineSel.setAttribute("title", "处理引擎：auto 优先 AudioWorklet，失败自动降级到 BiquadFilter");
+        engineSel.setAttribute("title", "处理引擎");
         [["auto", "自动（推荐）"], ["worklet", "AudioWorklet"], ["native", "原生 Biquad"]].forEach(function (o) {
             var op = el("option", null, o[1]);
             op.setAttribute("value", o[0]);
@@ -1425,33 +1817,63 @@
         });
         var engineField = labeled("处理引擎", engineSel);
 
-        var specBtn = btn("频谱", "spec", "on");
+        var specBtn = btn("输出频谱", "spec", "on");
         specBtn.setAttribute("title", "显示/隐藏实时频谱");
         tools.appendChild(specBtn);
         var abBtn = btn("A / B", "ab");
-        abBtn.setAttribute("title", "点击切换 A/B；右键打开对比面板");
-        tools.appendChild(abBtn);
-        tools.appendChild(btn("对比设置", "ab-settings"));
-        var bypBtn = btn("BYPASS", "bypass", "peq-bypass");
-        bypBtn.setAttribute("title", "全局旁路：真实绕过滤波器（快捷键 B）");
-        var themeBtn = btn(theme === THEME_LIGHT ? "切换深色" : "切换浅色", "theme", "peq-theme");
-        themeBtn.setAttribute("aria-label", "切换界面主题");
-        themeBtn.setAttribute("title", theme === THEME_LIGHT ? "当前浅色主题，点击切换为深色" : "当前深色主题，点击切换为浅色");
+        abBtn.setAttribute("title", "切换 A/B");
+        var compareBtn = iconButton("对比设置", "ab-settings", "settings");
+        var bypass = el("label", "peq-bypass");
+        bypass.title = "旁路  B";
+        var bypBtn = el("input");
+        bypBtn.type = "checkbox";
+        bypBtn.setAttribute("data-act", "bypass");
+        bypBtn.setAttribute("aria-label", "旁路");
+        bypBtn.setAttribute("aria-keyshortcuts", "B");
+        bypass.appendChild(bypBtn);
+        bypass.appendChild(el("i"));
+        bypass.appendChild(el("span", null, "旁路"));
+        var themeBtn = iconButton("主题", "theme", "light");
+        var zoom = iconButton("全屏", "zoom");
+        var tools2 = el("div", "peq-tools2");
+        tools2.appendChild(abBtn);
+        tools2.appendChild(compareBtn);
+        head.appendChild(tools2);
         var headActions = el("div", "peq-head-actions");
-        headActions.appendChild(bypBtn);
+        headActions.appendChild(bypass);
         headActions.appendChild(themeBtn);
+        headActions.appendChild(zoom);
         head.appendChild(headActions);
+        var inputBtn = btn("输入对照", "input-spectrum");
+        inputBtn.setAttribute("title", "叠加均衡处理前的频谱");
+        tools.appendChild(inputBtn);
+        var holdBtn = btn("冻结", "freeze");
+        tools.appendChild(holdBtn);
+        var scale = el("div", "peq-scale");
+        scale.setAttribute("role", "group");
+        scale.setAttribute("aria-label", "增益显示范围");
+        scale.appendChild(el("span", null, "±"));
+        var rail = el("div", "peq-steps");
+        var scaleChoices = [6, 12, 24].map(function (value) {
+            var choice = btn(String(value), "scale-" + value);
+            choice.setAttribute("aria-label", "±" + value + " dB");
+            choice.setAttribute("aria-pressed", String(value === 24));
+            rail.appendChild(choice);
+            return choice;
+        });
+        scale.appendChild(rail);
+        scale.appendChild(el("span", null, "dB"));
         r.appendChild(head);
 
         // ---------------- 画布 ----------------
         var graph = el("section", "peq-graph");
-        var graphHead = el("div", "peq-section-head");
-        graphHead.appendChild(el("h3", null, "频响曲线"));
-        graphHead.appendChild(tools);
-        graph.appendChild(graphHead);
         var stage = el("div", "peq-stage");
         var cv = el("canvas", "peq-canvas");
         stage.appendChild(cv);
+        var bar = el("div", "peq-plot-bar");
+        bar.appendChild(scale);
+        bar.appendChild(tools);
+        stage.appendChild(bar);
 
         // 电平表：一个大表框内分左右两个声道，dB 刻度显示在条前面
         var meters = el("div", "peq-meters");
@@ -1461,7 +1883,7 @@
         var mR = meterRow("R");
         meters.appendChild(mL.row);
         meters.appendChild(mR.row);
-        var VU_TICKS = [3, 0, -3, -6, -9, -12, -15, -18, -21, -24, -27, -30, -33, -36, -39];
+        var VU_TICKS = [3, 0, -6, -12, -18, -24, -30, -36, -42, -48, -54, -60];
         for (var vti = 0; vti < VU_TICKS.length; vti++) {
             var vdb = VU_TICKS[vti];
             var vt = el("span", "peq-vu-tick");
@@ -1481,27 +1903,13 @@
         stage.appendChild(sideM);
         graph.appendChild(stage);
         var legend = el("div", "peq-legend");
-        function legendItem(dotClass, text) {
-            var item = el("span", "peq-legend-item");
-            item.appendChild(el("i", "peq-legend-dot " + dotClass));
-            item.appendChild(el("span", null, text));
-            return item;
-        }
-        legend.appendChild(legendItem("curve", "频响曲线"));
-        legend.appendChild(legendItem("spec", "实时频谱"));
-        legend.appendChild(legendItem("vu", "输出峰值 L/R · dBFS"));
-        graph.appendChild(legend);
+        var signalInfo = el("span", "peq-signalInfo");
+        legend.appendChild(signalInfo);
         r.appendChild(graph);
 
         // ---------------- inspector ----------------
         var ins = el("div", "peq-ins");
 
-        // 频段区（3.3.0）：第一行是色块节点，紧跟一行**只有三角**的展开按钮，
-        // 展开后是每个频段的内联参数行（可直接改类型/频率/增益或斜率/Q），
-        // 底部那一排 inspector 字段继续保留，两边同步。
-        var bandHead = el("div", "peq-section-head");
-        bandHead.appendChild(el("h3", null, "频段编辑"));
-        ins.appendChild(bandHead);
         var strip = el("div", "peq-bandstrip");
         var chipRow = el("div", "peq-chiprow");
         var chips = el("div", "peq-chips");
@@ -1512,9 +1920,8 @@
         chevBtn.setAttribute("data-act", "bandlist");
         chevBtn.setAttribute("aria-expanded", "false");
         chevBtn.setAttribute("title", "展开 / 收起频段参数");
-        chevBtn.textContent = "展开频段表";
-        bandHead.appendChild(chevBtn);
-
+        chevBtn.textContent = "频段表";
+        chipRow.appendChild(chevBtn);
         var bandList = el("div", "peq-bandlist");
         strip.appendChild(chipRow);
         strip.appendChild(bandList);
@@ -1528,17 +1935,15 @@
             op.setAttribute("value", t[0]);
             typeSel.appendChild(op);
         });
-        fields.appendChild(labeled("类型", typeSel));
-
-        var freqIn = numberInput("freq", "1", "10", "20000");
-        fields.appendChild(labeled("频率", freqIn, "Hz"));
-
+        typeSel.setAttribute("aria-label", "滤波器");
+        var freqIn = numberInput("freq", "1", "20", "20000");
         var gainIn = numberInput("gain", "0.1", "-24", "24");
-        fields.appendChild(labeled("增益", gainIn, "dB"));
-
         var qIn = numberInput("q", "0.01", "0.1", "24");
-        var qLabel = el("span", null, "Q");
-        var qWrap = labeledEl(qLabel, qIn);
+        var freqWrap = dialField("频率 · Hz", freqIn, "freq", 20, 20000, 1000);
+        var gainField = dialField("增益 · dB", gainIn, "gain", -24, 24, 0);
+        var qWrap = dialField("Q", qIn, "q", 0.1, 24, 1);
+        fields.appendChild(freqWrap);
+        fields.appendChild(gainField);
         fields.appendChild(qWrap);
 
         var slopeSel = el("select", "peq-sel");
@@ -1548,18 +1953,16 @@
             op.setAttribute("value", String(s));
             slopeSel.appendChild(op);
         });
-        var slopeWrap = labeled("斜率", slopeSel);
+        var slopeWrap = dialField("斜率", slopeSel, "slope", 12, 48, 12);
         fields.appendChild(slopeWrap);
 
         var enBtn = el("button", "peq-tbtn", "启用");
         enBtn.type = "button";
         enBtn.setAttribute("data-act", "enable");
-        fields.appendChild(enBtn);
 
-        var delBtn = el("button", "peq-tbtn danger", "删除");
-        delBtn.type = "button";
-        delBtn.setAttribute("data-act", "band-del");
-        fields.appendChild(delBtn);
+
+        var delBtn = iconButton("删除频段", "band-del", "trash");
+
 
         var editor = el("section", "peq-float");
         editor.hidden = true;
@@ -1567,27 +1970,28 @@
         cardHead.setAttribute("data-drag-handle", "1");
         cardHead.setAttribute("title", "拖动移动面板");
         var bandTitle = el("strong");
-        var readout = el("span", "peq-ver");
+
         var close = btn("×", "close-editor");
         close.setAttribute("aria-label", "收起频段编辑器");
         cardHead.appendChild(bandTitle);
-        cardHead.appendChild(readout);
+        cardHead.appendChild(typeSel);
+        cardHead.appendChild(enBtn);
+        cardHead.appendChild(delBtn);
         cardHead.appendChild(close);
         editor.appendChild(cardHead);
         editor.appendChild(fields);
         stage.appendChild(editor);
-        var empty = el("div", "peq-editor-empty", "选择或添加一个频段以编辑参数");
-        ins.appendChild(empty);
+
         r.appendChild(ins);
 
-        // ---------------- 输出级（4.0.0）：真峰值限幅 ----------------
+        // ---------------- 输出级（4.0.0）：峰值限幅 ----------------
         // 静态 autoGain 只能按曲线峰值一次性让出余量，管不住瞬态与鼓点；
-        // 这一排是「兜底不出爆音」：超过 ceiling 才动作，正常音量逐样本透明。
+        // 原生压缩器只提供近似保护，不能保证绝对峰值上限。
         var limRow = el("div", "peq-limrow");
         var limBtn = el("button", "peq-tbtn", "限幅");
         limBtn.type = "button";
         limBtn.setAttribute("data-act", "limit-toggle");
-        limBtn.setAttribute("title", "真峰值限幅：超过天花板的瞬态会被压住（不是只看界面数字，真的改声音）");
+        limBtn.setAttribute("title", "原生引擎使用压缩器近似限幅，Worklet 使用采样峰值限幅");
         limRow.appendChild(limBtn);
 
         var ceilIn = numberInput("limit-ceil", "0.1", "-12", "0");
@@ -1601,8 +2005,6 @@
         limRow.appendChild(limHint);
         advanced.appendChild(engineField);
         advanced.appendChild(limRow);
-        output.appendChild(advanced);
-        r.appendChild(output);
 
         // ---------------- 页脚 ----------------
         var foot = el("div", "peq-foot");
@@ -1613,32 +2015,38 @@
         statusPill.appendChild(dot);
         statusPill.appendChild(statusTxt);
         foot.appendChild(statusPill);
-        foot.appendChild(flashTxt);
+        foot.appendChild(legend);
+        stage.appendChild(flashTxt);
         var links = el("div", "peq-links");
         links.appendChild(linkButton("源码仓库", REPO_URL));
         links.appendChild(linkButton("问题反馈", FEEDBACK_URL));
         foot.appendChild(links);
-        r.appendChild(foot);
+        output.appendChild(foot);
+        output.appendChild(outputHead);
+        output.appendChild(advanced);
+        r.appendChild(output);
 
         refs = {
             root: r,
+            controls: [head, ins, output],
             presetName: pname,
             star: star,
             gainRange: gainRange,
             gainVal: gainVal,
             engineSel: engineSel,
-            specBtn: specBtn,
+            undo: undo, redo: redo,
+            specBtn: specBtn, zoom: zoom, autoBtn: autoBtn, signalInfo: signalInfo,
+            holdBtn: holdBtn, inputBtn: inputBtn, scaleChoices: scaleChoices, rail: rail,
             abBtn: abBtn,
             bypBtn: bypBtn,
             themeBtn: themeBtn,
-            editor: editor, bandTitle: bandTitle, readout: readout,
+            editor: editor, bandTitle: bandTitle,
             editorHead: cardHead,
             stage: stage,
             canvas: cv,
             chips: chips,
             strip: strip,
             fields: fields,
-            empty: empty,
             bandToggle: chevBtn,
             bandList: bandList,
             limBtn: limBtn,
@@ -1654,7 +2062,7 @@
             freqIn: freqIn,
             gainIn: gainIn,
             qIn: qIn,
-            qLabel: qLabel,
+            dials: [freqWrap, gainField, qWrap, slopeWrap],
             qWrap: qWrap,
             slopeSel: slopeSel,
             slopeWrap: slopeWrap,
@@ -1679,7 +2087,7 @@
         }
         if (refs.bandToggle) {
             refs.bandToggle.setAttribute("aria-expanded", String(bandListOpen));
-            refs.bandToggle.textContent = bandListOpen ? "收起频段表" : "展开频段表";
+            refs.bandToggle.title = bandListOpen ? "收起频段表" : "展开频段表";
         }
         if (bandListOpen) renderBandRows(state());
         else if (refs.bandList) { clearChildren(refs.bandList); }
@@ -1984,10 +2392,73 @@
         if (!m || !m.fill) return;
         // 4.2.0：竖表——填充用 height（从底往上长），峰值保持线用 bottom
         m.fill.style.height = (level * 100).toFixed(1) + "%";
+        if (level > 0) m.fill.style.backgroundSize = "100% " + (100 / level).toFixed(1) + "%";
         if (m.hold) {
             m.hold.style.bottom = (hold * 100).toFixed(1) + "%";
             m.bar.className = m.bar.className.replace(" act", "") + (hold > 0.02 ? " act" : "");
         }
+    }
+
+    // The dial and its numeric input share one value and one undo checkpoint per drag.
+    function dialField(label, input, key, min, max, initial) {
+        var box = el("div", "peq-field");
+        var dial = el("div", "peq-dial");
+        var log = key === "freq" || key === "q";
+        function norm(v) { return log ? Math.log(v / min) / Math.log(max / min) : (v - min) / (max - min); }
+        input.setAttribute("aria-label", label);
+        dial.setAttribute("data-dial", key);
+        dial.setAttribute("aria-hidden", "true");
+        box.appendChild(el("span", null, label));
+        box.appendChild(dial);
+        box.appendChild(input);
+        box.paint = function (b) {
+            var pos = clamp(norm(b[key]), 0, 1);
+            var origin = key === "gain" ? .5 : 0;
+            dial.setAttribute("aria-disabled", String(!!input.disabled));
+            var css = dial.style;
+            if (!css.setProperty) return;
+            css.setProperty("--angle", (280 * pos - 140) + "deg");
+            css.setProperty("--arc-start", (80 + 280 * Math.min(origin, pos)) + "deg");
+            css.setProperty("--arc-end", (80 + 280 * Math.max(origin, pos)) + "deg");
+        };
+        function change(v) {
+            var b = selectedBand();
+            if (!b || input.disabled) return;
+            b[key] = clamp(key === "slope" ? Math.round(v / 12) * 12 :
+                key === "gain" ? Math.round(v * 10) / 10 : Math.round(v * 100) / 100, min, max);
+            commit();
+            syncFieldsOnly();
+            if (key === "slope") input.value = String(b.slope);
+        }
+        dial.addEventListener("pointerdown", function (ev) {
+            var b = selectedBand();
+            if (ev.button !== 0 || !b || drag || input.disabled) return;
+            ev.preventDefault();
+            if (document.activeElement && document.activeElement.blur) document.activeElement.blur();
+            refs.editor.setAttribute("data-phase", "dial");
+            drag = { mode: "dial", dial: dial, id: b.id, startY: ev.clientY, value: norm(b[key]) };
+            if (dial.setPointerCapture) dial.setPointerCapture(ev.pointerId);
+        });
+        dial.addEventListener("pointermove", function (ev) {
+            if (!drag || drag.dial !== dial) return;
+            var pos = clamp(drag.value + (drag.startY - ev.clientY) / (ev.shiftKey ? 900 : 180), 0, 1);
+            change(log ? min * Math.pow(max / min, pos) : min + (max - min) * pos);
+        });
+        function end() {
+            if (!drag || drag.dial !== dial) return;
+            drag = null;
+            refs.editor.setAttribute("data-phase", "idle");
+            checkpoint();
+            syncAll();
+        }
+        ["pointerup", "pointercancel", "lostpointercapture"].forEach(function (name) { dial.addEventListener(name, end); });
+        dial.addEventListener("dblclick", function () { change(initial); syncAll(); });
+        return box;
+    }
+
+    function paintDials(b) {
+        if (!b || !refs.dials) return;
+        refs.dials.forEach(function (field) { field.paint(b); });
     }
 
     function labeled(labelText, input, unit) {
@@ -2036,18 +2507,31 @@
         if (refs.presetName) refs.presetName.textContent = st.presetName || "（未命名）";
         if (refs.star) refs.star.className = "peq-star" + (st.presetDirty !== false && C.isPresetDirty && C.isPresetDirty() ? " on" : "");
         if (refs.gainRange) refs.gainRange.value = String(st.outputGain || 0);
+        paintGain(st.outputGain || 0);
         if (refs.gainVal) refs.gainVal.textContent = fmtSigned(st.outputGain || 0) + " dB";
         if (refs.engineSel) refs.engineSel.value = st.engine || "auto";
-        if (refs.bypBtn) {
-            refs.bypBtn.className = "peq-btn peq-bypass" + (st.bypass ? " on" : "");
-            refs.bypBtn.textContent = st.bypass ? "均衡已旁路" : "均衡已启用";
-            refs.bypBtn.setAttribute("aria-pressed", String(!st.bypass));
-        }
+        refs.bypBtn.checked = !!st.bypass;
         if (refs.specBtn) {
             refs.specBtn.className = "peq-btn" + (st.spectrumEnabled !== false ? " on" : "");
             refs.specBtn.setAttribute("aria-pressed", String(st.spectrumEnabled !== false));
         }
-        if (refs.abBtn) refs.abBtn.textContent = "A/B · " + (st.abSlot || "A");
+        var specOn = st.spectrumEnabled !== false;
+        refs.holdBtn.disabled = !specOn;
+        refs.holdBtn.textContent = hold ? "继续" : "冻结";
+        [[refs.autoBtn, st.autoGain], [refs.holdBtn, hold], [refs.inputBtn, showInput && specOn]].forEach(function (pair) {
+            pair[0].setAttribute("aria-pressed", String(!!pair[1]));
+            pair[0].className = "peq-btn" + (pair[0] === refs.autoBtn ? " peq-auto" : "") + (pair[1] ? " on" : "");
+        });
+        updateStatus();
+        if (refs.abBtn) {
+            var slot = st.abSlot || "A";
+            refs.abBtn.setAttribute("aria-label", "A/B · " + slot);
+            clearChildren(refs.abBtn);
+            refs.abBtn.textContent = "";
+            refs.abBtn.appendChild(el("span", slot === "A" ? "peq-active" : "", "A"));
+            refs.abBtn.appendChild(el("span", null, "/"));
+            refs.abBtn.appendChild(el("span", slot === "B" ? "peq-active" : "", "B"));
+        }
 
         // 输出级（4.0.0）
         var lim = st.limiter || {};
@@ -2066,7 +2550,7 @@
         var degradedNative = X.state && X.state.mode === "native";
         if (refs.limHint) {
             refs.limHint.textContent = lim.enabled
-                ? (degradedNative ? "native 引擎：用 DynamicsCompressor 近似（非真峰值）" : "")
+                ? (degradedNative ? "原生压缩器近似限幅" : "")
                 : "";
         }
 
@@ -2078,7 +2562,7 @@
                     var c = el("button", "peq-chip" + (band.id === st.selected ? " sel" : "")
                         + (band.enabled === false ? " off" : ""), String(idx + 1));
                     c.type = "button";
-                    c.style.borderLeftColor = C.colorOf(band, idx);
+                    if (c.style.setProperty) c.style.setProperty("--band", C.colorOf(band, idx));
                     c.setAttribute("data-band", band.id);
                     c.setAttribute("aria-label", "选择频段 " + (idx + 1));
                     c.setAttribute("aria-pressed", String(band.id === st.selected));
@@ -2090,9 +2574,10 @@
                     refs.chips.appendChild(c);
                 })(st.bands[i], i);
             }
-            var add = el("button", "peq-add", "+ 添加频段");
+            var add = el("button", "peq-add", "+");
             add.type = "button";
-            add.setAttribute("title", "添加频段（双击画布也能加）");
+            add.setAttribute("title", "添加频段");
+            add.setAttribute("aria-label", "添加频段");
             add.addEventListener("click", function () {
                 addBandAt(1000, 0);
             });
@@ -2105,34 +2590,48 @@
     }
 
     function syncInspector(b) {
+        if (previewBand && !editorBand) b = findBand(previewBand);
         var has = !!b;
-        if (!b || b.id !== editorBand) closeEditor();
+        if (!b || b.id !== (editorBand || previewBand)) closeEditor();
         else {
             refs.editor.hidden = false;
             refs.bandTitle.textContent = "频段 " + (bands().indexOf(b) + 1);
-            refs.editor.style.borderTopColor = C.colorOf(b, bands().indexOf(b));
+            var color = C.colorOf(b, bands().indexOf(b));
+            refs.editor.style.borderTopColor = color;
+            if (refs.editor.style.setProperty) refs.editor.style.setProperty("--band", color);
         }
         refs.fields.hidden = !has;
-        refs.empty.hidden = has;
         if (refs.typeSel) refs.typeSel.value = has ? b.type : "peaking";
         if (refs.freqIn) refs.freqIn.value = has ? String(Math.round(b.freq * 100) / 100) : "";
         if (refs.gainIn) refs.gainIn.value = has ? String(Math.round(b.gain * 10) / 10) : "";
-        var isShelf = has && (b.type === "lowshelf" || b.type === "highshelf");
+
         var isCut = has && (b.type === "lowpass" || b.type === "highpass");
-        if (refs.qWrap) refs.qWrap.style.display = isCut ? "none" : "flex";
-        if (refs.slopeWrap) refs.slopeWrap.style.display = isCut ? "flex" : "none";
+        if (refs.qWrap) refs.qWrap.hidden = !!isCut;
+        if (refs.slopeWrap) refs.slopeWrap.hidden = !isCut;
         if (refs.qIn) refs.qIn.value = has ? String(Math.round(b.q * 100) / 100) : "";
-        if (refs.qLabel) refs.qLabel.textContent = isShelf ? "Q (斜率型)" : "Q";
+
         if (refs.slopeSel) refs.slopeSel.value = String(has ? (b.slope || 12) : 12);
-        if (refs.gainIn) refs.gainIn.disabled = isCut;
+        if (refs.gainIn) refs.gainIn.disabled = isCut || (has && (b.type === "notch" || b.type === "bandpass"));
+        refs.dials[1].hidden = !!refs.gainIn.disabled;
+        refs.fields.style.gridTemplateColumns = refs.gainIn.disabled ? "repeat(2,minmax(0,1fr))" : "";
+        paintDials(b);
 
         if (refs.enBtn) {
             var on = has && b.enabled !== false;
             refs.enBtn.className = "peq-tbtn" + (on ? "" : " muted");
-            refs.enBtn.textContent = on ? "频段已启用" : "频段已停用";
+            refs.enBtn.textContent = on ? "已开" : "已关";
+            refs.enBtn.title = on ? "旁路频段" : "启用频段";
             refs.enBtn.setAttribute("aria-pressed", String(on));
         }
         positionEditor(b);
+    }
+
+    function paintGain(db) {
+        var css = refs.gainRange.style;
+        if (!css.setProperty) return;
+        var percent = (db + 24) * 100 / 48;
+        css.setProperty("--lo", Math.min(50, percent) + "%");
+        css.setProperty("--hi", Math.max(50, percent) + "%");
     }
 
     function fmtSigned(v) {
@@ -2147,20 +2646,30 @@
         if (!s) { refs.status.textContent = "音频引擎未就绪"; return; }
         var parts = [];
         parts.push(s.attached ? "已接入音源" : "等待 FrontendPlay3 音源");
-        if (s.attached) parts.push(s.mode === "worklet" ? "Worklet" : "原生 Biquad");
-        if (s.filters) parts.push(s.filters + " 级滤波");
-        if (s.sampleRate) parts.push((s.sampleRate / 1000).toFixed(1) + " kHz");
+        if (s.attached) parts.push(s.mode === "worklet" ? "Worklet" : (s.iirCount ? "Biquad + IIR" : "原生 Biquad"));
+        if (s.attached && s.filters) parts.push(s.filters + " 级滤波");
+        if (s.attached && s.sampleRate) parts.push((s.sampleRate / 1000).toFixed(1) + " kHz");
         if (s.attached && s.contextState && s.contextState !== "running") parts.push("ctx:" + s.contextState);
-        if (s.degraded) parts.push("已降级");
+        if (s.attached && s.iirCount) parts.push("IIR × " + s.iirCount);
+        if (s.attached && s.approximateShelf) parts.push("搁架 Q 受限");
+        if (s.attached && s.bypass) parts.push("原声旁路");
+        if (s.attached && !s.bypass && state().limiter.enabled && !s.limiterAvailable) parts.push("限幅不可用");
+        if (refs.signalInfo) {
+            refs.signalInfo.textContent = s.bypass || !s.attached ? "" : (s.sampleRate ? s.sampleRate / 1000 + " kHz   " : "") + fmtSigned(s.effectiveGain) + " dB";
+            refs.signalInfo.title = "处理采样率与实际输出增益（包含自动余量）";
+        }
+        refs.status.title = s.degraded ? "当前环境无法使用 AudioWorklet，已切换到 Web Audio 原生滤波引擎。" : "";
         if (s.lastError) parts.push("错误:" + String(s.lastError).slice(0, 40));
-        var text = parts.join(" · ");
-        if (text !== lastStatusText) {
+        refs.status.title = parts.join(" · ") + (refs.status.title ? " · " + refs.status.title : "");
+        var text = s.lastError && !s.degraded ? "引擎异常" : !s.attached ? "待机" : s.bypass ? "旁路" :
+            s.approximateShelf ? "搁架 Q 受限" : (s.mode === "worklet" ? "Worklet" : "Native");
+        if (text !== lastStatusText || refs.status.textContent !== text) {
             refs.status.textContent = text;
             lastStatusText = text;
         }
         if (refs.dot) {
             var cls = "peq-dot";
-            if (s.lastError) cls += " err";
+            if (s.lastError && !s.degraded) cls += " err";
             else if (!s.attached) cls += " warn";
             else if (s.attached && s.contextState === "running") cls += " ok";
             else cls += " warn";
@@ -2178,48 +2687,55 @@
         var top = rect ? rect.top : 0;
         var cx = (ev.clientX != null ? ev.clientX : (ev.touches && ev.touches[0] ? ev.touches[0].clientX : 0)) - left;
         var cy = (ev.clientY != null ? ev.clientY : (ev.touches && ev.touches[0] ? ev.touches[0].clientY : 0)) - top;
+        if (rect && rect.width && rect.height && plot && plot.ready) {
+            cx *= plot.w / rect.width;
+            cy *= plot.h / rect.height;
+        }
         return { x: cx, y: cy };
     }
 
-    function editorIsHot() {
-        if (drag || editorDrag || overEditor) return true;
-        return !!(refs.editor && refs.editor.contains && document.activeElement && refs.editor.contains(document.activeElement));
+    function cancelPreview() {
+        clearTimeout(previewTimer);
+        clearTimeout(leaveTimer);
+        previewTimer = leaveTimer = 0;
+        previewBand = null;
     }
 
-    function cancelEditorFade() {
-        clearTimeout(dismissTimer);
-        clearTimeout(fadeTimer);
-        dismissTimer = fadeTimer = 0;
-        if (!refs.editor) return;
-        refs.editor.setAttribute("data-hot", editorIsHot() ? "1" : "0");
-        refs.editor.setAttribute("data-phase", drag ? "drag" : "preview");
+    // A hover preview shares the inspector but never changes the selected
+    // band, audio settings or undo history until the user interacts with it.
+    function preview(id) {
+        if (editorBand || drag) return;
+        clearTimeout(previewTimer);
+        if (!id) {
+            if (previewBand && !leaveTimer) leaveTimer = setTimeout(closeEditor, 240);
+            return;
+        }
+        clearTimeout(leaveTimer);
+        leaveTimer = 0;
+        if (previewBand === id) return;
+        previewTimer = setTimeout(function () {
+            if (!editorBand && !drag && hover && hover.id === id && !modalStack.length && findBand(id)) {
+                previewBand = id;
+                refs.editor.setAttribute("data-phase", "preview");
+                syncInspector(findBand(id));
+            }
+        }, 140);
+    }
+
+    function pinPreview() {
+        if (previewBand) openEditor(findBand(previewBand));
     }
 
     function closeEditor() {
-        cancelEditorFade();
+        cancelPreview();
+        if (drag && drag.mode === "dial") { drag = null; checkpoint(); }
         editorBand = null;
-        overEditor = false;
-        editorDragPos = null;
-        editorDrag = null;
+        editorDragPos = editorDrag = null;
         if (refs.editor) {
-            if (refs.editor.removeAttribute) refs.editor.removeAttribute("data-dragging");
-            else refs.editor.setAttribute("data-dragging", "0");
-            if (refs.editor.removeAttribute) refs.editor.removeAttribute("data-hot");
-            else refs.editor.setAttribute("data-hot", "0");
+            refs.editor.setAttribute("data-phase", "idle");
+            refs.editor.setAttribute("data-dragging", "0");
+            refs.editor.hidden = true;
         }
-        if (refs.editor) refs.editor.hidden = true;
-    }
-
-    function scheduleEditorFade() {
-        var card = refs.editor;
-        if (!editorBand || !card || overEditor || drag || editorDragPos || editorDrag || dismissTimer || fadeTimer) return;
-        dismissTimer = setTimeout(function () {
-            dismissTimer = 0;
-            if (overEditor || drag || card.contains(document.activeElement)) return;
-            card.setAttribute("data-hot", "0");
-            card.setAttribute("data-phase", "leaving");
-            fadeTimer = setTimeout(closeEditor, 165);
-        }, 240);
     }
 
     function editorBounds() {
@@ -2228,7 +2744,7 @@
         var h = (card && card.offsetHeight) || 120;
         var pw = (plot && plot.w) || (refs.stage && refs.stage.offsetWidth) || 300;
         var ph = (plot && plot.h) || (refs.stage && refs.stage.offsetHeight) || 200;
-        return { w: w, h: h, maxL: Math.max(4, pw - w - 4), maxT: Math.max(5, ph - h - 5) };
+        return { w: w, h: h, maxL: Math.max(4, pw - w - 64), maxT: Math.max(38, ph - h - 5) };
     }
 
     function positionEditor(band) {
@@ -2237,16 +2753,20 @@
         var bb = editorBounds();
         var left, top;
         if (editorDragPos) {
-            left = clamp(editorDragPos.left, 4, bb.maxL);
-            top = clamp(editorDragPos.top, 5, bb.maxT);
-            editorDragPos = { left: left, top: top };
+            left = 4 + editorDragPos.x * (bb.maxL - 4);
+            top = 38 + editorDragPos.y * (bb.maxT - 38);
         } else {
             var x = plot.freqToX(band.freq);
             var y = plot.dbToY(isCutType(band.type) ? 0 : band.gain);
             var right = plot.w - 64;
-            left = x + 15 + bb.w <= right ? x + 15 : x - bb.w - 15;
-            left = Math.max(4, Math.min(right - bb.w, left));
-            top = Math.max(5, Math.min(plot.h - bb.h - 5, y - bb.h / 2));
+            var margin = right >= bb.w + 38 ? 38 : 4;
+            left = clamp(x - bb.w / 2, margin, Math.max(margin, right - bb.w));
+            var bottom = Math.max(38, plot.h - bb.h - 24);
+            top = y <= (plot.h + 14) / 2 ? Math.min(bottom, y + 100) : Math.max(39, y - bb.h - 100);
+            if (y >= top - 18 && y <= top + bb.h + 18) {
+                if (x > bb.w + 20) left = x - bb.w - 16;
+                else if (right - x > bb.w + 20) left = x + 16;
+            }
         }
         card.style.left = left + "px";
         card.style.top = top + "px";
@@ -2257,15 +2777,12 @@
         var t = ev && ev.target;
         if (t && (t.tagName === "BUTTON" || (t.getAttribute && t.getAttribute("data-act")))) return;
         if (ev && typeof ev.button === "number" && ev.button !== 0) return;
-        cancelEditorFade();
         editorDrag = {
-            startX: ev && ev.clientX != null ? ev.clientX : 0,
-            startY: ev && ev.clientY != null ? ev.clientY : 0,
+            origin: canvasPoint(ev),
             startLeft: parseFloat(refs.editor.style.left) || 0,
             startTop: parseFloat(refs.editor.style.top) || 0
         };
         refs.editor.setAttribute("data-dragging", "1");
-        refs.editor.setAttribute("data-hot", "1");
         try {
             if (refs.editorHead && refs.editorHead.setPointerCapture && ev && ev.pointerId != null) {
                 refs.editorHead.setPointerCapture(ev.pointerId);
@@ -2276,12 +2793,10 @@
 
     function onEditorDragMove(ev) {
         if (!editorDrag || !refs.editor) return;
-        var cx = ev && ev.clientX != null ? ev.clientX : 0;
-        var cy = ev && ev.clientY != null ? ev.clientY : 0;
-        var bb = editorBounds();
-        var left = clamp(editorDrag.startLeft + (cx - editorDrag.startX), 4, bb.maxL);
-        var top = clamp(editorDrag.startTop + (cy - editorDrag.startY), 5, bb.maxT);
-        editorDragPos = { left: left, top: top };
+        var p = canvasPoint(ev), bb = editorBounds();
+        var left = clamp(editorDrag.startLeft + (p.x - editorDrag.origin.x), 4, bb.maxL);
+        var top = clamp(editorDrag.startTop + (p.y - editorDrag.origin.y), 38, bb.maxT);
+        editorDragPos = { x: (left - 4) / Math.max(1, bb.maxL - 4), y: (top - 38) / Math.max(1, bb.maxT - 38) };
         refs.editor.style.left = left + "px";
         refs.editor.style.top = top + "px";
         if (ev && ev.preventDefault) ev.preventDefault();
@@ -2294,12 +2809,12 @@
             if (refs.editor.removeAttribute) refs.editor.removeAttribute("data-dragging");
             else refs.editor.setAttribute("data-dragging", "0");
         }
-        cancelEditorFade();
-        if (editorBand && !overEditor) scheduleEditorFade();
     }
 
     function openEditor(band) {
         if (!band) return;
+        cancelPreview();
+        refs.editor.setAttribute("data-phase", "idle");
         if (editorBand !== band.id) {
             editorDragPos = null;
             editorDrag = null;
@@ -2308,7 +2823,6 @@
                 else refs.editor.setAttribute("data-dragging", "0");
             }
         }
-        cancelEditorFade();
         editorBand = band.id;
         var st = state();
         st.selected = band.id;
@@ -2321,6 +2835,10 @@
         var p = canvasPoint(ev);
         var hit = plot.hitBand(bands(), p.x, p.y, 14);
         var st = state();
+        if (ev.button > 0 || drag) return;
+        if (root.focus) root.focus({preventScroll:true});
+        hover = null;
+        if (previewBand && !hit) closeEditor();
         if (hit) {
             openEditor(hit.band);
             drag = {
@@ -2333,7 +2851,6 @@
                 startQ: hit.band.q
             };
             refs.editor.setAttribute("data-phase", "drag");
-            refs.editor.setAttribute("data-hot", "0");
             try { if (canvasEl.setPointerCapture && ev.pointerId != null) canvasEl.setPointerCapture(ev.pointerId); } catch (e) { /* ignore */ }
             commit(false);
             syncAll();
@@ -2348,14 +2865,14 @@
 
     function onPointerMove(ev) {
         var p = canvasPoint(ev);
+        if (drag && drag.mode === "dial") return;
+        var previous = hover && hover.id;
         hover = { x: p.x, y: p.y };
         if (!drag) {
             if (canvasEl && canvasEl.style) {
-                var hit = plot && plot.ready ? plot.hitBand(bands(), p.x, p.y, 30) : null;
-                if (hit) {
-                    if (dismissTimer || fadeTimer) cancelEditorFade();
-                    if (editorBand !== hit.band.id && !refs.editor.contains(document.activeElement) && !editorDragPos) openEditor(hit.band);
-                } else scheduleEditorFade();
+                var hit = plot && plot.ready ? plot.hitBand(bands(), p.x, p.y, 15) : null;
+                if (hit) hover.id = hit.band.id;
+                if (previous !== hover.id) preview(hover.id);
                 canvasEl.style.cursor = hit ? "grab" : "crosshair";
             }
             return;
@@ -2369,10 +2886,12 @@
             var dq = (p.x - drag.startX) / 60;
             band.q = clamp(Math.round(drag.startQ * Math.pow(2, dq) * 100) / 100, 0.1, 24);
         } else {
-            var f = plot.xToFreq(p.x);
-            band.freq = clamp(Math.round(f * (f < 100 ? 10 : 1)) / (f < 100 ? 10 : 1), 10, 20000);
-            var gv = plot.yToDb(p.y);
-            band.gain = clamp(Math.round(gv * 10) / 10, -24, 24);
+            var f = drag.startFreq * plot.xToFreq(p.x) / plot.xToFreq(drag.startX);
+            band.freq = clamp(Math.round(f * (f < 100 ? 10 : 1)) / (f < 100 ? 10 : 1), 20, 20000);
+            if (!isCutType(band.type) && band.type !== "notch" && band.type !== "bandpass") {
+                var gv = drag.startGain + plot.yToDb(p.y) - plot.yToDb(drag.startY);
+                band.gain = clamp(Math.round(gv * 10) / 10, -24, 24);
+            }
         }
         commit();
         syncFieldsOnly();
@@ -2380,16 +2899,18 @@
     }
 
     function onPointerUp() {
-        if (!drag) return;
+        if (!drag || drag.mode === "dial") return;
         drag = null;
-        cancelEditorFade();
-        if (!hover) scheduleEditorFade();
+        checkpoint();
+        refs.editor.setAttribute("data-phase", "idle");
+        syncInspector(selectedBand());
         scheduleSave();
     }
 
     function onDoubleClick(ev) {
         if (!plot || !plot.ready) return;
         var p = canvasPoint(ev);
+        if (p.y < 36) return;
         var hit = plot.hitBand(bands(), p.x, p.y, 14);
         if (hit) {
             hit.band.enabled = hit.band.enabled === false;
@@ -2471,6 +2992,7 @@
     // 只刷新数值字段（拖动时避免重建 chips 造成闪烁）
     function syncFieldsOnly() {
         var b = selectedBand();
+        paintDials(b);
         if (!b) return;
         if (refs.freqIn && document.activeElement !== refs.freqIn) {
             refs.freqIn.value = String(Math.round(b.freq * 100) / 100);
@@ -2516,29 +3038,19 @@
     // 事件绑定
     // =====================================================================
     function bindUI() {
+        refs.editor.addEventListener("pointerenter", function () {
+            clearTimeout(leaveTimer);
+            leaveTimer = 0;
+        });
+        refs.editor.addEventListener("pointerleave", function () { preview(null); });
+        refs.editor.addEventListener("pointerdown", pinPreview, true);
+        refs.editor.addEventListener("focusin", pinPreview);
         if (refs.editorHead) {
             refs.editorHead.addEventListener("pointerdown", onEditorDragStart);
             refs.editorHead.addEventListener("pointermove", onEditorDragMove);
             refs.editorHead.addEventListener("pointerup", onEditorDragEnd);
             refs.editorHead.addEventListener("pointercancel", onEditorDragEnd);
         }
-        refs.editor.addEventListener("pointerenter", function () {
-            overEditor = true;
-            cancelEditorFade();
-        });
-        refs.editor.addEventListener("pointerleave", function () {
-            overEditor = false;
-            cancelEditorFade();
-            scheduleEditorFade();
-        });
-        refs.editor.addEventListener("focusin", cancelEditorFade);
-        refs.editor.addEventListener("focusout", function () {
-            cancelEditorFade();
-            scheduleEditorFade();
-        });
-        root.addEventListener("pointerdown", function (event) {
-            if (editorBand && event.target !== canvasEl && !refs.editor.contains(event.target) && !refs.chips.contains(event.target)) closeEditor();
-        });
         // 事件委托：所有 data-act 按钮
         root.addEventListener("click", function (ev) {
             var node = ev.target;
@@ -2569,9 +3081,36 @@
                     break;   // 由 input 事件处理
                 case "engine":
                     break;   // 由 change 处理
+                case "scale-6":
+                case "scale-12":
+                case "scale-24":
+                    if (plot) {
+                        plot.range = Number(act.slice(6));
+                        refs.scaleChoices.forEach(function (option, index) {
+                            option.setAttribute("aria-pressed", String(option === node));
+                            if (option === node) refs.rail.setAttribute("data-step", String(index));
+                        });
+                        positionEditor(findBand(previewBand) || selectedBand());
+                    }
+                    break;
+                case "undo": travel(-1); break;
+                case "redo": travel(1); break;
+                case "zoom": toggleWide(); break;
+                case "auto-gain":
+                    st.autoGain = !st.autoGain;
+                    commit(); syncAll(); break;
+                case "freeze":
+                    hold = !hold;
+                    syncAll(); break;
+                case "input-spectrum":
+                    showInput = st.spectrumEnabled === false || !showInput;
+                    hold = false;
+                    if (!showInput) releaseInput();
+                    else st.spectrumEnabled = true;
+                    commit(false); syncAll(); break;
                 case "spec":
                     st.spectrumEnabled = st.spectrumEnabled === false;
-                    if (!st.spectrumEnabled) releaseSpectrumTap();
+                    if (!st.spectrumEnabled) { hold = false; releaseSpectrumTap(); if (plot) plot.resetSpectrum(); }
                     commit(false);
                     syncAll();
                     break;
@@ -2640,12 +3179,13 @@
             switch (act) {
                 case "outgain":
                     st.outputGain = clamp(v, -24, 24);
+                    paintGain(st.outputGain);
                     if (refs.gainVal) refs.gainVal.textContent = fmtSigned(st.outputGain) + " dB";
                     commit();
                     break;
                 case "freq":
                     if (!b) return;
-                    b.freq = clamp(v, 10, 20000);
+                    b.freq = clamp(v, 20, 20000);
                     commit();
                     break;
                 case "gain":
@@ -2664,7 +3204,7 @@
                     // 行内联编辑：直接改这一段，不动底部 inspector 的选择态
                     var rb = findBand(t.getAttribute ? t.getAttribute("data-band") : null);
                     if (!rb) return;
-                    if (act === "brow-freq") rb.freq = clamp(v, 10, 20000);
+                    if (act === "brow-freq") rb.freq = clamp(v, 20, 20000);
                     else if (act === "brow-gain") rb.gain = clamp(v, -24, 24);
                     else rb.q = clamp(v, 0.1, 24);
                     commit();
@@ -2686,6 +3226,7 @@
                 default:
                     break;
             }
+            if (b) paintDials(b);
         });
 
         root.addEventListener("change", function (ev) {
@@ -2760,7 +3301,7 @@
             canvasEl.addEventListener("pointercancel", onPointerUp);
             canvasEl.addEventListener("pointerleave", function () {
                 hover = null;
-                if (!drag) scheduleEditorFade();
+                preview(null);
             });
             canvasEl.addEventListener("dblclick", onDoubleClick);
             canvasEl.addEventListener("contextmenu", onContextMenu);
@@ -2779,22 +3320,32 @@
     // =====================================================================
     // 渲染循环
     // =====================================================================
-    function frame() {
+    function frame(timestamp) {
         if (!running) return;
         rafId = g.requestAnimationFrame(frame);
-        if (!plot || !root || root.isConnected === false || document.hidden === true) return;
+        if (!plot || !root || root.isConnected === false || document.hidden === true || (root.getClientRects && !root.getClientRects().length)) {
+            releaseSpectrumTap(); releaseLevelTap();
+            return;
+        }
 
-        if (!plot.ready) {
-            if (!plot.ensureSize()) {
+        if (modalStack.length) return;
+        if (layoutPending) {
+            layoutPending = false;
+            fitPanel();
+            plot.invalidateSize();
+        }
+        if (!plot.ready || plot.sizeDirty) {
+            if (sizeRetry >= 120 || !plot.ensureSize()) {
                 // 布局还没准备好：每帧重试，最多 ~2 秒；之后靠 ResizeObserver / resize 事件
                 if (sizeRetry < 120) sizeRetry++;
                 return;
             }
             sizeRetry = 0;
+            positionEditor(findBand(previewBand) || selectedBand());
         }
 
         var st = state();
-        var an = st.spectrumEnabled !== false ? spectrumAnalyser() : null;
+        var an = !hold && st.spectrumEnabled !== false ? spectrumAnalyser() : null;
         var dbBuf = null;
         var bytes = null;
         var bins = 0;
@@ -2831,27 +3382,29 @@
         var fresh = meter && X.state.mode === "worklet" && X.state.attached && !st.bypass && Date.now() - meter.at < 250;
         if (meter && meter.pendingPeaks) meter.pendingPeaks = null;
         if (!fresh) meter = null;
-        if (editorBand) refs.readout.textContent = "";
+
         // 电平表每帧刷新：峰值表的起音不跟帧率对齐就会漏鼓点
         paintLevels(timeNow());
         try {
             plot.draw({
+                time: timestamp,
                 bands: st.bands,
-                selected: st.selected,
+                selected: drag ? st.selected : (hover && hover.id) || st.selected,
+                hideLabel: !(drag && drag.mode !== "dial") && (!hover || !hover.id || hover.id === (editorBand || previewBand)),
                 sampleRate: X.state && X.state.ctx ? X.state.ctx.sampleRate : 48000,
+                inputDb: !hold && showInput && an ? readInput() : null,
+                showInput: showInput, frozen: hold,
                 spectrumDb: dbBuf,
                 spectrumBytes: bytes,
                 spectrumMinDb: minDb,
                 spectrumMaxDb: maxDb,
                 bins: bins,
-                spectrumSmoothing: st.spectrumSmoothing,
-                decay: st.spectrumDecay,
                 externalMeters: true,
                 inPeak: meter ? meter.inPeak : 0,
                 outPeak: meter ? meter.outPeak : 0,
                 bypass: !!st.bypass,
                 showSpectrum: st.spectrumEnabled !== false,
-                hover: hover
+                hover: drag || (hover && hover.id) ? null : hover
             });
         } catch (e) {
             // 绘图异常不应打断界面：只在页脚提示，限制频率
@@ -2860,7 +3413,7 @@
     }
 
     // =====================================================================
-    // 尺寸：ResizeObserver + window.resize + 双 rAF（修 #1）
+    // 观察器在绘制之后运行。改写画布像素尺寸会清空位图，只能在下一帧绘制前执行。
     // =====================================================================
     function watchSize() {
         var stage = refs.stage;
@@ -2868,9 +3421,12 @@
         if (RO && stage) {
             try {
                 resizeObserver = new RO(function () {
-                    if (plot) plot.invalidateSize();
+                    sizeRetry = 0;
+                    layoutPending = true;
                 });
                 resizeObserver.observe(stage);
+                resizeObserver.observe(root);
+                refs.controls.forEach(function (node) { resizeObserver.observe(node); });
             } catch (e) {
                 resizeObserver = null;
             }
@@ -2879,17 +3435,9 @@
     }
 
     function onWinResize() {
-        if (plot) plot.invalidateSize();
-        // 窗口尺寸变化后连续两帧再量一次（CEF 里布局更新有时滞后一帧）
-        var raf = g.requestAnimationFrame;
-        if (raf) {
-            raf(function () {
-                if (plot) plot.ensureSize(true);
-                raf(function () { if (plot) plot.ensureSize(true); });
-            });
-        } else if (plot) {
-            plot.ensureSize(true);
-        }
+        fitPanel();
+        sizeRetry = 0;
+        layoutPending = true;
     }
 
     // =====================================================================
@@ -2917,6 +3465,7 @@
         canvasEl = refs.canvas;
         if (hostEl.innerHTML !== undefined) hostEl.innerHTML = "";
         hostEl.appendChild(root);
+        fitPanel();
 
         if (PL && PL.create) {
             plot = PL.create(canvasEl);
@@ -2925,28 +3474,29 @@
         applyTheme(theme, false);
 
         bindUI();
+        resetHistory();
         watchSize();
         syncAll();
         toggleBandList(bandListOpen);   // 恢复上一次的展开/收起状态
         updateStatus();
 
-        statusTimer = setInterval(updateStatus, 1000);
+        statusTimer = setInterval(function () { if (root && root.isConnected !== false && !document.hidden) updateStatus(); }, 1000);
         running = true;
         sizeRetry = 0;
+        layoutPending = true;
         var raf = g.requestAnimationFrame || function (fn) { return setTimeout(fn, 16); };
         rafId = raf(frame);
-
-        // 首次进入的「诡异拉伸」就是因为容器还没布局：mount 后连续两帧再量
-        raf(function () {
-            if (plot) plot.ensureSize(true);
-            raf(function () { if (plot) plot.ensureSize(true); });
-        });
 
         return root;
     }
 
     function destroy() {
+        layoutPending = false;
+        scrollPane = null;
         closeEditor();
+        releaseInput();
+        wide = hold = false;
+        showInput = true;
         stopLoop();
         if (statusTimer) { clearInterval(statusTimer); statusTimer = 0; }
         if (saveTimer) { clearTimeout(saveTimer); saveTimer = 0; }
@@ -2964,6 +3514,7 @@
         // 关闭所有对话框
         while (modalStack.length) {
             var m = modalStack.pop();
+            clearTimeout(m.note.timer);
             try { m.wrap.parentNode && m.wrap.parentNode.removeChild(m.wrap); } catch (e) { /* ignore */ }
         }
         if (modalLayer) {
@@ -2984,7 +3535,7 @@
         spectrumBins = 0;
         editorDragPos = null;
         editorDrag = null;
-        editorBand = null;
+        editorBand = drag = hover = null;
         bandListOpen = false;
         meterTick = 0;
         releaseSpectrumTap();

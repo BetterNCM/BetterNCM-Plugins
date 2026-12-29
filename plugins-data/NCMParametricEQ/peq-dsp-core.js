@@ -25,10 +25,10 @@
     function createPeqDspCore() {
         var FREQ_MIN = 20;
         var FREQ_MAX = 20000;
-        var DB_MIN = -18;
-        var DB_MAX = 18;
+        var DB_MIN = -24;
+        var DB_MAX = 24;
         var Q_MIN = 0.1;
-        var Q_MAX = 18;
+        var Q_MAX = 24;
 
         var BAND_TYPES = [
             "peaking", "lowshelf", "highshelf", "lowpass", "highpass", "notch", "bandpass", "tilt"
@@ -218,7 +218,7 @@
         }
 
         // =================================================================
-        // 4.0.0 输出级：自动余量（auto headroom）+ 真峰值软限幅器
+        // 4.0.0 输出级：自动余量（auto headroom）+ 采样峰值软限幅器
         //
         // 为什么要有：
         //   EQ 提升 +12dB 时，即便用户没动「输出」滑块，整条链路也可能超过 0 dBFS。
@@ -289,14 +289,32 @@
             // 平坦曲线 = 不改变电平，不需要让余量（不是「永远先减 1dB」：
             // 那会让用户打开 autoGain 就听到音量变小，而完全没削波风险）
             if (!bands || !bands.length) return 0;
-            // 用对数等距的 96 个点扫一遍曲线，取最大值就足够（曲线很平滑）
-            var freqs = [];
-            for (var i = 0; i < 96; i++) {
-                freqs.push(FREQ_MIN * Math.pow(FREQ_MAX / FREQ_MIN, i / 95));
+            // Include every band centre. A logarithmic grid alone misses narrow boosts.
+            var freqs = [], i, j;
+            for (i = 0; i <= 128; i++) freqs.push(FREQ_MIN * Math.pow(1000, i / 128));
+            for (i = 0; i < bands.length; i++) {
+                var band = bands[i];
+                if (!band.enabled) continue;
+                var f = band.freq, width = 0.5 / Math.max(1, band.q);
+                freqs.push(f, f * Math.exp(width), f * Math.exp(-width));
             }
-            var mags = magnitudeDb(bands, sampleRate, freqs, null);
-            var peak = -Infinity;
-            for (var j = 0; j < mags.length; j++) if (mags[j] > peak) peak = mags[j];
+            freqs.sort(function (a, b) { return a - b; });
+            var mags = magnitudeDb(bands, sampleRate, freqs);
+            var peak = -Infinity, at = 0;
+            for (j = 0; j < mags.length; j++) {
+                if (mags[j] > peak) { peak = mags[j]; at = j; }
+            }
+            // Refine the strongest region, including peaks between overlapping bands.
+            var lo = freqs[Math.max(0, at - 1)], hi = freqs[Math.min(freqs.length - 1, at + 1)];
+            for (i = 0; i < 5 && peak > 0 && hi > lo; i++) {
+                var step = (hi - lo) / 4;
+                var points = [lo + step, lo + 2 * step, hi - step];
+                var local = magnitudeDb(bands, sampleRate, points);
+                peak = Math.max(peak, local[0], local[1], local[2]);
+                if (local[0] > local[1]) hi -= step * 2;
+                else if (local[2] > local[1]) lo += step * 2;
+                else { lo += step; hi -= step; }
+            }
             if (!isFinite(peak)) return 0;
             // 只对「曲线本身抬升的地方」让余量；压低频段不需要（那只会更响不了）
             var need = peak > 0 ? Math.min(0, target - peak) : 0;

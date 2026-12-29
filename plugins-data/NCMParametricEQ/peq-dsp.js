@@ -23,7 +23,7 @@
     var C = g.FP3PeqCore;
     if (!D || !C) throw new Error("peq-dsp.js requires peq-dsp-core.js + peq-core.js");
 
-    var VERSION = "1.01";
+    var VERSION = "1.1.0";
     var SLOT_ID = "parametriceq";
     var SLOT_PRIORITY = 100;
 
@@ -47,6 +47,7 @@
         lastAppliedSig: "",
         degraded: false,
         meter: { inPeak: 0, outPeak: 0, outRms: 0, limiterGrDb: 0, at: 0 },
+        recoveries: 0,
         applyQueued: false
     };
 
@@ -89,15 +90,19 @@
         return parts.join("|");
     }
 
+    var marginKey = "", marginDb = 0;
     function effectiveOutputGain(st) {
+        if (st.bypass) return 0;
         var gain = st.outputGain || 0;
         if (st.autoGain) {
-            var freqs = new Float32Array(64);
-            for (var i = 0; i < 64; i++) freqs[i] = 20 * Math.pow(1000, i / 63);
-            var mag = D.magnitudeDb(st.bands, S.ctx ? S.ctx.sampleRate : 48000, freqs);
-            var maxDb = 0;
-            for (var k = 0; k < mag.length; k++) if (mag[k] > maxDb) maxDb = mag[k];
-            gain -= Math.max(0, maxDb);
+            var fs = S.ctx ? S.ctx.sampleRate : 48000;
+            var key = fs + "|" + stateSignature(st);
+            if (marginKey !== key) {
+                marginDb = D.autoHeadroomDb(st.bands, fs, { targetDb: -1 });
+                marginKey = key;
+            }
+            // Respect an imported preamp that already provides enough headroom.
+            gain = Math.min(gain, marginDb);
         }
         return D.clamp(gain, -24, 24);
     }
@@ -106,16 +111,22 @@
     // 总线插槽契约
     // =====================================================================
     function wire(inputNode, ctx) {
+        if (ctx && S.ctx && S.ctx !== ctx) teardownNodes();
         S.ctx = ctx || S.ctx;
         ensureBusNodes(S.ctx);
-        try { inputNode.connect(S.inBus); } catch (e) { log("error", "slot input connect failed: " + (e && e.message)); }
+        inputNode.connect(S.inBus);
+        S.attached = true;
         // 内部接线由 rebuildChain() 维护；slot 只需返回链尾
         rebuildChain();
         return S.outBus;
     }
 
     function unwire() {
+        stopCheck();
         S.meterTapEpoch = (S.meterTapEpoch || 0) + 1;
+        clearNative();
+        clearRoute();
+        S.lastAppliedSig = "";
         try { if (S.inBus) S.inBus.disconnect(); } catch (e) { /* ignore */ }
         try { if (S.outBus) S.outBus.disconnect(); } catch (e) { /* ignore */ }
         S.attached = false;
@@ -136,104 +147,299 @@
     // =====================================================================
     // 链路构建
     // =====================================================================
+    // Native chains own only the edge leaving inBus and their own nodes.
+    // Biquad parameters can change in place. An IIR's coefficients are fixed.
+    var chain = null, transition = null;
+    var targets = new WeakMap();
+    function ramp(param, target, immediate) {
+        if (targets.get(param) === target) return;
+        targets.set(param, target);
+        if (immediate || !param.setTargetAtTime) { param.value = target; return; }
+        var t = S.ctx.currentTime;
+        if (param.cancelAndHoldAtTime) param.cancelAndHoldAtTime(t);
+        else param.cancelScheduledValues(t);
+        param.setTargetAtTime(target, t, 0.006);
+    }
+
+    function disconnectBranch(c) {
+        if (!c) return;
+        try { c.input.disconnect(c.entry); } catch (e) { /* already detached */ }
+        c.nodes.forEach(function (n) { try { n.disconnect(); } catch (e) { /* ignore */ } });
+    }
+
+    function stopTransition() {
+        if (!transition) return;
+        clearTimeout(transition.timer);
+        disconnectBranch(transition.old);
+        transition = null;
+    }
+
+    function unity(c) {
+        var gain = c.mix.gain;
+        try { gain.cancelScheduledValues(0); } catch (e) { /* legacy AudioParam */ }
+        gain.value = 1;
+    }
+
+    // Only the current transition may retire a branch. A busy renderer or
+    // suspended context can advance wall time without rendering a single frame.
+    function settle(fade) {
+        if (transition !== fade || chain !== fade.next) return;
+        var ctx = S.ctx, left = fade.end - ctx.currentTime;
+        if (left > 0 && ctx.state === "running" && fade.retries++ < 8) {
+            fade.timer = setTimeout(function () { settle(fade); }, Math.max(16, left * 1000));
+            return;
+        }
+        unity(fade.next);
+        stopTransition();
+    }
+
+    function handoff(prev, next, ctx) {
+        var gain = next.mix.gain;
+        if (!prev) return;
+        if (transition) {
+            unity(prev);
+            stopTransition();
+        }
+        if (ctx.state !== "running" || !gain.linearRampToValueAtTime) {
+            disconnectBranch(prev);
+            return;
+        }
+        var t = ctx.currentTime, end = t + 0.012;
+        try {
+            // The new output defaults to unity even without automation.
+            gain.setValueAtTime(0, t);
+            gain.linearRampToValueAtTime(1, end);
+            prev.mix.gain.setValueAtTime(1, t);
+            prev.mix.gain.linearRampToValueAtTime(0, end);
+            var fade = transition = { old: prev, next: next, end: end, retries: 0 };
+            fade.timer = setTimeout(function () { settle(fade); }, 24);
+        } catch (e) {
+            unity(next);
+            disconnectBranch(prev);
+            transition = null;
+        }
+    }
+
+    function clearNative() {
+        stopTransition();
+        disconnectBranch(chain);
+        chain = null;
+        S.filters = [];
+        S.limiterNode = null;
+        S.shelfApprox = false;
+    }
+
+    function nativePlan(st, ctx) {
+        var segments = [], keys = [];
+        st.bands.forEach(function (band) {
+            if (!band.enabled) return;
+            D.expandBand(band).forEach(function (s) {
+                s.shelf = s.kind === "lowshelf" || s.kind === "highshelf";
+                s.custom = s.shelf && Math.abs(s.q - Math.SQRT1_2) > 0.000001;
+                s.iir = s.custom && typeof ctx.createIIRFilter === "function";
+                keys.push(s.iir ? [s.kind, s.freq, s.gainDb, s.q].join("/") : s.kind);
+                segments.push(s);
+            });
+        });
+        var limited = !!(st.limiter && st.limiter.enabled);
+        return { segments: segments, limited: limited, key: keys.join("|") + ":" + limited };
+    }
+
+    function tune(c, plan, st, initial) {
+        var fs = S.ctx.sampleRate || 48000;
+        plan.segments.forEach(function (s, i) {
+            var n = c.filters[i];
+            if (c.fixed[i]) return;
+            // Web Audio specifies dB for pass filters, linear Q for peaks/notches.
+            var pass = s.kind === "lowpass" || s.kind === "highpass";
+            ramp(n.frequency, D.clamp(s.freq, 20, fs * 0.49), initial);
+            if (!s.shelf) ramp(n.Q, pass ? D.linToDb(s.q) : s.q, initial);
+            if (s.shelf || s.kind === "peaking") ramp(n.gain, s.gainDb, initial);
+        });
+        ramp(c.pre.gain, D.dbToLin(effectiveOutputGain(st)), initial);
+        if (c.comp) {
+            var lim = D.normalizeLimiter(st.limiter);
+            ramp(c.comp.threshold, lim.ceilingDb, initial);
+            ramp(c.comp.release, lim.releaseMs / 1000, initial);
+        }
+    }
+
+    function buildNative(st, plan, recover) {
+        var ctx = S.ctx, prev = chain, oldTail = S.internalTail;
+        var c = { input: S.inBus, key: plan.key, nodes: [], filters: [], fixed: [], approx: false };
+        var last = null;
+        function append(n) {
+            c.nodes.push(n);
+            if (last) last.connect(n);
+            else c.entry = n;
+            last = n;
+        }
+        try {
+            plan.segments.forEach(function (s, i) {
+                var n;
+                if (s.iir) {
+                    var a = D.coeffs({ type: s.kind, freq: s.freq, q: s.q, gain: s.gainDb }, ctx.sampleRate);
+                    try {
+                        n = ctx.createIIRFilter([a.b0, a.b1, a.b2], [1, a.a1, a.a2]);
+                        c.fixed[i] = true;
+                    } catch (e) { log("warn", "IIR unavailable, using shelf approximation"); }
+                }
+                if (!n) {
+                    n = ctx.createBiquadFilter();
+                    n.type = s.kind;
+                    if (s.custom) c.approx = true;
+                }
+                c.filters.push(n);
+                append(n);
+            });
+            c.pre = ctx.createGain();
+            append(c.pre);
+            if (plan.limited) {
+                try { c.comp = ctx.createDynamicsCompressor(); } catch (e) { c.comp = null; }
+                if (c.comp) {
+                    c.comp.knee.value = 0;
+                    c.comp.ratio.value = 20;
+                    c.comp.attack.value = 0.003;
+                    c.filters.push(c.comp);
+                    append(c.comp);
+                }
+            }
+            c.mix = ctx.createGain();
+            append(c.mix);
+            tune(c, plan, st, true);
+            c.mix.gain.value = 1;
+            c.input.connect(c.entry);
+            c.mix.connect(S.outBus);
+        } catch (err) {
+            disconnectBranch(c);
+            throw err;
+        }
+        // Do not tear down a working route until both new edges exist.
+        if (!prev) disconnectRoute(oldTail);
+        chain = c;
+        if (recover) { stopTransition(); disconnectBranch(prev); }
+        else handoff(prev, c, ctx);
+        S.internalTail = c.mix;
+        S.filters = c.filters;
+        S.limiterNode = c.comp || null;
+        S.shelfApprox = c.approx;
+    }
+
+    // Listen briefly after edits. These analysers have no outgoing edges.
+    // A paused source, a quiet passage or a deliberately deep cut is not a fault.
+    var check = null;
+    function stopCheck() {
+        if (!check) return;
+        clearTimeout(check.timer);
+        check.taps.forEach(function (pair) {
+            try { pair[0].disconnect(pair[1]); } catch (e) { /* detached */ }
+        });
+        check = null;
+    }
+
+    function checkOutput() {
+        stopCheck();
+        var ctx = S.ctx, tail = S.internalTail;
+        if (!ctx || !tail || tail === S.inBus || ctx.state !== "running" || !ctx.createAnalyser) return;
+        var task = check = { taps: [], zeros: 0, tries: 0, at: ctx.currentTime };
+        function read(bus) {
+            var tap = ctx.createAnalyser();
+            tap.fftSize = 1024;
+            bus.connect(tap);
+            task.taps.push([bus, tap]);
+            return tap;
+        }
+        function peak(tap) {
+            tap.getFloatTimeDomainData(task.buffer);
+            var p = 0;
+            for (var i = 0; i < task.buffer.length; i++) p = Math.max(p, Math.abs(task.buffer[i]));
+            return p;
+        }
+        function probe() {
+            if (task !== check) return;
+            if (ctx !== S.ctx || tail !== S.internalTail || ctx.state !== "running") return stopCheck();
+            try {
+                if (!task.buffer) {
+                    task.buffer = new Float32Array(1024);
+                    task.input = read(S.inBus);
+                    task.output = read(S.outBus);
+                } else if (ctx.currentTime > task.at + 0.03) {
+                    task.at = ctx.currentTime;
+                    var active = peak(task.input) > 0.0001;
+                    var silent = peak(task.output) === 0;
+                    if (active && !silent) return stopCheck();
+                    task.zeros = active && silent ? task.zeros + 1 : 0;
+                    if (task.zeros === 3) {
+                        stopCheck();
+                        var st = C.getState();
+                        if (st.bypass || stateSignature(st) !== S.lastAppliedSig) return;
+                        // One attempt per edit, retaining the user's filters and level.
+                        buildNative(st, nativePlan(st, ctx), true);
+                        if (tail === S.workletNode) {
+                            S.mode = "native";
+                            S.degraded = true;
+                            S.workletReady = false;
+                            unavailable.add(ctx);
+                            emit("engine", { mode: S.mode, degraded: true });
+                        }
+                        S.recoveries++;
+                        return;
+                    }
+                }
+            } catch (e) {
+                log("warn", "output check: " + e.message);
+                return stopCheck();
+            }
+            if (++task.tries > 10) return stopCheck();
+            task.timer = setTimeout(probe, 80);
+        }
+        task.timer = setTimeout(probe, 65);
+    }
+
     function rebuildChain() {
         if (!S.ctx) return;
         ensureBusNodes(S.ctx);
-        var st = C.getState();
-        var ctx = S.ctx;
-
-        // 注意：这里**不能** outBus.disconnect()。
-        // outBus → analyser（或宿主下一级）这条边是由宿主/手动接入建立的，
-        // 一旦被我们全量断开就再也不会有人接回来 —— 0.1.x 的「A/B 之后没声」就是这个坑。
-        // 正确做法：只断开我们自己的内部边（inBus 的出边 + 上一版链尾的出边）。
-        try { S.inBus.disconnect(); } catch (e) { /* ignore */ }
-        if (S.internalTail && S.internalTail !== S.inBus) {
-            try { S.internalTail.disconnect(); } catch (e) { /* ignore */ }
-        }
-        S.internalTail = null;
-        // 旁路 / worklet 模式下不应留着上一版 native 滤波器（既省 CPU 也省内存）
-        for (var fi = 0; fi < S.filters.length; fi++) {
-            try { S.filters[fi].disconnect(); } catch (e) { /* ignore */ }
-        }
-        S.filters = [];
-
-        if (st.bypass) {
-            // 真旁路：完全绕过滤波器（worklet 引擎也同理，由 processor 直通）
-            S.inBus.connect(S.outBus);
-            S.internalTail = S.inBus;
-            S.outBus.gain.value = 1;
-            return;
-        }
-
-        if (S.mode === "worklet" && S.workletNode) {
-            S.inBus.connect(S.workletNode);
-            S.workletNode.connect(S.outBus);
-            S.internalTail = S.workletNode;
-            S.outBus.gain.value = 1;    // 增益在 processor 内部处理（dB 平滑）
-            pushWorkletState(st);
-            return;
-        }
-
-        // native：每个 segment 一个 BiquadFilterNode
-        S.filters = [];
-        var bands = st.bands || [];
-        var prev = S.inBus;
-        var fs = ctx.sampleRate || 48000;
-        for (var bi = 0; bi < bands.length; bi++) {
-            var band = bands[bi];
-            if (!band.enabled) continue;
-            var segs = D.expandBand(band);
-            for (var si = 0; si < segs.length; si++) {
-                var seg = segs[si];
-                var node = ctx.createBiquadFilter();
-                node.type = seg.kind;
-                node.frequency.value = D.clamp(seg.freq, 10, fs * 0.49);
-                if (seg.kind === "lowshelf" || seg.kind === "highshelf") {
-                    node.gain.value = seg.gainDb;
-                } else if (seg.kind === "peaking") {
-                    node.gain.value = seg.gainDb;
-                    node.Q.value = seg.q;
-                } else {
-                    node.Q.value = seg.q;   // lowpass/highpass/notch/bandpass
-                }
-                try {
-                    prev.connect(node);
-                } catch (e) {
-                    log("error", "native connect failed: " + (e && e.message));
-                }
-                S.filters.push(node);
-                prev = node;
+        var st = C.getState(), useWorklet = S.mode === "worklet" && S.workletNode;
+        S.outBus.gain.value = 1;
+        if (st.bypass || useWorklet) {
+            var next = st.bypass ? S.inBus : S.workletNode;
+            if (next !== S.internalTail) {
+                if (!st.bypass) S.inBus.connect(next);
+                next.connect(S.outBus);
+                clearNative();
+                disconnectRoute(S.internalTail);
+                S.internalTail = next;
             }
-        }
-        // 4.0.0：native 引擎的限幅器用 DynamicsCompressorNode 近似
-        // （worklet 里是真正的峰值限幅 + 软削波；native 只求「不削波、不爆音」）
-        var lim = st.limiter || {};
-        if (lim.enabled) {
-            var comp = null;
-            try { comp = ctx.createDynamicsCompressor(); } catch (e) { comp = null; }
-            if (comp) {
-                var ceil = D.clamp(lim.ceilingDb != null && isFinite(lim.ceilingDb) ? Number(lim.ceilingDb) : -1, -12, 0);
-                try {
-                    comp.threshold.value = ceil;
-                    comp.knee.value = 0;
-                    comp.ratio.value = 20;
-                    comp.attack.value = 0.003;
-                    comp.release.value = D.clamp((Number(lim.releaseMs) || 80) / 1000, 0.01, 1);
-                } catch (e) { /* 老 CEF 不支持某个参数就直接用默认值 */ }
-                try { prev.connect(comp); prev = comp; } catch (e) { /* ignore */ }
-                S.filters.push(comp);
-                S.limiterNode = comp;
-            } else {
-                log("warn", "native 引擎无法创建限幅器（createDynamicsCompressor 不可用），已跳过");
-            }
+            if (useWorklet) pushWorkletState(st);
         } else {
-            S.limiterNode = null;
+            var plan = nativePlan(st, S.ctx);
+            if (chain && chain.key === plan.key) tune(chain, plan, st, false);
+            else {
+                try { buildNative(st, plan); }
+                catch (e) {
+                    if (!S.internalTail) { S.inBus.connect(S.outBus); S.internalTail = S.inBus; }
+                    S.lastError = "native: " + e.message;
+                    log("error", S.lastError);
+                    return;
+                }
+            }
         }
+        if (/^native: /.test(S.lastError)) S.lastError = "";
+        S.lastAppliedSig = stateSignature(st);
+        checkOutput();
+    }
 
-        prev.connect(S.outBus);
-        S.internalTail = prev;
-        var outDb = effectiveOutputGain(st);
-        S.outBus.gain.value = Math.pow(10, outDb / 20);
+    function disconnectRoute(tail) {
+        if (!tail || (tail !== S.inBus && tail !== S.workletNode)) return;
+        if (tail !== S.inBus) {
+            try { S.inBus.disconnect(tail); } catch (e) { /* already detached */ }
+        }
+        try { tail.disconnect(S.outBus); } catch (e) { /* already detached */ }
+    }
+
+    function clearRoute() {
+        disconnectRoute(S.internalTail);
+        S.internalTail = null;
     }
 
     function pushWorkletState(st) {
@@ -256,43 +462,51 @@
     // =====================================================================
     // Worklet 加载
     // =====================================================================
-    function loadWorklet(ctx, gen) {
-        if (S.workletLoading || S.workletReady) return;
-        if (!g.FP3PeqWorklet) {
-            log("warn", "worklet module unavailable, using native engine");
-            S.mode = "native";
-            S.degraded = true;
-            rebuildChain();
-            return;
+    // registerProcessor is scoped to the context. Keep a successful registration
+    // even when the user switches engines before addModule finishes.
+    var modules = new WeakMap(), unavailable = new WeakSet();
+    function registerProcessorModule(ctx) {
+        if (modules.has(ctx)) return modules.get(ctx);
+        var url = g.FP3PeqWorklet.buildBlobUrl();
+        if (!url) return Promise.reject(new Error("Blob URL unavailable"));
+        S.workletUrl = url;
+        function release() {
+            try { g.URL.revokeObjectURL(url); } catch (e) { /* ignore */ }
+            if (S.workletUrl === url) S.workletUrl = null;
         }
-        if (!ctx || !ctx.audioWorklet || typeof ctx.audioWorklet.addModule !== "function") {
+        var p;
+        try { p = ctx.audioWorklet.addModule(url); }
+        catch (err) { p = Promise.reject(err); }
+        if (!p || typeof p.then !== "function") p = Promise.reject(new Error("addModule unsupported"));
+        p = p.then(release, function (err) {
+            release();
+            modules.delete(ctx);
+            throw err;
+        });
+        modules.set(ctx, p);
+        return p;
+    }
+
+    function loadWorklet(ctx, gen) {
+        if (S.workletReady) { S.mode = "worklet"; S.degraded = false; rebuildChain(); return; }
+        if (S.workletLoading) return;
+        if (unavailable.has(ctx)) { S.mode = "native"; S.degraded = true; return; }
+        if (!g.FP3PeqWorklet || !ctx || !ctx.audioWorklet || typeof ctx.audioWorklet.addModule !== "function") {
             log("warn", "AudioWorklet unsupported, using native engine");
+            if (ctx) unavailable.add(ctx);
             S.mode = "native";
             S.degraded = true;
-            rebuildChain();
             return;
         }
         S.workletLoading = true;
-        var url = g.FP3PeqWorklet.buildBlobUrl();
-        if (!url) {
+        var p = registerProcessorModule(ctx);
+        function current() {
+            if (S.generation !== gen || ctx !== S.ctx) return false;
             S.workletLoading = false;
-            S.mode = "native";
-            S.degraded = true;
-            rebuildChain();
-            return;
-        }
-        S.workletUrl = url;
-        var p = ctx.audioWorklet.addModule(url);
-        if (!p || typeof p.then !== "function") {
-            S.workletLoading = false;
-            S.mode = "native";
-            S.degraded = true;
-            rebuildChain();
-            return;
+            return C.getState().engine !== "native";
         }
         p.then(function () {
-            S.workletLoading = false;
-            if (gen !== S.generation) return;           // 期间已切歌/重建
+            if (!current()) return;
             try {
                 var node = new AudioWorkletNode(ctx, g.FP3PeqWorklet.PROCESSOR_NAME, {
                     numberOfInputs: 1,
@@ -302,6 +516,19 @@
                     channelCountMode: "explicit",
                     channelInterpretation: "speakers"
                 });
+                node.onprocessorerror = function () {
+                    if (node !== S.workletNode || ctx !== S.ctx) return;
+                    S.workletReady = false;
+                    unavailable.add(ctx);
+                    if (S.mode === "worklet") {
+                        S.mode = "native";
+                        S.degraded = true;
+                        S.lastError = "AudioWorklet processorerror";
+                        rebuildChain();
+                        emit("engine", { mode: S.mode, degraded: true });
+                    }
+                    S.workletNode = null;
+                };
                 node.port.onmessage = function (ev) {
                     var d = ev.data || {};
                     if (d.type === "meter" && node === S.workletNode && S.mode === "worklet") {
@@ -316,6 +543,7 @@
                 if (S.workletNode) { try { S.workletNode.disconnect(); } catch (e) { /* ignore */ } }
                 S.meter.at = 0;
                 S.workletNode = node;
+                S.lastError = "";
                 S.workletReady = true;
                 S.mode = "worklet";
                 S.degraded = false;
@@ -326,15 +554,17 @@
                 S.workletReady = false;
                 S.mode = "native";
                 S.degraded = true;
+                unavailable.add(ctx);
                 log("error", "AudioWorkletNode create failed: " + (e && e.message));
                 rebuildChain();
                 emit("engine", { mode: S.mode, degraded: true });
             }
         }, function (err) {
-            S.workletLoading = false;
+            if (!current()) return;
             S.workletReady = false;
             S.mode = "native";
             S.degraded = true;
+            unavailable.add(ctx);
             S.lastError = "addModule: " + (err && err.message ? err.message : String(err));
             log("error", "audioWorklet.addModule failed: " + S.lastError);
             rebuildChain();
@@ -345,13 +575,14 @@
     // =====================================================================
     // 挂载 / 卸载
     // =====================================================================
+    var slotBus = null;
     function attach(detail) {
         if (!detail || !detail.audioContext) {
             log("warn", "attach ignored: no audioContext in detail");
             return false;
         }
         var ctx = detail.audioContext;
-        var gen = ++S.generation;
+        var gen = S.generation;
         S.detail = detail;
         S.attached = true;
 
@@ -362,6 +593,7 @@
         if (ctx !== S.ctx || !S.inBus) {
             // 新 context：所有节点作废
             teardownNodes();
+            gen = ++S.generation;
             S.ctx = ctx;
             ensureBusNodes(ctx);
             S.workletReady = false;
@@ -374,10 +606,11 @@
         var bus = g.FPAudioBus;
         var host = bus && bus.getHost ? bus.getHost() : null;
         if (bus && host && typeof bus.registerSlot === "function") {
-            bus.registerSlot({ id: SLOT_ID, priority: SLOT_PRIORITY, version: VERSION, wire: wire, unwire: unwire });
+            if (slotBus !== bus) {
+                bus.registerSlot({ id: SLOT_ID, priority: SLOT_PRIORITY, version: VERSION, wire: wire, unwire: unwire });
+                slotBus = bus;
+            }
             S.manualWired = false;
-            // host 在 registerSlot 之后需要重新接线；多数实现会自动 rewire，这里兜底
-            try { bus.rewire(); } catch (e) { /* ignore */ }
         } else {
             // 2) 0.1.x 兼容路径：手动插到 eqBus/source 与 analyser 之间
             manualAttach(detail, ctx, gen);
@@ -408,8 +641,7 @@
         var src = detail.eqBus || detail.source;
         var analyser = detail.analyser;
         var destination = detail.destination || ctx.destination;
-        try { if (src) src.disconnect(); } catch (e) { /* ignore */ }
-        try { if (analyser) analyser.disconnect(); } catch (e) { /* ignore */ }
+        try { if (src) src.disconnect(analyser || destination); } catch (e) { /* ignore */ }
         ensureBusNodes(ctx);
         try {
             if (src) src.connect(S.inBus);
@@ -426,6 +658,11 @@
     }
 
     function teardownNodes() {
+        stopCheck();
+        clearNative();
+        S.workletReady = S.workletLoading = false;
+        S.internalTail = null;
+        S.lastAppliedSig = "";
         for (var i = 0; i < S.filters.length; i++) {
             try { S.filters[i].disconnect(); } catch (e) { /* ignore */ }
         }
@@ -441,7 +678,14 @@
 
     function detach() {
         S.generation++;
-        var bus = g.FPAudioBus;
+        unhook();
+        if (S.manualWired && S.detail && S.ctx) {
+            var src = S.detail.eqBus || S.detail.source;
+            try { src.disconnect(S.inBus); } catch (e) { /* ignore */ }
+            try { src.connect(S.detail.analyser || S.detail.destination || S.ctx.destination); } catch (e) { /* ignore */ }
+        }
+        var bus = slotBus;
+        slotBus = null;
         if (bus && typeof bus.unregisterSlot === "function") {
             try { bus.unregisterSlot(SLOT_ID); } catch (e) { /* ignore */ }
         }
@@ -459,28 +703,8 @@
     // =====================================================================
     function applyNow() {
         var st = C.getState();
-        var sig = stateSignature(st);
-        var changed = sig !== S.lastAppliedSig;
-        S.lastAppliedSig = sig;
-        var needRebuild = changed;
-        ensureBusNodes(S.ctx);
-
-        if (S.mode === "worklet" && S.workletNode) {
-            // The host and meters own the outgoing edges from outBus.
-            // Only a bypass transition changes the internal Worklet routing.
-            var tail = st.bypass ? S.inBus : S.workletNode;
-            if (S.internalTail !== tail) rebuildChain();
-            else if (!st.bypass) pushWorkletState(st);
-            if (st.bypass) S.workletNode.port.postMessage({ type: "bypass", bypass: true });
-            return;
-        }
-
-        if (needRebuild || !S.filters.length) {
-            rebuildChain();
-        }
-        if (S.outBus) {
-            S.outBus.gain.value = Math.pow(10, effectiveOutputGain(st) / 20);
-        }
+        if (!S.ctx) return;
+        if (stateSignature(st) !== S.lastAppliedSig) rebuildChain();
     }
 
     function apply() {
@@ -506,10 +730,12 @@
         C.markDirty();
         if (st.engine === "native") {
             S.mode = "native";
+            S.lastError = "";
             S.degraded = false;   // 用户主动选择，不算降级
             rebuildChain();
             emit("engine", { mode: S.mode });
         } else if (S.ctx) {
+            unavailable.delete(S.ctx); // explicit selection permits retry
             if (S.workletReady && S.workletNode) {
                 // 之前已经加载成功过 worklet：直接切回，不必重新 addModule
                 S.mode = "worklet";
@@ -536,9 +762,13 @@
             attached: S.attached,
             manualWired: S.manualWired,
             filters: S.filters.length,
+            iirCount: chain ? chain.fixed.filter(Boolean).length : 0,
+            approximateShelf: !!S.shelfApprox,
+            limiterAvailable: !!S.limiterNode || S.mode === "worklet",
             contextState: S.ctx ? S.ctx.state : "none",
             sampleRate: S.ctx ? S.ctx.sampleRate : 0,
             lastError: S.lastError,
+            recoveries: S.recoveries,
             bypass: !!st.bypass,
             outputGain: st.outputGain,
             effectiveGain: effectiveOutputGain(st),
@@ -549,7 +779,13 @@
     // =====================================================================
     // 自动接入（不依赖 UI 打开）：bus 事件 + 0.1.x DOM 事件 + 轮询兜底
     // =====================================================================
-    var autoHooked = false;
+    var autoHooked = false, cleanup = [];
+    function unhook() {
+        autoHooked = false;
+        cleanup.splice(0).forEach(function (stop) {
+            try { stop(); } catch (e) { /* ignore */ }
+        });
+    }
 
     function resolveFP3Detail() {
         var A = g.FP3Audio;
@@ -574,16 +810,20 @@
 
         var bus = g.FPAudioBus;
         if (bus && bus.on && bus.EVENTS) {
-            bus.on(bus.EVENTS.GRAPH_ATTACHED, function (payload) {
+            var listen = function (evt, cb) {
+                var off = bus.on(evt, cb);
+                cleanup.push(typeof off === "function" ? off : function () { if (bus.off) bus.off(evt, cb); });
+            };
+            listen(bus.EVENTS.GRAPH_ATTACHED, function (payload) {
                 if (payload && payload.audioContext) { tryAttach(payload); return; }
                 var d = resolveFP3Detail();
                 if (d) tryAttach(d);
             });
-            bus.on(bus.EVENTS.HOST_CHANGED, function () {
+            listen(bus.EVENTS.HOST_CHANGED, function () {
                 var d = resolveFP3Detail();
                 if (d) tryAttach(d);
             });
-            bus.on(bus.EVENTS.GRAPH_DETACHED, function () {
+            listen(bus.EVENTS.GRAPH_DETACHED, function () {
                 // 音源断开：保留节点，等下次 graphAttached 重新接线
                 S.attached = false;
             });
@@ -607,9 +847,11 @@
             if (p && typeof p.addEventListener === "function") {
                 clearInterval(timer);
                 try {
-                    p.addEventListener("audioSourceUpdated", function (ev) {
-                        if (ev && ev.detail) tryAttach(ev.detail);
-                    });
+                    var update = function (ev) {
+                        if (autoHooked && ev && ev.detail) tryAttach(ev.detail);
+                    };
+                    p.addEventListener("audioSourceUpdated", update);
+                    cleanup.push(function () { p.removeEventListener("audioSourceUpdated", update); });
                 } catch (e) { /* ignore */ }
                 var d0 = resolveFP3Detail();
                 if (d0) tryAttach(d0);
@@ -617,6 +859,7 @@
             }
             if (retries > 40) clearInterval(timer);
         }, 500);
+        cleanup.push(function () { clearInterval(timer); });
 
         // 立即尝试一次（FP3 可能已经先加载完毕）
         var d = resolveFP3Detail();

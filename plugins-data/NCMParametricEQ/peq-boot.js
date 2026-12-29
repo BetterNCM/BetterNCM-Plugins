@@ -23,7 +23,7 @@
     }
 
     var configEl = null;
-    var saveTimer = 0;
+    var saveTimer = 0, previousApi, publicApi;
 
     function startAutoSave() {
         if (saveTimer) return;
@@ -52,7 +52,8 @@
 
         // 公开 API（供第三方脚本 / 宏使用）
         try {
-            g.PEQ = {
+            if (!publicApi) previousApi = g.PEQ;
+            publicApi = g.PEQ = {
                 version: C.version,
                 core: C,
                 dsp: X,
@@ -110,6 +111,11 @@
     }
 
     function teardown() {
+        if (publicApi && g.PEQ === publicApi) {
+            if (previousApi === undefined) delete g.PEQ;
+            else g.PEQ = previousApi;
+        }
+        publicApi = null;
         if (saveTimer) { clearInterval(saveTimer); saveTimer = 0; }
         try { C.save(true); } catch (e) { /* ignore */ }
         try { U.destroy(); } catch (e) { /* ignore */ }
