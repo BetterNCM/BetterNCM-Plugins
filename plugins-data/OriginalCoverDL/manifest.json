@@ -3,9 +3,9 @@
   "name": "OriginalCoverDL",
   "slug": "OriginalCoverDL",
   "preview": "preview.jpg",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "author": "SmallM1NG",
-  "description": "自定义下载普通曲目以及播客曲目时内嵌的封面尺寸。",
+  "description": "自定义下载普通曲目和播客曲目时内嵌封面的尺寸与质量，并修复部分格式问题",
   "type": "extension",
   "betterncm_version": ">=1.0.0",
   "ncm3-compatible": true,
@@ -22,24 +22,30 @@
       "orpheus://orpheus/pub/core": [
         {
           "type": "regex",
-          "id": "original-cover-dl-download",
-          "from": "(\"download\\.start\",\\{id:[\\w$]+,url:)([\\w$]+\\.[\\w$]+\\(\"\"\\.concat\\(([\\w$]+)\\.picUrl,\"\\?param=640y640&quality=100\"\\),\\{noWebp:!0\\}\\))(,rel_path:[\\w$]+\\.tmpPicUrl)",
-          "to": "$1(window.__originalCoverDL ? window.__originalCoverDL($3,()=>$2) : $2)$4"
+          "id": "original-cover-dl-ncm2-rewrite-cover-url",
+          "from": "(\"download\\.start\",\\{id:[\\w$]+,url:)([\\w$]+\\.[\\w$]+\\(\"\"\\.concat\\(([\\w$]+)\\.picUrl,\"\\?param=640y640&quality=100\"\\),\\{noWebp:!0\\}\\))(,rel_path:\\3\\.tmpPicUrl,pre_path:\"\",mediaType:0\\})",
+          "to": "$1((track,native)=>{let url,calling=false;const get=()=>{if(native){calling=true;url=native();calling=false;native=null}return url};try{const hook=window.__originalCoverDL,result=typeof hook==='function'&&hook(track,get);if(typeof result==='string'&&result)return result}catch(e){if(calling)throw e}return get()})($3,()=>$2)$4"
         },
         {
           "type": "regex",
-          "id": "original-cover-dl-program-v2",
-          "from": "(programId:([\\w$]+)\\.id,djId:.{0,1800}?lyricId:([\\w$]+)\\?0:[\\w$]+\\.musicId,picUrl:)([\\w$]+\\.albumPic),tmpPicUrl:",
-          "to": "$1($3&&window.__ocdlProgramCover&&window.__ocdlProgramCover($2)||$4),tmpPicUrl:"
+          "id": "original-cover-dl-ncm2-read-program-cover",
+          "from": "(if\\(([\\w$]+)\\.programId\\)\\{if\\(!([\\w$]+)\\)return;)(var [\\w$]+=\\{programId:\\3\\.id,djId:)",
+          "to": "$1var __ocdlV2Job=$2,__ocdlV2Pic=null;try{if(typeof window.__ocdlProgramCover==='function')__ocdlV2Pic=window.__ocdlProgramCover($3)}catch(_){}$4"
+        },
+        {
+          "type": "regex",
+          "id": "original-cover-dl-ncm2-apply-program-cover",
+          "from": "(offlineId:([\\w$]+)\\.id,lyricId:([\\w$]+)\\?0:([\\w$]+)\\.musicId,picUrl:)(\\4\\.albumPic)(,tmpPicUrl:\"[^\"]{0,50}\"\\.concat\\(\\2\\.id\\)\\.concat\\(this\\.[\\w$]+\\()\\5(\\)\\),comm:)",
+          "to": "$1($3&&typeof __ocdlV2Pic==='string'&&__ocdlV2Job===$2&&__ocdlV2Pic||$5)$6($3&&typeof __ocdlV2Pic==='string'&&__ocdlV2Job===$2&&__ocdlV2Pic||$5)$7"
         }
       ]
     },
     ">=3.1.0 <3.2.0": {
       "orpheus://orpheus/pub/hybrid/": {
         "type": "regex",
-        "id": "original-cover-dl-download-v3",
-        "from": "(Object\\([\\w$]+\\.[\\w$]+\\)\\(\"\"\\.concat\\(([\\w$]+)\\.picUrl,\"\\?param=640y640&quality=100\"\\),\\{noWebp:!0\\}\\))(,\\{type:[\\w$]+\\}=yield [\\w$]+\\([\\w$]+\\.Download\\.downloadSync\\.bind\\([\\w$]+\\.Download\\),\\{id:[\\w$]+\\.id,url:[\\w$]+,relativePath:[\\w$]+\\.tmpPicUrl)",
-        "to": "(window.__originalCoverDL ? window.__originalCoverDL($2,()=>$1) : $1)$3"
+        "id": "original-cover-dl-ncm3-rewrite-cover-url",
+        "from": "((?:const|let|var) ([\\w$]+)=)(Object\\([\\w$]+\\.[\\w$]+\\)\\(\"\"\\.concat\\(([\\w$]+)\\.picUrl,\"\\?param=640y640&quality=100\"\\),\\{noWebp:!0\\}\\))(,\\{type:[\\w$]+\\}=yield [\\w$]+\\(([\\w$]+)\\.Download\\.downloadSync\\.bind\\(\\6\\.Download\\),\\{id:\\4\\.id,url:\\2,relativePath:\\4\\.tmpPicUrl,prePath:\"\",mediaType:0\\})",
+        "to": "$1((track,native)=>{let url,calling=false;const get=()=>{if(native){calling=true;url=native();calling=false;native=null}return url};try{const hook=window.__originalCoverDL,result=typeof hook==='function'&&hook(track,get);if(typeof result==='string'&&result)return result}catch(e){if(calling)throw e}return get()})($4,()=>$3)$5"
       }
     }
   }
