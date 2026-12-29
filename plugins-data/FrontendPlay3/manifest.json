@@ -4,11 +4,11 @@
     "slug": "FrontendPlay3",
     "fork_of": "LibFrontendPlay",
     "type": "extension",
-    "version": "1.01",
+    "version": "1.1.0",
     "betterncm_version": ">=1.0.0",
     "author": "FFlollipop",
     "author_link": "https://github.com/FFlollipop/FrontendPlay3",
-    "description": "前端播放：让原本由 C++ 原生播放器处理的音频在 Web 前端播放，基于LibFrontendPlay的网易云音乐 3.x 前端播放重构版。",
+    "description": "让网易云音乐 3.x 通过前端播放歌曲，支持卡顿自动恢复、曲首曲尾淡入淡出和原生桌面歌词。",
     "preview": "preview.jpg",
     "ncm3-compatible": true,
     "injects": {
@@ -24,6 +24,9 @@
             },
             {
                 "file": "fp3-watchdog.js"
+            },
+            {
+                "file": "fp3-direct.js"
             },
             {
                 "file": "fp3-lyrics.js"

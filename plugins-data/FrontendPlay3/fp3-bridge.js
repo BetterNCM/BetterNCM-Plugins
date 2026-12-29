@@ -24,7 +24,7 @@
     if (!C) throw new Error("fp3-bridge.js requires fp3-core.js");
     if (!A) throw new Error("fp3-bridge.js requires fp3-audio.js");
 
-    var VERSION = "1.01";
+    var VERSION = "1.1.0";
 
     // =====================================================================
     // 状态（与 0.1.x 的 `self` 字段保持同名，便于插件 facade 兼容）
@@ -36,6 +36,7 @@
         currentAudioSource: null,
         currentAudioAnalyser: null,
         volume: 0.5,
+        playbackRate: 1,
         enabled: true,
         temporaryDisabled: false,
         isDolbyAtm: false,
@@ -61,6 +62,7 @@
         _pendingSeek: -1,        // softReload / rebuild 后要在 loadedmetadata 里恢复的位置
         // ---- 1.0.3 媒体错误恢复状态机 ----
         _loadToken: 0,           // 每次客户端 audioplayer.load 递增，用于校验异步刷新结果
+        _announcedTrack: -1,
         _loadReported: false,    // 本次 load 是否已向客户端合成过成功 onLoad
         _terminalErrorReported: -1, // 最近一次上报“不可恢复 onLoad 错误”的 loadToken
         _recovering: false,      // 内部重载/刷新地址期间抑制 pause/进度事件
@@ -453,7 +455,7 @@
         var old = S.currentAudioPlayer;
         S.currentAudioPlayer = null;
         disposePlayer(old); // 内部只回收该播放器自己的 __fp3Url
-        A.teardownSource();
+        A.detach();
     }
 
     // =====================================================================
@@ -904,13 +906,39 @@
 
         // 3.0.0：补齐缓冲/恢复类事件。旧版完全没有这些监听，
         // 于是「网络卡住了」对插件是不可见的 —— 看门狗也就无从下手。
+        ["loadedmetadata", "seeking", "seeked", "ratechange", "pause", "waiting", "playing"].forEach(function (ev) {
+            add(ev, function () { if (live()) A.updateFade(audio, true); });
+        });
+        function syncMedia(kind) {
+            if (!live() || !S.enabled || S.temporaryDisabled || S.isDolbyAtm || !S.lyrics ||
+                S._recovering || S._pendingMediaRecovery) return;
+            try {
+                if (kind === "seeking") S.lyrics.seeking();
+                else if (!audio.seeking && audio.readyState >= 1) {
+                    if (kind === "seeked") S.lyrics.landed();
+                    else S.lyrics.syncDirect();
+                }
+            } catch (e) { C.log("warn", "歌词定位未完成：" + C.safeErr(e)); }
+        }
+        // CEF can throttle window timers while the player is minimized. Use
+        // media events as a second wake-up source, never as a second clock.
+        ["seeking", "seeked", "timeupdate", "pause"].forEach(function (kind) {
+            add(kind, function () {
+                syncMedia(kind);
+                if (kind === "seeked" && live() && !audio.seeking && audio.readyState >= 1) {
+                    notifyPlayback("SEEKED");
+                }
+            });
+        });
+        add("timeupdate", function () { if (live()) A.updateFade(audio, false); });
         add("playing", function () {
             if (!live()) return;
             S._pendingMediaRecovery = false;
             S._recovering = false;
             S.playRetries = 0;
             S.info.lastError = undefined;
-            if (S.lyrics && S.lyrics.noteTransport) S.lyrics.noteTransport("play");
+            if (S.lyrics && S.lyrics.noteTransport) S.lyrics.noteTransport("playing");
+            syncMedia("playing");
             noteWatchdog("playing");
             C.emit("buffering", { stalled: false, audioId: S.currentAudioId[0] });
         });
@@ -918,6 +946,7 @@
         add("waiting", function () {
             if (!live()) return;
             if (S._recovering) return;
+            if (S.lyrics && S.lyrics.noteTransport) S.lyrics.noteTransport("waiting");
             noteWatchdog("waiting");
             C.emit("buffering", { stalled: true, audioId: S.currentAudioId[0] });
         });
@@ -1034,15 +1063,21 @@
         }
         stopCurrentPlayer();
         S.currentAudioPlayer = audio;
+        audio.__fp3Generation = gen;
         C.emit("frontendPlayerAttached", { audioId: S.currentAudioId[0], generation: gen });
         audio.__fp3Url = url || null;
         audio.preload = "auto";
         audio.crossOrigin = "anonymous";
+        try { audio.playbackRate = S.playbackRate; } catch (e) {}
         audio.volume = S.volume == null ? 0.5 : S.volume;
         try { audio.currentTime = 0; } catch (e) { /* ignore */ }
         bindPlayerEvents(audio, gen);
         A.attachGraph(audio, { isDolbyAtm: false });
         S.loadStamp = C.nowMs();
+        if (S._announcedTrack !== S._loadToken) {
+            S._announcedTrack = S._loadToken;
+            notifyPlayback("TRACK");
+        }
         return true;
     }
 
@@ -1480,10 +1515,6 @@
             }
         }
 
-        if (cfg.disableNcmCache) {
-            try { if (originCall) nativeBypassCall("storage.clearCache", function () { }, [""]); } catch (e) { /* ignore */ }
-        }
-
         if (path) {
             var pstr = String(path);
             if (/\.ncm\s*$/i.test(pstr)) {
@@ -1538,18 +1569,40 @@
     // channel.call 钩子
     // =====================================================================
     function buildHookedCall(origin) {
-        return function (name, callback, args) {
-            if (S._nativeBypass > 0) return origin.apply(this, arguments);
+        return function currentHook(name, callback, args) {
+            if (currentHook !== hookedCall || S._nativeBypass > 0) return origin.apply(this, arguments);
             try {
                 // 桌面歌词探测：统计命令名（顺带记住客户端真实用过的参数形状，
                 // mirror 要靠它拿到原生播放器认的那个 id 串）
-                if (S.lyrics) S.lyrics.noteCall(name, args);
+                if (S.lyrics && S.enabled) {
+                    var prepared = S.lyrics.noteCall(name, args);
+                    if (name === "player.setLyrics" && prepared) {
+                        var forwarded = Array.prototype.slice.call(arguments);
+                        forwarded[2] = prepared;
+                        return origin.apply(this, forwarded);
+                    }
+                }
                 if (!S.enabled) return origin.apply(this, arguments);
                 // 1.0.3：前端持有的在线曲地址刷新结果。原生播放器此时并未消费本次 load，
                 // 所以这个回传只可能来自我们发起的刷新请求；吞掉它并按新 URL 重建。
                 if (name === "audioplayer.setRefreshSongUrlResult" && !S.isDolbyAtm && !S.temporaryDisabled) {
                     onUrlRefreshResult(args && args[0], callback);
                     return;
+                }
+                // The startup volume command commonly precedes the first load.
+                if (name === "audioplayer.setPlaybackRate" && args && args.length === 1) {
+                    var speed = Number(args[0]);
+                    if (isFinite(speed) && speed >= 0.25 && speed <= 4) {
+                        S.playbackRate = speed;
+                        if (!S.isDolbyAtm && !S.temporaryDisabled && S.currentAudioPlayer) {
+                            try { S.currentAudioPlayer.playbackRate = speed; } catch (err) { C.log("warn", "不支持此倍速"); }
+                        }
+                    }
+                    // Keep the native clock and client acknowledgement in sync.
+                    return origin.apply(this, arguments);
+                }
+                if (name === "audioplayer.setVolume" && args && args[2] != null && isFinite(Number(args[2]))) {
+                    S.volume = C.clamp(Number(args[2]), 0, 1);
                 }
                 // .ncm 回退 / 杜比透传：跳过语义与原版一致
                 // 1.0.3：原生回退后必须保持 sticky，绝不在 play-command 上自动重装前端
@@ -1583,10 +1636,12 @@
                 // 3.2.0：读取类命令必须由前端回答。
                 // 探针显示客户端会调 audioplayer.getPlayedTime 轮询位置；镜像期间原生是静音的影子，
                 // 它的位置可能停住或从 0 开始 → UI 的进度条就被"拖回开头"。
-                if (S.currentAudioPlayer && !S.isDolbyAtm && !S.temporaryDisabled
+                if ((S.currentAudioPlayer || S._lastLoad) && !S.isDolbyAtm && !S.temporaryDisabled
                     && C.cfgGet("interceptReads", true)) {
                     if (name === "audioplayer.getPlayedTime") {
-                        var played = Number(S.currentAudioPlayer.currentTime);
+                        var current = S.currentAudioPlayer;
+                        var played = S._pendingSeek >= 0 ? S._pendingSeek :
+                            current && current.__fp3Generation === S.generation ? Number(current.currentTime) : 0;
                         if (!isFinite(played) || played < 0) played = Number(S.info.playProgress) || 0;
                         S.readIntercepts = (S.readIntercepts | 0) + 1;
                         try { if (typeof callback === "function") callback(played); } catch (e) { /* ignore */ }
@@ -1701,7 +1756,8 @@
                     var guard = C.cfgGet("seekGuard", {}) || {};
                     var stale = !idMatchesTrack(args);
                     var sinceLoad = S.loadStamp ? (C.nowMs() - S.loadStamp) : Infinity;
-                    var freshPlayer = !!(guard.enabled !== false
+                    var awaitingElement = !S.currentAudioPlayer || S.currentAudioPlayer.__fp3Generation !== S.generation;
+                    var freshPlayer = awaitingElement || !!(guard.enabled !== false
                         && S.currentAudioPlayer
                         && S.currentAudioPlayer.readyState < 1
                         && sinceLoad < (guard.freshPlayerMs || 800));
@@ -1720,12 +1776,13 @@
                             var t = Number(args[2]);
                             if (isFinite(t) && t >= 0) {
                                 var dur = S.currentAudioPlayer.duration;
-                                if (isFinite(dur) && dur > 0 && t > dur) t = 0;
+                                if (isFinite(dur) && dur > 0 && t > dur) t = dur;
                                 S.currentAudioPlayer.currentTime = t;
                                 notePosition(t);
                                 S.info.playProgress = t;
                                 S.progressStamp = C.nowMs();
-                                args[2] = t;   // 回灌修正后的位置，避免 UI 显示越界值
+                                args = Array.prototype.slice.call(args);
+                                args[2] = t;
                                 // 3.0.0：「拖不动」的直接原因 —— 元素已经 paused（play() 曾被拒绝）时，
                                 // 只改 currentTime 永远不会出声。这里补一次播放；
                                 // 元素还没准备好就把位置存起来交给 loadedmetadata。
@@ -1784,7 +1841,7 @@
         try {
             if (disabled) {
                 nativeBypassCall("storage.init", function () { }, ["", "0", ""]);
-                nativeBypassCall("storage.clearCache", function () { }, [""]);
+                // Preserve existing cache. Only the host manages eviction.
             } else {
                 nativeBypassCall("storage.init", function () { }, ["", "1", ""]);
             }
@@ -1808,7 +1865,7 @@
             if (!style) {
                 style = document.createElement("style");
                 style.id = "fp3-disabled-style";
-                style.textContent = ".n-setcnt .normal.u-cklist{position:relative}.n-setcnt .normal.u-cklist::after{position:absolute;content:\"已被 FrontendPlay3 禁用\";font-size:24px;font-weight:700;background:#ffffff29;left:-10px;right:0;height:55%;bottom:-20px;border:1px solid #bbbbbb24;border-radius:10px;backdrop-filter:brightness(0.3);z-index:9999;display:flex;justify-content:center;align-items:center}";
+                style.textContent = ".fp3-root .fp3-route{opacity:.75}";
                 document.head.appendChild(style);
             }
         } catch (e) { /* ignore */ }
@@ -1853,6 +1910,7 @@
             cancelNativeRetry();
             if (S.watchdog) S.watchdog.stop();
             // 禁用时必须解除歌词镜像，否则原生音量还停在 0（用户会以为"插件禁用后没声音"）
+            if (S.lyrics && S.lyrics.disableDirect) S.lyrics.disableDirect();
             if (S.lyrics) S.lyrics.stopMirror({ dropLoad: true, reason: "disabled" });
             stopCurrentPlayer();
             terminateNcmWorker();
@@ -1893,8 +1951,14 @@
             }
             var audio = S.currentAudioPlayer;
             if (S.isDolbyAtm) return;
-            if (!audio || S.temporaryDisabled) return;   // 原生回退态：进度由原生回调驱动
+            if (!audio || S.temporaryDisabled || audio.__fp3Generation !== S.generation) return;
             if (S._recovering || S._pendingMediaRecovery) return;   // 内部重载/等刷新期间不向外发假进度
+
+            // Local mounting can leave the previous, paused element alive for several ticks.
+            if (S.lyrics && S.lyrics.syncDirect && audio.__fp3Generation === S.generation &&
+                audio.readyState >= 1 && !audio.seeking) {
+                try { S.lyrics.syncDirect(); } catch (e) { /* lyrics never interrupt playback */ }
+            }
 
             try {
                 var t = audio.currentTime;
@@ -2007,7 +2071,19 @@
                     return false;
                 }
             },
-            getPosition: function () { return S.currentAudioPlayer && S.currentAudioPlayer.currentTime; },
+            getPosition: function (forRestart) {
+                var a = S.currentAudioPlayer;
+                if (!a || !S.enabled || S.temporaryDisabled || S.isDolbyAtm ||
+                    a.__fp3Generation !== S.generation || a.seeking || S._recovering || S._pendingMediaRecovery) return null;
+                // The default playback start position may already be set before metadata.
+                // Only reopening a mirror can use it as a hint. Live timing must wait.
+                if (forRestart === true && S._pendingSeek >= 0) return S._pendingSeek;
+                return a.readyState >= 1 || (forRestart === true && a.currentTime > 0) ? a.currentTime : null;
+            },
+            isAdvancing: function () {
+                var a = S.currentAudioPlayer;
+                return !!(a && !a.paused && !a.ended && a.readyState >= 2);
+            },
             getVolume: function () { return S.volume == null ? 0.5 : S.volume; },
             setConfig: function (patch) {
                 for (var k in patch) {
@@ -2092,6 +2168,38 @@
         S.currentAudioAnalyser = a.analyser;
     }
 
+    // Small, immutable view for extensions. Never return internal state, URLs,
+    // media objects or a previous track's position during an asynchronous load.
+    function getPlayback() {
+        var a = S.currentAudioPlayer;
+        var route = !S.enabled ? "disabled" : S.temporaryDisabled || S.isDolbyAtm ? "native" :
+            a && a.__fp3Generation === S.generation ? "frontend" : "idle";
+        var front = route === "frontend";
+        var ready = !!(front && a.readyState >= 1 && !S._recovering && !S._pendingMediaRecovery);
+        var seeking = !!(front && (a.seeking || S._pendingSeek >= 0));
+        return Object.freeze({
+            route: route,
+            trackToken: S._loadToken,
+            ready: ready,
+            seeking: seeking,
+            position: ready && !seeking && Number.isFinite(a.currentTime) ? a.currentTime : null,
+            duration: ready && Number.isFinite(a.duration) ? a.duration : null,
+            paused: front ? !!a.paused : null,
+            playbackRate: front && Number.isFinite(a.playbackRate) ? a.playbackRate : null
+        });
+    }
+
+    function notifyPlayback(kind) {
+        var bus = g.FPAudioBus;
+        if (!bus || !bus.EVENTS || typeof bus.emit !== "function") return;
+        try {
+            var view = getPlayback();
+            if (view.route === "frontend" && (kind !== "SEEKED" || view.position !== null)) {
+                bus.emit(bus.EVENTS[kind] || ("fpbus:" + kind.toLowerCase()), view);
+            }
+        } catch (e) { C.log("warn", "播放事件未送达 " + kind); }
+    }
+
     function status() {
         return {
             version: VERSION,
@@ -2125,7 +2233,7 @@
             watchdog: S.watchdog ? S.watchdog.status() : null,
             lyrics: S.lyrics ? S.lyrics.status() : null,
             ncm: {
-                workerAvailable: !!getWorker(),
+                workerAvailable: !!ncmWorker,
                 workerBroken: ncmWorkerBroken
             },
             config: C.getConfig()
@@ -2156,6 +2264,7 @@
         nativeReload: nativeReload,
         watchdog: function () { return S.watchdog; },
         lyrics: function () { return S.lyrics; },
+        getPlayback: getPlayback,
         status: status
     };
 })(typeof window !== "undefined" ? window : globalThis);

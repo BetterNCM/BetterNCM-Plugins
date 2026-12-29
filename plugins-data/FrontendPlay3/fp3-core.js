@@ -14,7 +14,7 @@
 
     if (g.FP3Core && g.FP3Core.version) return; // 幂等注入
 
-    var VERSION = "1.01";
+    var VERSION = "1.1.0";
 
     // =====================================================================
     // 存储
@@ -57,6 +57,7 @@
         enabled: true,
         // 旧键名保留语义：禁用网易云自身对 .ncm 的缓存
         disableNcmCache: false,
+        trackFade: false,
         progressIntervalMs: 100,
         debug: false,
         // 诊断落盘（fp3-loaded/错误/NCM/首曲等）默认关闭；只写宿主给出的数据目录。
@@ -94,6 +95,7 @@
         // 桌面歌词兼容桥（fp3-lyrics.js）
         // off    = 关闭
         // probe  = 只统计 channel 命令名（零副作用，默认）
+        // direct = 前端时钟同步原生桌面歌词，不启动镜像
         // mirror = 让原生同步加载同一首并静音，从而恢复桌面歌词/任务栏缩略图等原生特性
         // 3.3.0：mirror 从"常驻"改成"按需"，因为同时解码两遍（CPU/带宽/内存翻倍）太贵。
         //   mirrorPolicy "on-demand" = 只有在桌面歌词窗口"被证据证明在使用"时才镜像，其余时刻立刻停；
@@ -300,6 +302,19 @@
         }).join(" "));
     }
 
+    // Keep raw playback details inside the bridge. Strip identifiers and paths
+    // before writing a diagnostic file or handing data to the clipboard.
+    function diagnosticJson(obj) {
+        return JSON.stringify(obj, function (key, value) {
+            if (/^(?:audioId|songId|trackId|playId|musicurl|url|path|filePath|clockFile|token|cookie|authorization|src|dir)$/i.test(key)) return "[已隐藏]";
+            if (typeof value === "function") return "[fn]";
+            if (typeof value !== "string") return value;
+            return value.replace(/(?:blob:)?(?:https?|orpheus|file):\/\/[^\s"'<>]+/gi, "[链接]")
+                .replace(/(?:[a-z]:[\\/]|\\\\)[^\r\n]*/gi, "[路径]")
+                .replace(/\b(?:token|cookie|authorization)[:=]\s*\S+/gi, "[已隐藏]");
+        }, 2);
+    }
+
     function dumpLog() { return logRing.slice(); }
 
     // =====================================================================
@@ -394,13 +409,11 @@
         diagWrites[key] = t;
         var text;
         try {
-            text = JSON.stringify(obj, function (k, v) {
-                return typeof v === "function" ? "[fn]" : v;
-            }, 2);
+            text = diagnosticJson(obj);
         } catch (e) {
-            text = String(obj);
+            return Promise.resolve(false);
         }
-        if (text === undefined) text = String(obj);
+        if (text === undefined) return Promise.resolve(false);
         return resolveDataDir().then(function (dir) {
             if (!dir) {
                 diagLast = { name: key, path: "", ok: false, error: "data-dir-unavailable", at: Date.now() };
@@ -534,6 +547,7 @@
         emit: emit,
         log: log,
         debugLog: debugLog,
+        diagnosticJson: diagnosticJson,
         dumpLog: dumpLog,
         clearLog: function () { logRing.length = 0; },
         safeErr: safeErr,

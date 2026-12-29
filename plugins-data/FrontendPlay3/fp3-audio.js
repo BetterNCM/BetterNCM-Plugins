@@ -7,7 +7,7 @@
  * 与 0.1.x 的差别：
  *   - 0.1.x 在 attachGraph 里固定连 `eqBus → analyser`，EQ 再自己把这条边撕掉重连，
  *     导致切歌瞬间存在「干路 + 湿路」叠加与毛刺。v2 把这条边交给 rack 统一管理：
- *     `eqBus.disconnect()` 之后按当前 slot 列表重建整条链，永远只有一条通路。
+ *     `clearRack()` 之后按当前 slot 列表重建整条链，永远只有一条通路。
  *   - 增加 ObjectURL 生命周期管理（旧版从不 revoke）。
  *   - 增加 FPAudioBus host 注册，让第三方 DSP 以 slot 形式插入，无需改 FP3。
  *
@@ -21,7 +21,7 @@
     var C = g.FP3Core;
     if (!C) throw new Error("fp3-audio.js requires fp3-core.js");
 
-    var VERSION = "1.0.0";
+    var VERSION = "1.1.0";
     var bus = null; // 延迟获取：fp-audio-bus.js 可能后注入
 
     function getBus() {
@@ -67,6 +67,7 @@
         C.log(state === "running" ? "debug" : "warn", "AudioContext state → " + state);
         emitContextEvent(state);
 
+        if (state === "running" || state === "closed") cancelResume();
         if (state === "running") return;
         if (state === "closed") {
             // 只能等下一次 attachGraph 重建（createMediaElementSource 不能复用旧元素）
@@ -78,31 +79,36 @@
     }
 
     var resumeTimer = 0;
-    var resumeTries = 0;
+    function cancelResume() {
+        if (resumeTimer) clearTimeout(resumeTimer);
+        resumeTimer = 0;
+    }
 
     function scheduleResume(state) {
-        if (resumeTimer) return;
-        var bridge = g.FP3Bridge;
-        var playing = bridge && bridge.state && bridge.state.info
-            ? bridge.state.info.playState === "playing"
-            : true;
-        if (!playing) return;   // 暂停态不用管，用户点播放时会走 resumeContext()
-        resumeTries = 0;
-        var attempt = function () {
+        var ctx = S.ctx, tries = 0;
+        function needed() {
+            var s = g.FP3Bridge && g.FP3Bridge.state;
+            return ctx && ctx === S.ctx && ctx.state !== "closed" && ctx.state !== "running" &&
+                S.attached && s && s.enabled && !s.temporaryDisabled && s.currentAudioPlayer === S.element &&
+                s.playIntent && s.info && s.info.playState === 1;
+        }
+        function attempt() {
             resumeTimer = 0;
-            if (!S.ctx || S.ctx.state === "running") { resumeTries = 0; return; }
-            resumeTries++;
-            var ok = resumeContext("statechange:" + state);
-            if (resumeTries < 6 && !ok) {
-                resumeTimer = setTimeout(attempt, Math.min(4000, 250 * resumeTries));
-                if (resumeTimer && resumeTimer.unref) resumeTimer.unref();
-            } else if (resumeTries >= 6) {
+            if (!needed()) return;
+            if (tries >= 6) {
                 C.log("error", "AudioContext 连续 6 次恢复失败，等待看门狗升级处理");
-                resumeTries = 0;
+                return;
             }
-        };
-        resumeTimer = setTimeout(attempt, 60);
-        if (resumeTimer && resumeTimer.unref) resumeTimer.unref();
+            tries++;
+            // resume() 返回 Promise，发起调用不代表上下文已经恢复。
+            resumeContext("statechange:" + state);
+            if (needed() && !resumeTimer) queue(250 * tries);
+        }
+        function queue(ms) {
+            resumeTimer = setTimeout(attempt, ms);
+            if (resumeTimer && resumeTimer.unref) resumeTimer.unref();
+        }
+        if (!resumeTimer && needed()) queue(60);
     }
 
     /** 主动恢复上下文（看门狗第 1 级动作 / 用户点播放时调用） */
@@ -114,6 +120,7 @@
             var p = ctx.resume();
             if (p && typeof p.then === "function") {
                 p.then(function () {
+                    if (S.ctx !== ctx || ctx.state !== "running") return;
                     S.suspendRecoveries++;
                     C.log("info", "AudioContext 已恢复（" + (reason || "manual") + "）");
                     emitContextEvent(S.ctx ? S.ctx.state : "running");
@@ -183,65 +190,96 @@
     }
 
     function teardownSource() {
+        cancelResume();
         if (S.source) {
+            if (S.transition) { try { S.transition.disconnect(); } catch (e) {} S.transition = null; }
             try { S.source.disconnect(); } catch (e) { /* ignore */ }
             S.source = null;
         }
         S.attached = false;
     }
 
-    /**
-     * 重建整条 rack。任何 slot 变化、切歌、EQ 开关都走这里。
-     * 保证：eqBus 只有一条出边；analyser 恰好收到链尾；analyser → destination 始终存在。
-     */
+    // Use a private input for each slot. Disconnecting an old chain must never
+    // disconnect analysers or meters owned by another plugin.
+    var edges = [], adapters = [], output = null;
+    function clearRack() {
+        edges.forEach(function (pair) {
+            try { pair[0].disconnect(pair[1]); } catch (e) { /* already detached */ }
+        });
+        adapters.forEach(function (n) { try { n.disconnect(); } catch (e) {} });
+        edges = [];
+        adapters = [];
+    }
+    function link(from, to) {
+        from.connect(to);
+        edges.push([from, to]);
+    }
     function rewire() {
         var ctx = S.ctx;
-        if (!ctx) return false;
+        if (!ctx || !S.eqBus || ctx.state === "closed") return false;
         S.rewireCount++;
-        var chain = [];
+        clearRack();
+        var chain = ["eqBus"], tail = S.eqBus;
+        S.lastRewireError = null;
+        var b = getBus(), slots = b && b.getSlots ? b.getSlots() : [];
+        for (var i = 0; i < slots.length; i++) {
+            var slot = slots[i], input = ctx.createGain();
+            try {
+                var out = slot.wire(input, ctx);
+                if (!out || typeof out.connect !== "function" || (out.context && out.context !== ctx) ||
+                    out === S.destination || out === S.eqBus || out === S.analyser || out === tail) {
+                    throw new Error("invalid slot output");
+                }
+                link(tail, input);
+                adapters.push(input);
+                tail = out;
+                chain.push(slot.id);
+            } catch (e) {
+                try { input.disconnect(); } catch (ignore) {}
+                S.lastRewireError = slot.id + ": " + C.safeErr(e);
+                C.log("warn", "已跳过异常音频插槽 " + S.lastRewireError);
+            }
+        }
         try {
-            if (S.eqBus) {
-                try { S.eqBus.disconnect(); } catch (e) { /* ignore */ }
-                chain.push("eqBus");
+            link(tail, S.analyser);
+            if (output !== S.analyser) {
+                S.analyser.connect(S.destination);
+                output = S.analyser;
             }
-
-            var tail = S.eqBus;
-            var b = getBus();
-            var slots = b && b.getSlots ? b.getSlots() : [];
-            for (var i = 0; i < slots.length; i++) {
-                var slot = slots[i];
-                var out = null;
-                try {
-                    out = slot.wire(tail, ctx);
-                } catch (e) {
-                    C.log("error", "slot.wire failed: " + slot.id + " -> " + C.safeErr(e));
-                    continue;
-                }
-                if (out && typeof out.connect === "function") {
-                    tail = out;
-                    chain.push(slot.id);
-                }
-            }
-
-            if (tail && S.analyser) {
-                try { tail.connect(S.analyser); } catch (e) {
-                    C.log("error", "tail.connect(analyser) failed: " + C.safeErr(e));
-                }
-            }
-            if (S.analyser && S.destination) {
-                // 规范保证重复连接是幂等的（同一对节点重复 connect 无副作用）
-                try { S.analyser.connect(S.destination); } catch (e) {
-                    C.log("error", "analyser.connect(destination) failed: " + C.safeErr(e));
-                }
-            }
-            chain.push("analyser→destination");
-            S.rack = chain;
-            S.lastRewireError = null;
-            return true;
         } catch (e) {
+            clearRack();
             S.lastRewireError = C.safeErr(e);
-            C.log("error", "rewire failed: " + S.lastRewireError);
+            C.log("error", "rack fallback: " + S.lastRewireError);
+            link(S.eqBus, S.destination);
+            S.rack = ["eqBus", "destination"];
             return false;
+        }
+        chain.push("analyser→destination");
+        S.rack = chain;
+        return true;
+    }
+
+    // A fade follows the media clock. Never request another track, advance the
+    // queue, alter the user's volume, or treat buffering as a fresh start.
+    function updateFade(audio, reset) {
+        if (!S.transition || S.element !== audio) return;
+        var p = S.transition.gain, now = S.ctx.currentTime;
+        var length = C.cfgGet("trackFade", false) ? 1.5 : 0;
+        var duration = audio.duration, pos = audio.currentTime || 0;
+        if (!isFinite(duration) || duration < 5) length = 0;
+        var edge = length && (pos < length ? 1 : duration - pos < length + 0.5 ? -1 : 0);
+        if (!reset && S.fadeEdge === edge) return;
+        S.fadeEdge = edge;
+        if (!p.linearRampToValueAtTime) return;
+        p.cancelScheduledValues(now);
+        var rate = audio.playbackRate || 1;
+        var initial = edge === 1 ? pos / length : edge === -1 ? Math.min(1, Math.max(0, (duration - pos) / length)) : 1;
+        p.setValueAtTime(initial, now);
+        if (audio.paused) return;
+        if (edge === 1) p.linearRampToValueAtTime(1, now + (length - pos) / rate);
+        if (edge === -1) {
+            p.setValueAtTime(initial, now + Math.max(0, duration - pos - length) / rate);
+            p.linearRampToValueAtTime(0, now + Math.max(0, duration - pos) / rate);
         }
     }
 
@@ -283,7 +321,12 @@
             return null;
         }
 
-        try { S.source.connect(S.eqBus); } catch (e) {
+        try {
+            S.transition = ctx.createGain();
+            S.fadeEdge = null;
+            S.source.connect(S.transition);
+            S.transition.connect(S.eqBus);
+        } catch (e) {
             C.log("error", "source.connect(eqBus) failed: " + C.safeErr(e));
         }
         S.attached = true;
@@ -326,12 +369,18 @@
         };
     }
 
+    var descriptor = null;
     function hostDescriptor() {
-        return {
+        if (descriptor) return descriptor;
+        return descriptor = {
             id: "frontendplay3",
             version: VERSION,
             getContext: function () { return S.ctx; },
             getElement: function () { return S.element; },
+            getPlayback: function () {
+                var bridge = g.FP3Bridge;
+                return bridge && bridge.getPlayback ? bridge.getPlayback() : null;
+            },
             getHead: function () { return S.eqBus; },
             getAnalyser: function () { return S.analyser; },
             getDestination: function () { return S.destination; },
@@ -347,7 +396,9 @@
     }
 
     function detach() {
+        var active = S.attached || S.source;
         teardownSource();
+        if (!active) return;
         S.element = null;
         emitGraphEvent("graphDetached", { reason: "detach" });
         C.emit("graphDetached", detail());
@@ -399,8 +450,15 @@
         attachGraph: attachGraph,
         detach: detach,
         teardownSource: teardownSource,
+        updateFade: updateFade,
         rewire: rewire,
         registerBusHost: registerBusHost,
+        unregisterBusHost: function () {
+            var b = getBus();
+            if (b && descriptor && b.clearHost) b.clearHost(descriptor);
+            clearRack();
+            cancelResume();
+        },
         hostDescriptor: hostDescriptor,
         detail: detail,
         getFFTData: getFFTData,
