@@ -30,6 +30,14 @@
     var installed = false;
     var savedFacade = null;
 
+    function announce(type) {
+        try {
+            if (typeof g.dispatchEvent === "function" && typeof g.CustomEvent === "function") {
+                g.dispatchEvent(new g.CustomEvent(type));
+            }
+        } catch (e) { /* lifecycle notifications must not interrupt the host */ }
+    }
+
     function saveProp(obj, key) {
         var rec = { had: false, value: undefined };
         try {
@@ -95,7 +103,7 @@
 
         // ---- window.FP3：新公开 API ----
         try {
-            g.FP3 = {
+            g.FP3 = savedFacade.published = {
                 version: C.version,
                 core: C,
                 audio: A,
@@ -109,6 +117,7 @@
                 eqBus: function () { return A.state.eqBus; },
                 rewire: A.rewire,
                 status: B.status,
+                getPlayback: B.getPlayback,
                 setEnabled: B.setEnabled,
                 log: C.dumpLog
             };
@@ -119,11 +128,14 @@
         // ---- 原生侧 shim（旧版行为，某些主题/插件会探测） ----
         try {
             if (typeof betterncm_native !== "undefined") {
-                betterncm_native.audio = {
+                // Retain extra methods supplied by the client or other plugins.
+                var previous = savedFacade.nativeAudio.value;
+                var base = previous && typeof previous === "object" ? previous : null;
+                betterncm_native.audio = savedFacade.audioShim = Object.assign({}, base, {
                     getFFTData: function () { return A.getFFTData(); },
                     acquireFFTData: function () { },
                     releaseFFTData: function () { }
-                };
+                });
             }
         } catch (e) { /* ignore */ }
         try { (betterncm || {}).isMRBNCM = true; } catch (e) { /* ignore */ }
@@ -139,10 +151,12 @@
                 }
             }
         } catch (e) { /* ignore */ }
-        restoreProp(g, "__FP3_MAIN_PLUGIN__", savedFacade.mainPluginGlobal);
-        restoreProp(g, "FP3", savedFacade.fp3Global);
+        if (g.__FP3_MAIN_PLUGIN__ === savedFacade.mp) restoreProp(g, "__FP3_MAIN_PLUGIN__", savedFacade.mainPluginGlobal);
+        if (g.FP3 === savedFacade.published) restoreProp(g, "FP3", savedFacade.fp3Global);
         try {
-            if (savedFacade.nativeHad && g.betterncm_native) restoreProp(g.betterncm_native, "audio", savedFacade.nativeAudio);
+            if (savedFacade.nativeHad && g.betterncm_native && g.betterncm_native.audio === savedFacade.audioShim) {
+                restoreProp(g.betterncm_native, "audio", savedFacade.nativeAudio);
+            }
         } catch (e2) { /* ignore */ }
         try {
             if (savedFacade.betterncmHad && g.betterncm) restoreProp(g.betterncm, "isMRBNCM", savedFacade.isMRBNCM);
@@ -166,12 +180,15 @@
         }
 
         C.log("info", "booted, channel.call hooked=" + !!(res && res.hooked));
+        if (installed) announce("fp3:ready");
         return res;
     }
 
     function teardown() {
+        if (installed) announce("fp3:unload");
         try { U.destroy(); } catch (e) { /* ignore */ }
         try { B.teardown(); } catch (e) { /* ignore */ }
+        try { A.unregisterBusHost(); } catch (e) { /* ignore */ }
         try { C.revokeAllUrls(); } catch (e) { /* ignore */ }
         try { restoreFacade(); } catch (e) { /* ignore */ }
         C.log("info", "torn down");

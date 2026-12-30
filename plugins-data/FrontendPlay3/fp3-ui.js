@@ -4,7 +4,7 @@
  * 相对 0.1.x：
  *   - 旧版用两个永不停的 setInterval 刷新表格（面板关了也在跑）。
  *     v2 用单个 1s 心跳，且元素脱离文档后自动停止。
- *   - 增加 rack 链路可视化、ObjectURL 占用、.ncm 解密通道状态、日志环浏览。
+ *   - 显示播放状态、ObjectURL 占用、.ncm 解密通道状态、日志环浏览。
  *   - 所有开关直接写 `fp3.config.v2`，即时生效（不需要重启插件）。
  *
  * License: GPL-3.0-or-later
@@ -19,7 +19,7 @@
     var A = g.FP3Audio;
     if (!C || !B || !A) throw new Error("fp3-ui.js requires core/audio/bridge");
 
-    var VERSION = "1.01";
+    var VERSION = "1.1.0";
     // GitHub 仓库地址（作者：FFlollipop）
     var REPO_URL = "https://github.com/FFlollipop/FrontendPlay3";
     var FEEDBACK_URL = REPO_URL + "/issues";
@@ -39,6 +39,13 @@
         ".fp3-nav button:hover{color:var(--fp3-text);background:rgba(255,255,255,.55)}",
         ".fp3-nav button[aria-selected=true]{background:#fff;color:var(--fp3-text);font-weight:600;box-shadow:0 1px 2px rgba(16,24,40,.08),0 0 0 1px rgba(16,24,40,.04)}",
         ".fp3-page{display:grid;gap:12px;min-width:0}",
+        ".fp3-flow{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));align-items:center;padding:13px 0;margin:0 0 4px;background:var(--fp3-card);border:1px solid var(--fp3-line);border-radius:14px;box-shadow:0 1px 2px rgba(16,24,40,.03);font-variant-numeric:tabular-nums}",
+        ".fp3-metric{position:relative;display:grid;gap:3px;justify-items:center;min-width:0;margin:0}",
+        ".fp3-metric+.fp3-metric:before{content:'';position:absolute;left:0;top:6px;bottom:6px;width:1px;background:var(--fp3-line)}",
+        ".fp3-metric dt{margin:0;font-size:12px;line-height:1.5;color:var(--fp3-muted)}",
+        ".fp3-metric dd{margin:0;font-size:15px;font-weight:600;line-height:1.45;color:var(--fp3-text);white-space:nowrap}",
+        ".fp3-flow-state:before{content:'';display:inline-block;width:7px;height:7px;border-radius:50%;vertical-align:2px;margin-right:7px;background:var(--fp3-line);transition:background .16s ease}",
+        ".fp3-flow-state[data-state=playing]:before{background:var(--fp3-accent)}.fp3-flow-state[data-state=busy]:before{background:#d49419}.fp3-flow-state[data-state=paused]:before{background:var(--fp3-muted)}",
         ".fp3-sec{min-width:0;padding:0;border:0;border-radius:0;background:transparent;display:flex;flex-direction:column;gap:10px}",
         ".fp3-sec h3,.fp3-sec>summary{position:relative;margin:2px 0 0;padding-left:12px;font-size:15px;font-weight:650;color:var(--fp3-text);line-height:1.4}",
         ".fp3-sec h3:before,.fp3-sec>summary:before{content:'';position:absolute;left:0;top:3px;bottom:3px;width:3px;border-radius:2px;background:var(--fp3-accent)}",
@@ -51,6 +58,7 @@
         ".fp3-ico{flex:none;width:26px;height:26px;display:flex;align-items:center;justify-content:center;color:#69717d}",
         ".fp3-ico svg{width:20px;height:20px;display:block;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}",
         ".fp3-copy{flex:1 1 180px;min-width:0;display:grid;gap:2px}",
+        ".fp3-root .fp3-toggle-row{flex-wrap:nowrap;column-gap:12px}",
         ".fp3-copy label{color:var(--fp3-text);font-weight:600;font-size:14px;line-height:1.45;cursor:pointer}",
         ".fp3-hint{font-size:12px;color:var(--fp3-muted);line-height:1.55;overflow-wrap:anywhere}",
         ".fp3-in,.fp3-btn{max-width:100%;min-height:36px;padding:7px 11px;border-radius:10px;border:1px solid #dfe3ea;background:#fff;color:var(--fp3-text);font:inherit;font-size:13px;transition:border-color .16s ease,box-shadow .16s ease,background .16s ease,color .16s ease}",
@@ -97,11 +105,11 @@
 
     function iconFor(text) {
         if (text === "启用前端播放") return "volume";
-        if (/NCM/.test(text)) return "cache";
+        if (/NCM 缓存/.test(text)) return "cache";
         if (/进度刷新|停滞判定|等待歌词窗口/.test(text)) return "clock";
-        if (/Worker|分片/.test(text)) return "cpu";
-        if (/audioplayer\.stop|切歌时保护|自动恢复/.test(text)) return "shield";
-        if (/镜像策略|镜像用低码率/.test(text)) return "layers";
+        if (/后台处理|分片/.test(text)) return "cpu";
+        if (/同步停止|切歌保护|自动恢复/.test(text)) return "shield";
+        if (/镜像策略|低码率镜像/.test(text)) return "layers";
         if (/^模式$/.test(text)) return "text";
         if (/调试日志/.test(text)) return "bug";
         if (/强制恢复|自检/.test(text)) return "restore";
@@ -151,7 +159,7 @@
     }
 
     function row(labelText, control, hint) {
-        var wrap = element("div", "fp3-row");
+        var wrap = element("div", control.type === "checkbox" ? "fp3-row fp3-toggle-row" : "fp3-row");
         var icon = element("div", "fp3-ico");
         var iconName = iconFor(labelText);
         if (SVG_ICONS[iconName]) icon.innerHTML = SVG_ICONS[iconName];
@@ -261,11 +269,15 @@
         var sec1 = el("div", null);
         sec1.className = "fp3-sec";
         sec1.appendChild(el("h3", null, "播放设置"));
-        sec1.appendChild(checkbox("enabled", "启用前端播放", "启用后声音经 Web Audio 链路输出；杜比/MP4 与失败回退场景仍走原生播放器。禁用时不会接管播放器；若插件以禁用状态启动，之后重新开启建议重启网易云。", function (on) {
+        sec1.appendChild(checkbox("enabled", "启用前端播放", "不支持的曲目会转回原生播放。", function (on) {
             B.setEnabled(on);
             updateStatusRows();
         }));
-        sec1.appendChild(checkbox("disableNcmCache", "禁用 NCM 缓存", "开启时清空网易云自身的 .ncm 缓存。", function (on) {
+        sec1.appendChild(checkbox("trackFade", "曲首曲尾淡入淡出", "每首歌开头和结尾各渐变 1.5 秒。", function () {
+            var a = B.state.currentAudioPlayer;
+            if (a) g.FP3Audio.updateFade(a, true);
+        }));
+        sec1.appendChild(checkbox("disableNcmCache", "禁用 NCM 缓存", "保留已有缓存。", function (on) {
             B.setNcmCacheDisabled(on);
         }));
         var ivInput = document.createElement("input");
@@ -281,24 +293,36 @@
             C.cfgSet("progressIntervalMs", v);
             B.startProgressTimer(v);
         };
-        sec1.appendChild(row("进度刷新间隔（毫秒）", ivInput, "可设为 30–1000 毫秒。间隔越短，进度更新越频繁。"));
+        sec1.appendChild(row("进度刷新间隔（毫秒）", ivInput, null));
+        refs.flow = element("div", "fp3-flow");
+        refs.flow.setAttribute("role", "group");
+        refs.flow.setAttribute("aria-label", "实时播放状态");
+        refs.metrics = ["播放状态", "采样率", "输出音量"].map(function (label, i) {
+            var metric = element("dl", "fp3-metric");
+            var value = element("dd", i ? "fp3-reading" : "fp3-flow-state", "—");
+            metric.appendChild(el("dt", null, label));
+            metric.appendChild(value);
+            refs.flow.appendChild(metric);
+            return value;
+        });
+        pages[0].appendChild(refs.flow);
         pages[0].appendChild(sec1);
 
         // ---- .ncm / 兼容 ----
         var sec2 = el("details", null);
         sec2.className = "fp3-sec";
         sec2.appendChild(el("summary", null, "高级播放设置"));
-        sec2.appendChild(checkbox("ncm.worker", "Worker 解密 .ncm", "在后台解密本地 .ncm 文件，减少对界面响应的影响。"));
-        sec2.appendChild(checkbox("ncm.chunkedFallback", "允许主线程分片解密", "Worker 不可用时的降级路径：每 4MB 让出一帧。"));
-        sec2.appendChild(checkbox("stopIntercept", "接管 audioplayer.stop", "前端持有音频时 stop 不再透传原生，避免前端继续出声与状态机错位。"));
-        sec2.appendChild(checkbox("seekGuard.enabled", "切歌时保护跳转位置", "忽略上一首的跳转请求；新曲目准备好后再应用等待中的跳转。"));
+        sec2.appendChild(checkbox("ncm.worker", "后台处理 NCM 文件", null));
+        sec2.appendChild(checkbox("ncm.chunkedFallback", "分片处理", "后台处理不可用时减少界面卡顿。"));
+        sec2.appendChild(checkbox("stopIntercept", "同步停止播放", null));
+        sec2.appendChild(checkbox("seekGuard.enabled", "切歌保护", "忽略上一首的跳转请求。"));
         pages[0].appendChild(sec2);
 
         // ---- 3.0.0：卡死自愈 ----
         var secW = el("div", null);
         secW.className = "fp3-sec";
         secW.appendChild(el("h3", null, "播放恢复"));
-        secW.appendChild(checkbox("watchdog.enabled", "自动恢复卡住的播放", "检测到「应该在播却不前进」时依次尝试：恢复上下文 → 重载 → 重建播放器 → 回退原生。", function (on) {
+        secW.appendChild(checkbox("watchdog.enabled", "播放卡顿时自动恢复", null, function (on) {
             var wd = B.watchdog();
             if (!wd) return;
             if (on) wd.start(); else wd.stop();
@@ -315,16 +339,16 @@
             stallInput.value = String(v);
             C.cfgSet("watchdog.stallMs", v);
         };
-        secW.appendChild(row("停滞判定时间（毫秒）", stallInput, "低于 1500 容易把正常缓冲误判成卡死；默认 2600。"));
+        secW.appendChild(row("停滞判定时间（毫秒）", stallInput, "默认 2600 毫秒。"));
 
         var wdBtns = element("div", "fp3-actions");
-        var bDiag = el("button", null, "立即自检一次");
+        var bDiag = el("button", null, "播放自检");
         bDiag.className = "fp3-btn";
         bDiag.onclick = function () {
             var wd = B.watchdog();
             var res = wd ? wd.tick() : "no-watchdog";
             bDiag.textContent = "状态: " + res;
-            setTimeout(function () { bDiag.textContent = "立即自检一次"; }, 1500);
+            setTimeout(function () { bDiag.textContent = "播放自检"; }, 1500);
             updateStatusRows();
         };
         var bForcePlay = el("button", null, "强制恢复播放");
@@ -352,8 +376,9 @@
         lSel.className = "fp3-in fp3-select";
         var LY_MODES = [
             ["off", "关闭"],
-            ["probe", "探测（只统计）"],
-            ["mirror", "原生歌词（静音时钟）"]
+            ["probe", "仅记录状态"],
+            ["direct", "前端直驱"],
+            ["mirror", "兼容镜像"]
         ];
         var curMode = C.cfgGet("lyrics.mode", "probe");
         for (var mi = 0; mi < LY_MODES.length; mi++) {
@@ -369,10 +394,9 @@
             else C.cfgSet("lyrics.mode", lSel.value);
             updateStatusRows();
         };
-        secL.appendChild(row("模式", lSel,
-            "探测：只统计命令、不改行为。原生歌词：优先用静音 WAV 时钟驱动原生播放器，"
-            + "前端仍输出真实音频；写文件或原生加载失败时自动回退为原曲镜像。"
-            + "首次安装默认只探测，不会写 WAV 或启动镜像，需要手动选择后才开启。"));
+        var modeRow = row("模式", lSel, "使用网易云自带的桌面歌词。");
+        refs.lyModeHint = modeRow.querySelector && modeRow.querySelector(".fp3-hint");
+        secL.appendChild(modeRow);
 
         // ---- 3.3.0：按需镜像（成本控制的核心） ----
         var mirrorSettings = element("div", "fp3-page");
@@ -395,9 +419,7 @@
             else C.cfgSet("lyrics.mirrorPolicy", pSel.value);
             updateStatusRows();
         };
-        mirrorSettings.appendChild(row("镜像策略", pSel,
-            "按需：只有桌面歌词窗口在用的时候才启动镜像，其余时刻完全停止。"
-            + "始终：只要开启原生歌词就一直保持镜像。"));
+        mirrorSettings.appendChild(row("镜像策略", pSel, "按需模式在关闭歌词窗口后停止镜像。"));
 
         var lqBox = document.createElement("input");
         lqBox.type = "checkbox";
@@ -406,8 +428,7 @@
             C.cfgSet("lyrics.lowQuality", lqBox.checked);
             updateStatusRows();
         };
-        mirrorSettings.appendChild(row("回退镜像用低码率", lqBox,
-            "仅在静音时钟失败、回退为原曲镜像时生效：尽量把音质降到 standard（客户端已把 URL 解析好时降不动，状态栏会标出是否生效）。"));
+        mirrorSettings.appendChild(row("低码率镜像", lqBox, "仅在静音时钟不可用时生效。"));
 
         // 无证据宽限期：从来没收到"歌词窗口在用"的证据时，保守镜像只维持这么久，
         // 到点就释放第二遍解码 —— 这是"既让歌词能用，又不长期双解码"的平衡点。
@@ -425,8 +446,7 @@
             updateStatusRows();
         };
         refs.lyUnknown = utInput;
-        mirrorSettings.appendChild(row("等待歌词窗口（秒）", utInput,
-            "一直没检测到歌词窗口时，最多先镜像这么久；到点自动停掉以省内存。0 = 不做这件事（一直保守镜像）。"));
+        mirrorSettings.appendChild(row("等待歌词窗口（秒）", utInput, "设为 0 可取消等待时限。"));
 
         var lyBtns = element("div", "fp3-actions");
         var bPinOn = el("button", null, "强制镜像");
@@ -449,7 +469,7 @@
         lyBtns.appendChild(bPinAuto);
         mirrorSettings.appendChild(lyBtns);
 
-        var lyWin = element("div", "fp3-hint", "歌词窗口：等待证据");
+        var lyWin = element("div", "fp3-hint", "等待歌词窗口");
         mirrorSettings.appendChild(lyWin);
         refs.lyWin = lyWin;
 
@@ -460,7 +480,7 @@
         bLyTest.onclick = function () {
             var ly = B.lyrics();
             if (!ly || !ly.selfTest) {
-                bLyTest.textContent = "lyrics 模块未加载";
+                bLyTest.textContent = "歌词模块未加载";
                 return;
             }
             var writeDone = Promise.resolve(false);
@@ -470,18 +490,19 @@
                 } catch (e) { writeDone = Promise.resolve(false); }
             });
             var h = out.health || {};
-            var ev = h.nativeEvents || {};
-            lyHealth.textContent = "判定：" + (out.hint || h.verdict || "?")
-                + "（原生 load " + (ev.load || 0) + " / progress " + (ev.progress || 0)
-                + " / playState " + (ev.playState || 0) + "）";
-            lyHealth.style.color = h.ok ? "var(--fp3-ok)" : "var(--fp3-warn)";
-            bLyTest.textContent = "已自检，等待写入…";
+            var directMode = out.mode === "direct";
+            var result = directMode ? out.hint : !out.health || h.verdict === "not-mirroring" ?
+                "未启动镜像" : h.ok ? "镜像进度正常" : "等待镜像进度";
+            lyHealth.textContent = result;
+            lyHealth.style.color = (directMode ? out.direct && out.direct.failures === 0 : h.ok)
+                ? "var(--fp3-ok)" : "var(--fp3-warn)";
+            bLyTest.textContent = "保存中…";
             writeDone.then(function (ok) {
-                bLyTest.textContent = ok ? "已自检并写入 fp3-lyrics-selftest.json" : "自检完成，写入失败";
+                bLyTest.textContent = ok ? "自检结果已保存" : "自检完成，写入失败";
             }, function () { bLyTest.textContent = "自检完成，写入失败"; });
             setTimeout(function () { bLyTest.textContent = "桌面歌词自检"; }, 1800);
         };
-        var bLyProbe = el("button", null, "导出歌词探测结果");
+        var bLyProbe = el("button", null, "导出歌词诊断");
         bLyProbe.className = "fp3-btn";
         bLyProbe.onclick = function () {
             var ly = B.lyrics();
@@ -494,7 +515,7 @@
                     bLyProbe.textContent = ok ? "已写入 " + ((st && st.path || "").split(/[\\/]/).pop() || "数据目录")
                         : "写入失败：" + ((st && st.error) || "unknown");
                     bLyProbe.disabled = false;
-                    setTimeout(function () { bLyProbe.textContent = "导出歌词探测结果"; }, 2200);
+                    setTimeout(function () { bLyProbe.textContent = "导出歌词诊断"; }, 2200);
                 }, function (e) {
                     bLyProbe.textContent = "写入失败：" + (e && e.message || e);
                     bLyProbe.disabled = false;
@@ -508,9 +529,10 @@
         lyTools.appendChild(bLyTest);
         lyTools.appendChild(bLyProbe);
         lyTools.appendChild(lyHealth);
-        lyTools.appendChild(element("div", "fp3-hint",
-            "导出文件包含歌词相关命令，可用于排查歌词停滞。"));
-        secL.appendChild(lyTools);
+        var diagnostics = element("details", "fp3-sec");
+        diagnostics.appendChild(el("summary", null, "歌词诊断"));
+        diagnostics.appendChild(lyTools);
+        secL.appendChild(diagnostics);
         refs.lyHealth = lyHealth;
         refs.lyTest = bLyTest;
         pages[1].appendChild(secL);
@@ -529,9 +551,8 @@
         var sec4 = el("div", null);
         sec4.className = "fp3-sec";
         sec4.appendChild(el("h3", null, "诊断"));
-        sec4.appendChild(checkbox("debug", "调试日志", "在控制台显示详细的调试记录。"));
-        sec4.appendChild(checkbox("diagnostics", "自动诊断落盘",
-            "开启后在加载/出错等节点把诊断写到宿主数据目录；默认关闭。关闭时仍可手动导出文件。"));
+        sec4.appendChild(checkbox("debug", "调试日志", null));
+        sec4.appendChild(checkbox("diagnostics", "自动保存诊断", "默认关闭。分享前请检查文件内容。"));
         var diagInfo = element("div", "fp3-hint", "数据目录：" + (C.dataDir() || "未获取到宿主数据目录"));
         refs.diagInfo = diagInfo;
         sec4.appendChild(diagInfo);
@@ -541,10 +562,10 @@
         sec4.appendChild(logBox);
 
         var btns = element("div", "fp3-actions");
-        var bCopy = el("button", null, "复制诊断 JSON");
+        var bCopy = el("button", null, "复制诊断");
         bCopy.className = "fp3-btn";
         bCopy.onclick = async function () {
-            var json = JSON.stringify({ bridge: B.status(), log: C.dumpLog() }, null, 2);
+            var json = C.diagnosticJson({ bridge: B.status(), log: C.dumpLog() });
             try {
                 if (navigator.clipboard && navigator.clipboard.writeText) {
                     await navigator.clipboard.writeText(json);
@@ -559,9 +580,9 @@
                 }
                 bCopy.textContent = "已复制";
             } catch (e) { bCopy.textContent = "复制失败，可导出文件"; }
-            setTimeout(function () { bCopy.textContent = "复制诊断 JSON"; }, 1600);
+            setTimeout(function () { bCopy.textContent = "复制诊断"; }, 1600);
         };
-        var bDump = el("button", null, "导出诊断到文件");
+        var bDump = el("button", null, "导出诊断");
         bDump.className = "fp3-btn";
         bDump.onclick = function () {
             bDump.disabled = true;
@@ -576,7 +597,7 @@
                     bDump.textContent = ok ? "已写入 " + ((st && st.path || "").split(/[\\/]/).pop() || "数据目录")
                         : "写入失败：" + ((st && st.error) || "unknown");
                     bDump.disabled = false;
-                    setTimeout(function () { bDump.textContent = "导出诊断到文件"; }, 1800);
+                    setTimeout(function () { bDump.textContent = "导出诊断"; }, 1800);
                 }, function (e) {
                     bDump.textContent = "写入失败：" + (e && e.message || e);
                     bDump.disabled = false;
@@ -609,22 +630,46 @@
         var s = B.status();
         var route = !s.enabled ? "插件已停用" : s.isDolbyAtm ? "杜比 / MP4 · 原生播放"
             : s.temporaryDisabled ? "原生回退" : s.hasPlayer ? "前端播放" : "等待播放";
-        refs.route.textContent = route;
+        if (refs.route.textContent !== route) refs.route.textContent = route;
+        if (refs.page === 0 && refs.metrics) {
+            var info = s.audio || {};
+            var native = s.isDolbyAtm || s.temporaryDisabled;
+            var front = s.enabled && !native && s.hasPlayer;
+            var busy = front && (s.recovering || s.pendingMediaRecovery || s.readyState < 2);
+            var active = front && info.hasSource;
+            var phase = !front ? "idle" : busy ? "busy" : s.audioPaused ? "paused" : "playing";
+            var stateText = !s.enabled ? "已停用" : native ? "原生播放" : !front ? "待机" :
+                busy ? "加载中" : s.audioPaused ? "已暂停" : "播放中";
+            var values = [
+                stateText,
+                active && info.sampleRate ? info.sampleRate / 1000 + " kHz" : "—",
+                front && typeof s.volume === "number" ? Math.round(s.volume * 100) + "%" : "—"
+            ];
+            if (refs.metrics[0].getAttribute("data-state") !== phase) refs.metrics[0].setAttribute("data-state", phase);
+            refs.metrics.forEach(function (node, i) {
+                if (node.textContent !== values[i]) node.textContent = values[i];
+            });
+        }
         if (refs.recoveryButton) refs.recoveryButton.textContent = s.canRestoreFrontend ? "恢复前端播放" : "强制恢复播放";
         if (refs.page === 1 && refs.lyWin) {
             try {
                 var lys = s.lyrics || {};
-                refs.mirrorSettings.hidden = C.cfgGet("lyrics.mode", "probe") !== "mirror";
+                var mode = lys.mode || C.cfgGet("lyrics.mode", "probe");
+                var hint = mode === "direct" ? (lys.mirrorReason || "跟随前端播放进度。") :
+                    mode === "mirror" ? "使用静音时钟，失败时会额外加载原曲。" :
+                    mode === "off" ? "已关闭歌词同步。" : "只记录状态，不同步桌面歌词。";
+                if (refs.lyModeHint && refs.lyModeHint.textContent !== hint) refs.lyModeHint.textContent = hint;
+                refs.lyTest.hidden = refs.lyHealth.hidden = mode !== "direct" && mode !== "mirror";
+                refs.mirrorSettings.hidden = mode !== "mirror";
                 var clock = lys.clock || {};
                 var pinned = (lys.window || {}).pinned;
                 refs.pinButtons.forEach(function (button, index) {
                     button.setAttribute("aria-pressed", String(index === (pinned === true ? 1 : pinned === false ? 2 : 0)));
                 });
-                if (lys.mirrorReason) {
-                    refs.lyWin.textContent = "歌词窗口：" + lys.mirrorReason
-                        + (lys.mirroring ? (clock.enabled ? " · 静音时钟" : (clock.fallback ? " · 原曲镜像回退" : "")) : "")
-                        + (lys.lowQualityApplied ? "（低码率已生效）" : "");
-                }
+                var mirrorState = lys.mirroring ? (clock.enabled ?
+                    (clock.phase === "playing" ? "静音时钟同步中" : "正在准备静音时钟") : "原曲镜像中") :
+                    pinned === false ? "镜像已停止" : "等待桌面歌词";
+                if (refs.lyWin.textContent !== mirrorState) refs.lyWin.textContent = mirrorState;
             } catch (e) { /* ignore */ }
         }
         if (refs.page !== 2 || !refs.status) return;
@@ -632,12 +677,11 @@
             try {
                 var ds = C.diagStatus ? C.diagStatus() : {};
                 refs.diagInfo.textContent = "数据目录：" + (ds.dir || "未获取到宿主数据目录")
-                    + " · 自动落盘：" + (ds.enabled ? "已开启" : "关闭")
+                    + " · 自动保存：" + (ds.enabled ? "已开启" : "关闭")
                     + (ds.last && ds.last.error ? " · 最近写入：" + ds.last.error : "");
             } catch (e) { /* ignore */ }
         }
         var a = s.audio || {};
-        var rack = (a.rack || []).join(" → ");
         var ly = s.lyrics || {};
         var lh = ly.health || {};
         var lev = lh.nativeEvents || {};
@@ -662,16 +706,15 @@
                 + (clock.enabled && clock.seconds ? " · 时钟 " + clock.seconds + "s" : "")
                 + (ly.lowQualityApplied ? " · 低码率" : "");
         } else {
-            lyTxt = ly.mode || "probe";
+            lyTxt = ly.mode === "direct" ? "前端直驱 · " + ly.mirrorReason :
+                ly.mode === "off" ? "已关闭" : "仅记录状态";
         }
         var pairs = [
             ["插件版本", s.version],
             ["启用", s.enabled ? "是" : "否"],
-            ["播放路径", !s.enabled ? "插件已停用" : s.isDolbyAtm ? "杜比 / MP4 · 原生播放（EQ 不生效）"
-                : s.temporaryDisabled ? "原生回退（EQ 不生效）" : s.hasPlayer ? "前端播放" : "等待前端播放器"],
+            ["播放路径", route],
             ["当前曲目", (s.audioId && s.audioId[0]) || "-"],
             ["AudioContext", (a.contextState || "n/a") + (a.sampleRate ? " @" + a.sampleRate + "Hz" : "")],
-            ["信号链", rack || "(未建立)"],
             ["播放器", s.hasPlayer ? ("已挂载 readyState=" + s.readyState) : "无"],
             ["桌面歌词", lyTxt],
             [".ncm Worker", s.ncm && s.ncm.workerAvailable ? "可用" : (s.ncm && s.ncm.workerBroken ? "不可用（已降级）" : "未初始化")],
