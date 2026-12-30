@@ -16,7 +16,7 @@
     var D = g.FP3PeqDspCore;
     if (!D) throw new Error("peq-core.js requires peq-dsp-core.js");
 
-    var VERSION = "1.01";
+    var VERSION = "1.1.0";
     var STATE_KEY = "peq.v3.state";
     var LEGACY_STATE_KEY = "peq.state";
     var PRESET_KEY = "peq.presets";        // 0.1.2 的旧键：只读，用于迁移 & 回滚安全
@@ -24,7 +24,7 @@
     var PRESET_MIGRATED_KEY = "peq.presets.migrated";
     var FACTORY_REMOVED_KEY = "peq.presets.factoryRemoved";
 
-    var MAX_BANDS = 12;
+    var MAX_BANDS = 24;
 
     var DEFAULTS = {
         version: 3,
@@ -42,8 +42,8 @@
         ab: { A: null, B: null },
         presetName: "（未命名）",
         autoGain: false,        // 自动补偿输出增益（静态：按曲线峰值一次性让出余量）
-        // 4.0.0 输出级：真峰值软限幅。静态补偿管不住瞬态，限幅器兜底，
-        // 默认开启但只在超过 ceiling 时动作，正常音量下逐样本透明。
+        // 4.0.0 输出级：采样峰值软限幅。静态补偿管不住瞬态，限幅器兜底，
+        // 默认关闭，开启后只在超过 ceiling 时动作，正常音量下逐样本透明。
         limiter: {
             enabled: false,     // 默认关：先让用户自己确认听感，面板上可一键开
             ceilingDb: -1,      // 天花板（-12..0）
@@ -553,7 +553,7 @@
     /** 应用标准预设：频段 + preamp（→ outputGain） */
     function applyPreset(name) {
         var p = getPreset(name);
-        if (!p) return false;
+        if (!p || p.bands.length > MAX_BANDS) return false;
         applySnapshot({ bands: p.bands, outputGain: p.preamp });
         var s = getState();
         s.presetName = name;
@@ -581,6 +581,7 @@
         if (!r || !r.ok) return { ok: false, error: (r && r.error) || "无法识别该预设格式" };
 
         var preset = r.preset;
+        if (preset.bands.length > MAX_BANDS) return { ok: false, reason: "too-many-bands", error: "预设有 " + preset.bands.length + " 段，最多支持 " + MAX_BANDS + " 段。请精简后重试，原预设未改动。" };
         var base = String(opts.name || preset.name || "导入的预设").trim() || "导入的预设";
         var name = base;
         var renamed = false;

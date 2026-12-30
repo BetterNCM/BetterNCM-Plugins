@@ -177,7 +177,7 @@
             "            for (var m = 0; m < n; m++) { outL[m] *= gLin; if (outR) outR[m] *= gLin; }",
             "        }",
             "",
-            "        // ---- 4.0.0 输出级：真峰值限幅（含软削波兑底）----",
+            "        // ---- 4.0.0 输出级：采样峰值限幅（含软削波保护）----",
             "        var lim = this.limiter;",
             "        if (lim.enabled) {",
             "            var ceilLin = Math.pow(10, lim.ceilingDb / 20);",

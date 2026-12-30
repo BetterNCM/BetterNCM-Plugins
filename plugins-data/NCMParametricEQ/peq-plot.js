@@ -4,7 +4,7 @@
  *
  * 设计目标（对齐 Pro-Q 的观感，但不复制其资产）：
  *   - 深色玻璃底 + 细网格 + 频率/增益刻度；
- *   - 实时频谱（填充渐变 + 平滑峰值线）；
+ *   - 实时频谱（填充渐变 + 实时轮廓线）；
  *   - 每个频段一条淡色独立曲线，总曲线高亮描边 + 辉光；
  *   - 频段节点是实心圆 + 类型字形，选中时有白色描边与参数气泡；
  *   - 悬停十字线 + 右上角读数；
@@ -27,57 +27,56 @@
 
     var F_MIN = 20;
     var F_MAX = 20000;
-    var DB_MIN = -18;
-    var DB_MAX = 18;
+    var DB_MIN = -24;
+    var DB_MAX = 24;
     var LOG_F_MIN = Math.log(F_MIN) / Math.LN10;
     var LOG_F_MAX = Math.log(F_MAX) / Math.LN10;
 
     var CURVE_POINTS = 360;
-    var SPEC_BINS = 240;
+    var SPEC_BINS = 512;
 
-    // 频谱刻度：真 dBFS 窗口（和 EQ 增益的 ±18dB 是两个刻度的东西，别再混用）
+    // 频谱刻度：真 dBFS 窗口（和 EQ 增益的 ±24dB 是两个刻度的东西，别再混用）
     // 3.3.0：上沿从 -6 改成 0。满刻度音乐（母带 -0.1dBFS）在 -6 顶格会被削成一条平顶，
     // 观感就是「方块频谱」；0 dBFS 是数字音频的真实天花板，正常内容不会贴顶。
-    var SPEC_DB_MIN = -100;
+    var SPEC_DB_MIN = -90;
     var SPEC_DB_MAX = 0;
     var SPEC_FLOOR = -200;      // 「无信号」的存储值，远低于显示下沿
-    var SPEC_FALL_DB = 30;      // 峰值回落速度 dB/s
 
     // 绘图区内边距（给刻度留位置）
-    var PAD = { left: 34, right: 112, top: 16, bottom: 20 };
+    var PAD = { left: 34, right: 68, top: 42, bottom: 25 };
 
     var GRID_FREQS = [20, 30, 50, 70, 100, 200, 300, 500, 700, 1000, 2000, 3000, 5000, 7000, 10000, 20000];
     var LABEL_FREQS = { 20: "20", 50: "50", 100: "100", 200: "200", 500: "500", 1000: "1k", 2000: "2k", 5000: "5k", 10000: "10k", 20000: "20k" };
-    var GRID_DBS = [-18, -12, -6, -3, 0, 3, 6, 12, 18];
+    var GRID_DBS = [-24, -18, -12, -6, 0, 6, 12, 18, 24];
 
     var THEMES = {
         dark: {
-            bg0: "#0d1117", bg1: "#161d26",
+            bg0: "#0e1019", bg1: "#212435",
             grid: "rgba(148,163,184,0.07)", gridStrong: "rgba(148,163,184,0.13)",
-            zero: "rgba(148,163,184,0.25)", text: "rgba(226,232,240,0.55)", textStrong: "rgba(241,245,249,0.92)",
-            sum: "#60a5fa", sumFill: "rgba(96,165,250,0.14)", axis: "rgba(148,163,184,0.16)",
-            specFillTop: "rgba(96,165,250,0.30)", specFillMid: "rgba(96,165,250,0.12)", specFillBottom: "rgba(96,165,250,0.01)",
-            specFillSolid: "rgba(96,165,250,0.14)", specPeak: "rgba(96,165,250,0.34)", specTop: "rgba(96,165,250,0.85)",
+            zero: "rgba(148,163,184,0.25)", text: "rgba(226,232,240,0.76)", textStrong: "rgba(241,245,249,0.92)",
+            sum: "#ffe379", sumFill: "rgba(255,222,101,0.055)", axis: "rgba(148,163,184,0.16)",
+            specFillTop: "rgba(196,211,236,.53)", specFillMid: "rgba(160,184,217,.30)", specFillBottom: "rgba(141,163,200,.055)",
+            specFillSolid: "rgba(173,183,211,0.14)", specTop: "rgba(209,226,246,.9)",
             emptyLine: "rgba(148,163,184,0.35)", bypassFill: "rgba(148,163,184,0.08)",
-            curveGlow: "rgba(96,165,250,0.45)", bypassStroke: "rgba(148,163,184,0.45)",
+            curveGlow: "rgba(251,211,100,0.3)", bypassStroke: "rgba(148,163,184,0.45)",
             nodeDisabledFill: "rgba(71,85,105,0.95)", nodeSelectedStroke: "#f8fafc", nodeDisabledSlash: "rgba(226,232,240,0.55)",
             nodeLabelBg: "rgba(15,23,42,0.94)", nodeLabelText: "rgba(241,245,249,0.95)",
             hoverLine: "rgba(148,163,184,0.30)", hoverBg: "rgba(15,23,42,0.94)",
-            meterTrack: "rgba(148,163,184,0.12)", meterIn: "rgba(96,165,250,0.90)", meterOut: "rgba(52,211,153,0.92)"
+            meterTrack: "rgba(148,163,184,0.12)", meterIn: "rgba(173,183,211,0.90)", meterOut: "rgba(52,211,153,0.92)"
         },
         light: {
-            bg0: "#ffffff", bg1: "#f8fafc",
+            bg0: "#fcfcff", bg1: "#e8edf6",
             grid: "rgba(15,23,42,0.045)", gridStrong: "rgba(15,23,42,0.09)",
-            zero: "rgba(15,23,42,0.16)", text: "rgba(15,23,42,0.48)", textStrong: "rgba(15,23,42,0.86)",
-            sum: "#2563eb", sumFill: "rgba(37,99,235,0.10)", axis: "rgba(15,23,42,0.10)",
-            specFillTop: "rgba(37,99,235,0.22)", specFillMid: "rgba(37,99,235,0.09)", specFillBottom: "rgba(37,99,235,0.01)",
-            specFillSolid: "rgba(37,99,235,0.10)", specPeak: "rgba(37,99,235,0.28)", specTop: "rgba(37,99,235,0.72)",
+            zero: "rgba(15,23,42,0.16)", text: "rgba(15,23,42,0.70)", textStrong: "rgba(15,23,42,0.86)",
+            sum: "#4741a7", sumFill: "rgba(94,76,175,0.045)", axis: "rgba(15,23,42,0.10)",
+            specFillTop: "rgba(81,110,170,0.37)", specFillMid: "rgba(81,110,170,0.18)", specFillBottom: "rgba(81,110,170,0.01)",
+            specFillSolid: "rgba(81,110,170,0.10)", specTop: "rgba(81,110,170,0.72)",
             emptyLine: "rgba(15,23,42,0.22)", bypassFill: "rgba(15,23,42,0.04)",
-            curveGlow: "rgba(37,99,235,0.35)", bypassStroke: "rgba(15,23,42,0.28)",
+            curveGlow: "rgba(81,110,170,0.35)", bypassStroke: "rgba(15,23,42,0.28)",
             nodeDisabledFill: "rgba(226,232,240,0.90)", nodeSelectedStroke: "#0f172a", nodeDisabledSlash: "rgba(15,23,42,0.40)",
             nodeLabelBg: "rgba(255,255,255,0.96)", nodeLabelText: "rgba(15,23,42,0.90)",
             hoverLine: "rgba(15,23,42,0.16)", hoverBg: "rgba(255,255,255,0.94)",
-            meterTrack: "rgba(15,23,42,0.07)", meterIn: "rgba(37,99,235,0.85)", meterOut: "rgba(16,185,129,0.90)"
+            meterTrack: "rgba(15,23,42,0.07)", meterIn: "rgba(81,110,170,0.85)", meterOut: "rgba(16,185,129,0.90)"
         }
     };
     var C = THEMES.dark;
@@ -107,25 +106,29 @@
         this.curveOut = new Float32Array(CURVE_POINTS);
         this.bandOut = new Float32Array(CURVE_POINTS);
         // 频谱一律在 dB 域里存（真值，不做 8bit 量化）
+        this.preDb = new Float32Array(SPEC_BINS);
+        this.preDb.fill(SPEC_FLOOR);
         this.specDb = new Float32Array(SPEC_BINS);
-        this.specPeakDb = new Float32Array(SPEC_BINS);
-        this.specTargetDb = new Float32Array(SPEC_BINS);
         this.specDb.fill(SPEC_FLOOR);
-        this.specPeakDb.fill(SPEC_FLOOR);
-        this.specTargetDb.fill(SPEC_FLOOR);
         this.byteDb = new Float32Array(1024);
         // 每列的 FFT bin 窗口（分数位置）：窗口宽度 ≤1 bin 时插值取值，
         // 宽度 >1 bin 时取窗口内最大值 —— 这就是「常规频谱软件」的做法。
         this.binLo = new Float32Array(SPEC_BINS);
         this.binHi = new Float32Array(SPEC_BINS);
-        this.colRaw = new Float32Array(SPEC_BINS);
-        this.colAmp = new Float32Array(SPEC_BINS);
-        this.colSmooth = new Float32Array(SPEC_BINS);
         this.specY = new Float32Array(SPEC_BINS);
-        this.specPeakY = new Float32Array(SPEC_BINS);
+        this.postView = new Float32Array(SPEC_BINS);
+        this.preView = new Float32Array(SPEC_BINS);
+        this.weights = new Float32Array(SPEC_BINS);
+        this.power = new Float32Array(SPEC_BINS);
+        this.postView.fill(SPEC_DB_MIN);
+        this.preView.fill(SPEC_DB_MIN);
+        // Display compensation only. Both traces share the same reference.
+        for (var k = 0; k < SPEC_BINS; k++) {
+            var hz = F_MIN * Math.pow(F_MAX / F_MIN, (k + .5) / SPEC_BINS);
+            this.weights[k] = 4.5 * Math.log2(hz / 1000) + 7.5;
+        }
         this.lastBins = 0;
         this.lastSampleRate = 0;
-        this.lastFrameAt = 0;
         this.buildFreqTable();
     }
 
@@ -141,11 +144,7 @@
         C = THEMES[this.theme];
     };
 
-    // 对数频带 → FFT bin 的**分数位置**。
-    // 旧实现按 [i0,i1] 取区间最大值：对数低端一个 log bin 覆盖几十个 FFT bin（峰值被抬高且低端整片削顶），
-    // 高端又多个 log bin 落在同一个 FFT bin 上（相邻列取到同一个值 → 阶梯/方块感）。
-    // 现在改为「对数几何中心频率 → 分数 bin 位置 → 线性插值」，配合真 dB 数据，峰值是尖的。
-    // 每列对应一段对数频率区间 → 换成 FFT bin 的分数窗口 [lo, hi]
+    // 对数频带两端对应的 FFT bin 分数位置。
     Plot.prototype.buildBinTable = function (bins, sampleRate) {
         var nyq = (sampleRate || 48000) / 2;
         if (!(bins > 0) || !(nyq > 0)) return;
@@ -167,18 +166,7 @@
         this.lastSampleRate = sampleRate || 48000;
     };
 
-    function dbToAmp(db) {
-        if (!isFinite(db)) return 0;
-        if (db < -160) return 0;
-        return Math.pow(10, db / 20);
-    }
-
-    function ampToDb(amp) {
-        if (!(amp > 1e-10)) return SPEC_FLOOR;
-        return 20 * Math.log(amp) / Math.LN10;
-    }
-
-    // dB → 0..1（频谱自己的窗口，和 EQ 的 ±18dB 完全是两套刻度）
+    // dB → 0..1（频谱自己的窗口，和 EQ 的 ±24dB 完全是两套刻度）
     Plot.prototype.specNorm = function (db) {
         if (!isFinite(db)) db = SPEC_DB_MIN;
         var t = (db - SPEC_DB_MIN) / (SPEC_DB_MAX - SPEC_DB_MIN);
@@ -193,7 +181,8 @@
     Plot.prototype.ensureSize = function (force) {
         var c = this.canvas;
         if (!c) return false;
-        if (!force && !this.sizeDirty && this.ready) return true;
+        var dpr = Math.min(3, g.devicePixelRatio || 1);
+        if (!force && !this.sizeDirty && this.ready && this.dpr === dpr) return true;
 
         var rect = null;
         try {
@@ -209,15 +198,18 @@
             return false;
         }
 
-        var dpr = Math.min(2, g.devicePixelRatio || 1);
+        // Measure in layout coordinates even if a host scales the panel.
+        var displayW = w, displayH = h;
+        w = c.clientWidth || w;
+        h = c.clientHeight || h;
         this.w = w;
         this.h = h;
         this.dpr = dpr;
-        var pw = Math.round(w * dpr);
-        var ph = Math.round(h * dpr);
+        var pw = Math.round(displayW * dpr);
+        var ph = Math.round(displayH * dpr);
         if (c.width !== pw) c.width = pw;
         if (c.height !== ph) c.height = ph;
-        if (this.ctx && this.ctx.setTransform) this.ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+        if (this.ctx && this.ctx.setTransform) this.ctx.setTransform(pw / w, 0, 0, ph / h, 0, 0);
         this.ready = true;
         this.sizeDirty = false;
         return true;
@@ -251,7 +243,7 @@
 
     Plot.prototype.dbToY = function (db) {
         var r = this.plotRect();
-        var t = (db - DB_MIN) / (DB_MAX - DB_MIN);
+        var t = 0.5 + db / (2 * (this.range || DB_MAX));
         t = t < 0 ? 0 : (t > 1 ? 1 : t);
         return r.y + r.h - t * r.h;
     };
@@ -260,7 +252,7 @@
         var r = this.plotRect();
         var t = r.h > 0 ? 1 - (y - r.y) / r.h : 0.5;
         t = t < 0 ? 0 : (t > 1 ? 1 : t);
-        return DB_MIN + t * (DB_MAX - DB_MIN);
+        return (t * 2 - 1) * (this.range || DB_MAX);
     };
 
     // ------------------------------------------------------------------
@@ -294,9 +286,15 @@
      */
     function columnDb(arr, len, lo, hi) {
         if (!(len > 0)) return SPEC_FLOOR;
-        if (hi - lo < 1) return sampleDb(arr, len, (lo + hi) * 0.5);
-        var i0 = Math.floor(lo);
-        var i1 = Math.ceil(hi);
+        var i0 = Math.ceil(lo);
+        if (hi - lo < 1) {
+            // Preserve the exact magnitude of a local maximum even if the
+            // column centre falls between bins on the log axis.
+            if (i0 < hi && i0 > 0 && i0 + 1 < len && isFinite(arr[i0]) &&
+                arr[i0] > arr[i0 - 1] && arr[i0] > arr[i0 + 1]) return arr[i0];
+            return sampleDb(arr, len, (lo + hi) * 0.5);
+        }
+        var i1 = hi === len - 1 ? len - 1 : Math.ceil(hi) - 1;
         if (i0 < 0) i0 = 0;
         if (i1 > len - 1) i1 = len - 1;
         var mx = SPEC_FLOOR;
@@ -309,59 +307,14 @@
     }
 
     // 主入口：真 dB 数据（getFloatFrequencyData）
-    Plot.prototype.pushSpectrumDb = function (data, bins, sampleRate, decay) {
+    Plot.prototype.pushSpectrumDb = function (data, bins, sampleRate) {
         if (!data || !(bins > 0)) return;
         if (bins !== this.lastBins || sampleRate !== this.lastSampleRate) {
             this.buildBinTable(bins, sampleRate);
         }
-        var d = decay;
-        if (!(d > 0.2 && d < 1)) d = 0.9;
-
-        var now = Date.now();
-        var dt = this.lastFrameAt > 0 ? (now - this.lastFrameAt) / 1000 : 1 / 60;
-        if (!(dt > 0) || dt > 0.25) dt = 1 / 60;
-        this.lastFrameAt = now;
-        var fall = SPEC_FALL_DB * dt;
-
-        var atk = 0.7;
-        var rel = 0.05 + (1 - d) * 0.62;        // decay 越接近 1，回落越慢
-        var floorDb = SPEC_DB_MIN - 30;
-        var b;
-
-        // 1) 每列取原始 dB
-        var raw = this.colRaw;
-        for (b = 0; b < SPEC_BINS; b++) {
-            var v = columnDb(data, bins, this.binLo[b], this.binHi[b]);
-            if (!isFinite(v) || v < floorDb) v = floorDb;
-            raw[b] = v;
-        }
-
-        // 2) 横向平滑放在**线性幅度域**做：[1 2 4 2 1]/10。
-        //    如果在 dB 域平均，一个尖峰会被邻列的 -100dB 底噪拖低成一半高度，
-        //    看起来就是「峰被削平」；线性域平均只掉 3~6dB，符合真实分析仪的观感。
-        var amp = this.colAmp;
-        for (b = 0; b < SPEC_BINS; b++) amp[b] = dbToAmp(raw[b]);
-        var sm = this.colSmooth;
-        for (b = 0; b < SPEC_BINS; b++) {
-            var a0 = amp[b > 1 ? b - 2 : 0];
-            var a1 = amp[b > 0 ? b - 1 : 0];
-            var a2 = amp[b];
-            var a3 = amp[b < SPEC_BINS - 1 ? b + 1 : SPEC_BINS - 1];
-            var a4 = amp[b < SPEC_BINS - 2 ? b + 2 : SPEC_BINS - 1];
-            sm[b] = (a0 + a1 * 2 + a2 * 4 + a3 * 2 + a4) * 0.1;
-        }
-
-        // 3) 时间平滑（攻击快、释放按 decay），峰值包络独立按 dB/s 回落
-        for (b = 0; b < SPEC_BINS; b++) {
-            var target = ampToDb(sm[b]);
-            if (target < floorDb) target = floorDb;
-            this.specTargetDb[b] = target;
-            var cur = this.specDb[b];
-            this.specDb[b] = cur + (target - cur) * (target > cur ? atk : rel);
-            var hold = this.specPeakDb[b] - fall;
-            if (hold < target) hold = target;
-            if (hold < floorDb) hold = floorDb;
-            this.specPeakDb[b] = hold;
+        // Keep the measured values separate from the visual envelope.
+        for (var b = 0; b < SPEC_BINS; b++) {
+            this.specDb[b] = columnDb(data, bins, this.binLo[b], this.binHi[b]);
         }
     };
 
@@ -374,16 +327,14 @@
         var out = this.byteDb;
         var span = (max - min) / 255;
         for (var i = 0; i < bins; i++) out[i] = min + bytes[i] * span;
-        this.pushSpectrumDb(out.subarray(0, bins), bins, sampleRate, decay);
+        this.pushSpectrumDb(out.subarray(0, bins), bins, sampleRate);
     };
 
     Plot.prototype.resetSpectrum = function () {
         for (var i = 0; i < SPEC_BINS; i++) {
-            this.specDb[i] = SPEC_FLOOR;
-            this.specPeakDb[i] = SPEC_FLOOR;
-            this.specTargetDb[i] = SPEC_FLOOR;
+            this.specDb[i] = this.preDb[i] = SPEC_FLOOR;
+            this.postView[i] = this.preView[i] = SPEC_DB_MIN;
         }
-        this.lastFrameAt = 0;
     };
 
     // ------------------------------------------------------------------
@@ -416,6 +367,7 @@
             var f = GRID_FREQS[i];
             var x = Math.round(this.freqToX(f)) + 0.5;
             var labelled = LABEL_FREQS[f];
+            if (r.w < 375 && (f === 50 || f === 200 || f === 2000 || f === 10000)) labelled = null;
             ctx.strokeStyle = labelled ? C.gridStrong : C.grid;
             ctx.beginPath();
             ctx.moveTo(x, r.y);
@@ -423,21 +375,21 @@
             ctx.stroke();
             if (labelled) {
                 ctx.fillStyle = C.text;
-                ctx.textAlign = "center";
+                ctx.textAlign = f === 20000 ? "right" : "center";
                 ctx.fillText(labelled, x, r.y + r.h + 13);
             }
         }
 
         // 横向 dB 线
         for (i = 0; i < GRID_DBS.length; i++) {
-            var db = GRID_DBS[i];
+            var db = GRID_DBS[i] * (this.range || DB_MAX) / DB_MAX;
             var y = Math.round(this.dbToY(db)) + 0.5;
             ctx.strokeStyle = db === 0 ? C.zero : (db % 6 === 0 ? C.gridStrong : C.grid);
             ctx.beginPath();
             ctx.moveTo(r.x, y);
             ctx.lineTo(r.x + r.w, y);
             ctx.stroke();
-            if (db % 6 === 0 || db === 0) {
+            if (r.h >= 220 || i % 2 === 0) {
                 ctx.fillStyle = C.text;
                 ctx.textAlign = "right";
                 ctx.fillText((db > 0 ? "+" : "") + db, r.x - 7, y + 3.5);
@@ -449,25 +401,59 @@
         ctx.strokeRect(r.x + 0.5, r.y + 0.5, r.w - 1, r.h - 1);
     };
 
-    // 用二次曲线做中点平滑：相邻顶点间插一个控制点，
-    // 比直接 lineTo 更接近「分析仪」的观感，同时不会把尖峰抹平成一个平台。
-    // skipMove=true 时**不**自己 moveTo：调用方已经把当前点放在 (x0, ys[0]) 上，
-    // 再 moveTo 一次会把填充路径切成两个子路径 —— 填充结果变成
-    // 「频谱曲线 + 右下角连一条斜线」的楔形，看起来就是一道斜着的蓝色渐变（4.1.0 修复）。
-    function traceSmooth(ctx, ys, x0, dx, n, skipMove) {
-        if (n <= 1) return;
+    // Smooth the measured energy over a narrow log-frequency neighbourhood.
+    // The response is based on elapsed time, independent of the monitor refresh rate.
+    Plot.prototype.updateEnvelope = function (raw, view, elapsed) {
+        var dt = Math.max(1, Math.min(120, elapsed || 16.67));
+        var rise = 1 - Math.exp(-dt / 16), fall = 1 - Math.exp(-dt / 112);
+        var power = this.power, end = SPEC_BINS - 1;
+        var i, j;
+        for (i = 0; i <= end; i++) power[i] = Math.pow(10, Math.max(-150, raw[i]) / 10);
+        for (i = 0; i <= end; i++) {
+            var sum = power[i] * 5;
+            for (j = 1; j <= 4; j++) {
+                sum += (5 - j) * (power[Math.max(0, i - j)] + power[Math.min(end, i + j)]);
+            }
+            var level = 10 * Math.log10(sum / 25) + this.weights[i];
+            var target = Math.max(SPEC_DB_MIN, Math.min(SPEC_DB_MAX, level));
+            var delta = target - view[i];
+            // Fast attack, controlled decay with no separate peak-hold trace.
+            view[i] += delta > 0 ? delta * rise : Math.max(delta * fall, -dt * .059);
+        }
+    };
+
+    function traceSpectrum(ctx, ys, x0, dx, n, skipMove) {
         if (!skipMove) ctx.moveTo(x0, ys[0]);
         for (var i = 1; i < n - 1; i++) {
-            var cx = x0 + i * dx;
-            var cy = ys[i];
-            var mx = x0 + (i + 0.5) * dx;
-            var my = (ys[i] + ys[i + 1]) * 0.5;
-            ctx.quadraticCurveTo(cx, cy, mx, my);
+            ctx.quadraticCurveTo(x0 + i * dx, ys[i], x0 + (i + .5) * dx, (ys[i] + ys[i + 1]) * .5);
         }
         ctx.lineTo(x0 + (n - 1) * dx, ys[n - 1]);
     }
 
-    /** 频谱：真 dB 数据 → 自己的 dBFS 刻度 → 平滑路径（峰值是尖的，不会削顶成方块） */
+    Plot.prototype.paintInput = function (data, fs, elapsed) {
+        if (data && (this.lastBins !== data.length || this.lastSampleRate !== fs)) this.buildBinTable(data.length, fs);
+        var r = this.plotRect(), ctx = this.ctx, i;
+        if (data) {
+            for (i = 0; i < SPEC_BINS; i++) {
+                this.preDb[i] = columnDb(data, data.length, this.binLo[i], this.binHi[i]);
+            }
+            this.updateEnvelope(this.preDb, this.preView, elapsed);
+        }
+        for (i = 0; i < SPEC_BINS; i++) this.specY[i] = r.y + r.h * (1 - this.specNorm(this.preView[i]));
+        ctx.save();
+        ctx.strokeStyle = C === THEMES.dark ? "rgba(249,186,128,.84)" : "rgba(179,94,27,.85)";
+        ctx.lineWidth = 1.15;
+        ctx.beginPath();
+        traceSpectrum(ctx, this.specY, r.x, r.w / (SPEC_BINS - 1), SPEC_BINS);
+        ctx.stroke();
+        ctx.lineTo(r.x + r.w, r.y + r.h);
+        ctx.lineTo(r.x, r.y + r.h);
+        ctx.closePath();
+        ctx.fillStyle = C === THEMES.dark ? "rgba(237,167,110,.095)" : "rgba(204,123,52,.10)";
+        ctx.fill();
+        ctx.restore();
+    };
+
     Plot.prototype.paintSpectrum = function (scale) {
         if (!this.ctx) return;
         var r = this.plotRect();
@@ -481,19 +467,17 @@
         var dx = r.w / (n - 1);
         var baseY = r.y + r.h;
         var yv = this.specY;
-        var yp = this.specPeakY;
         for (i = 0; i < n; i++) {
-            yv[i] = baseY - this.specNorm(this.specDb[i]) * amp * r.h;
-            yp[i] = baseY - this.specNorm(this.specPeakDb[i]) * amp * r.h;
+            yv[i] = baseY - this.specNorm(this.postView[i]) * amp * r.h;
         }
 
         // 填充：越靠上越亮，底部收进背景，像常见的分析仪那样「有体量但不糊」
-        // 4.1.0：traceSmooth 传 skipMove=true，否则填充路径被 moveTo 断开，
+        // 4.1.0：traceSpectrum 传 skipMove=true，否则填充路径被 moveTo 断开，
         // 结果是一个「曲线 + 右下角斜线」的楔形（用户看到的斜向蓝色渐变）。
         ctx.beginPath();
         ctx.moveTo(r.x, baseY);
         ctx.lineTo(r.x, yv[0]);
-        traceSmooth(ctx, yv, r.x, dx, n, true);
+        traceSpectrum(ctx, yv, r.x, dx, n, true);
         ctx.lineTo(r.x + r.w, baseY);
         ctx.closePath();
         var grad = ctx.createLinearGradient ? ctx.createLinearGradient(0, r.y, 0, baseY) : null;
@@ -507,22 +491,14 @@
         }
         ctx.fill();
 
-        // 峰值包络：极细的一条，重点是让「刚刚响过的位置」留一点痕迹
         ctx.beginPath();
-        traceSmooth(ctx, yp, r.x, dx, n);
-        ctx.strokeStyle = C.specPeak;
-        ctx.lineWidth = 1;
-        ctx.stroke();
-
-        // 顶部轮廓线：频谱的「皮肤」，没有它整体会糊成一团
-        ctx.beginPath();
-        traceSmooth(ctx, yv, r.x, dx, n);
+        traceSpectrum(ctx, yv, r.x, dx, n);
         ctx.strokeStyle = C.specTop;
         ctx.lineWidth = 1.3;
         ctx.stroke();
 
         // 3.3.0：图内文字标签全部去掉。
-        // 刻度已经在左侧 dB 轴和「±18dB 是 EQ、dBFS 是频谱」的文档里讲清楚了，
+        // 刻度已经在左侧 dB 轴和「±24dB 是 EQ、dBFS 是频谱」的文档里讲清楚了，
         // 画在画布左上角只会挡住低频区，而且让画面看起来像调试版。
     };
 
@@ -543,12 +519,22 @@
             if (bands[k] && bands[k].enabled !== false) active.push(bands[k]);
         }
 
+        // Static response is independent of the FFT and viewport. Cache each band.
+        var cache = this.responses || (this.responses = []);
+        cache.length = active.length;
+        this.curveOut.fill(0);
         // 每段一条淡曲线
         ctx.lineWidth = 1;
         for (k = 0; k < active.length; k++) {
             var band = active[k];
-            var color = (g.FP3PeqCore && g.FP3PeqCore.colorOf) ? g.FP3PeqCore.colorOf(band, k) : "#7aa2ff";
-            D.magnitudeDb([band], fs, this.curveFreqs, this.bandOut);
+            var color = (g.FP3PeqCore && g.FP3PeqCore.colorOf) ? g.FP3PeqCore.colorOf(band, bands.indexOf(band)) : "#7aa2ff";
+            var key = [fs, band.type, band.freq, band.gain, band.q, band.slope].join("|");
+            if (!cache[k] || cache[k].key !== key) {
+                var buf = cache[k] && cache[k].buf;
+                cache[k] = { key: key, buf: D.magnitudeDb([band], fs, this.curveFreqs, buf) };
+            }
+            this.bandOut = cache[k].buf;
+            for (i = 0; i < n; i++) this.curveOut[i] += this.bandOut[i];
             ctx.strokeStyle = hexToRgba(color, band.id === selected ? 0.55 : 0.22);
             ctx.beginPath();
             for (i = 0; i < n; i++) {
@@ -558,6 +544,13 @@
                 else ctx.lineTo(x, y);
             }
             ctx.stroke();
+            if (!bypass) {
+                ctx.lineTo(r.x + r.w, this.dbToY(0));
+                ctx.lineTo(r.x, this.dbToY(0));
+                ctx.closePath();
+                ctx.fillStyle = hexToRgba(color, band.id === selected ? 0.28 : 0.16);
+                ctx.fill();
+            }
         }
 
         // 总曲线
@@ -573,7 +566,7 @@
             return;
         }
 
-        D.magnitudeDb(active, fs, this.curveFreqs, this.curveOut);
+        if (bypass) this.curveOut.fill(0);
 
         // 填充（曲线与 0dB 之间）
         var zeroY = this.dbToY(0);
@@ -669,10 +662,10 @@
     }
 
     /** 频段节点 */
-    Plot.prototype.paintNodes = function (bands, selected, bypass) {
+    Plot.prototype.paintNodes = function (bands, selected, bypass, hideLabel) {
         var ctx = this.ctx;
         if (!ctx || !bands) return;
-        var i;
+        var i, active = null;
         for (i = 0; i < bands.length; i++) {
             var b = bands[i];
             if (!b) continue;
@@ -681,7 +674,7 @@
             var y = this.dbToY(b.type === "lowpass" || b.type === "highpass" ? 0 : b.gain);
             var isSel = b.id === selected;
             var enabled = b.enabled !== false;
-            var R = isSel ? 9 : 7;
+            var R = isSel ? 8 : 6;
 
             // 光晕
             if (isSel && ctx.shadowBlur !== undefined) {
@@ -711,30 +704,57 @@
                 ctx.stroke();
             }
 
-            // 选中气泡
-            if (isSel) this.paintNodeLabel(b, x, y, color, bypass);
+            if (isSel && !hideLabel) active = { b: b, x: x, y: y, color: color };
         }
+        // Draw last so that adjacent nodes cannot overwrite the readout.
+        if (active) this.paintNodeLabel(active.b, active.x, active.y, active.color, bands);
     };
 
-    Plot.prototype.paintNodeLabel = function (b, x, y, color) {
+    Plot.prototype.paintNodeLabel = function (b, x, y, color, bands) {
         var ctx = this.ctx;
         if (!ctx || !ctx.measureText) return;
         var cut = (b.type === "lowpass" || b.type === "highpass");
         var txt = typeName(b.type) + "  " + fmtFreq(b.freq) + "  " +
-            (cut ? ("斜率 " + (b.slope || 12) + " dB/oct") : fmtDb(b.gain)) + "  Q " + fmtQ(b.q);
-        var tw = (ctx.measureText(txt).width || 100) + 16;
-        var th = 20;
-        var bx = Math.min(this.w - tw - 4, Math.max(4, x - tw / 2));
-        var by = y - 34;
-        if (by < 2) by = y + 16;
+            (cut ? ((b.slope || 12) + " dB/oct") : ((b.type === "notch" || b.type === "bandpass" ? "" : fmtDb(b.gain)) + "  Q " + fmtQ(b.q)));
+        ctx.font = "12px Segoe UI, Microsoft YaHei, sans-serif";
+        var tw = (ctx.measureText(txt).width || 100) + 18;
+        var th = 24;
+        var rect = this.plotRect();
+        var bx = Math.max(3, Math.min(rect.x + rect.w - tw - 3, x - tw / 2));
+        var by = y - 40;
+        var positions = [by, y + 16, y - 69, y + 45];
+        var best = Infinity;
+        for (var p = 0; p < positions.length; p++) {
+            var yy = positions[p], penalty = p * 0.1;
+            if (yy < rect.y - 3 || yy + th > rect.y + rect.h + 3) continue;
+            for (var i = 0; bands && i < bands.length; i++) {
+                var n = bands[i];
+                if (!n || n === b) continue;
+                var nx = this.freqToX(n.freq), ny = this.dbToY(n.type === "lowpass" || n.type === "highpass" ? 0 : n.gain);
+                if (nx > bx - 9 && nx < bx + tw + 9 && ny > yy - 9 && ny < yy + th + 9) penalty++;
+            }
+            if (penalty < best) { by = yy; best = penalty; }
+            if (!penalty) break;
+        }
         ctx.fillStyle = C.nodeLabelBg;
-        ctx.fillRect(bx, by, tw, th);
-        ctx.strokeStyle = hexToRgba(color, 0.7);
+        ctx.beginPath();
+        ctx.moveTo(bx + 6, by);
+        ctx.lineTo(bx + tw - 6, by);
+        ctx.quadraticCurveTo(bx + tw, by, bx + tw, by + 6);
+        ctx.lineTo(bx + tw, by + th - 6);
+        ctx.quadraticCurveTo(bx + tw, by + th, bx + tw - 6, by + th);
+        ctx.lineTo(bx + 6, by + th);
+        ctx.quadraticCurveTo(bx, by + th, bx, by + th - 6);
+        ctx.lineTo(bx, by + 6);
+        ctx.quadraticCurveTo(bx, by, bx + 6, by);
+        ctx.closePath();
+        ctx.fill();
+        ctx.strokeStyle = hexToRgba(color, 0.75);
         ctx.lineWidth = 1;
-        ctx.strokeRect(bx + 0.5, by + 0.5, tw - 1, th - 1);
+        ctx.stroke();
         ctx.fillStyle = C.nodeLabelText;
         ctx.textAlign = "left";
-        ctx.fillText(txt, bx + 8, by + 14);
+        ctx.fillText(txt, bx + 9, by + 16);
     };
 
     /** 右侧输入/输出电平条 */
@@ -789,7 +809,7 @@
      * 画一帧。
      * opts: { bands, selected, sampleRate,
      *         spectrumDb | spectrumBytes, bins, spectrumMinDb, spectrumMaxDb,
-     *         spectrumSmoothing, decay,
+     *         hideLabel,
      *         inPeak, outPeak, bypass, showSpectrum, spectrumScale, hover }
      * spectrumDb 优先（真 dB，无 8bit 量化）；只有一份 byte 数据时才走 spectrumBytes。
      */
@@ -805,16 +825,23 @@
         var showSpec = opts.showSpectrum !== false;
         if (showSpec) {
             if (opts.spectrumDb) {
-                this.pushSpectrumDb(opts.spectrumDb, opts.bins || 1024, opts.sampleRate, opts.decay);
+                this.pushSpectrumDb(opts.spectrumDb, opts.bins || opts.spectrumDb.length, opts.sampleRate);
             } else if (opts.spectrumBytes) {
                 this.pushSpectrum(opts.spectrumBytes, opts.bins || 1024, opts.sampleRate, opts.decay,
                     opts.spectrumMinDb, opts.spectrumMaxDb);
             }
+            var now = opts.time == null ? Date.now() : opts.time;
+            var dt = this.frameTime == null ? 16.67 : now - this.frameTime;
+            this.frameTime = now;
+            if (opts.spectrumDb || opts.spectrumBytes) this.updateEnvelope(this.specDb, this.postView, dt);
+            if (opts.showInput && (opts.inputDb || opts.frozen)) this.paintInput(opts.inputDb, opts.sampleRate, dt);
             this.paintSpectrum(opts.spectrumScale == null ? 1 : opts.spectrumScale);
         }
+        ctx.font = "11px Segoe UI, Microsoft YaHei, sans-serif";
         this.paintGrid();
+        ctx.font = "12px Segoe UI, Microsoft YaHei, sans-serif";
         this.paintCurves(opts.bands || [], opts.selected, opts.sampleRate, !!opts.bypass);
-        this.paintNodes(opts.bands || [], opts.selected, !!opts.bypass);
+        this.paintNodes(opts.bands || [], opts.selected, !!opts.bypass, opts.hideLabel);
         if (!opts.externalMeters) this.paintMeters(opts.inPeak, opts.outPeak);
         this.paintHover(this.hover);
         return true;

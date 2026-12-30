@@ -18,12 +18,13 @@
 (function (g) {
     "use strict";
 
-    var VERSION = "2.0.0";
+    var VERSION = "2.0.1";
 
     var EVENTS = {
         HOST_CHANGED: "fpbus:hostChanged",
         SLOTS_CHANGED: "fpbus:slotsChanged",
         TRACK: "fpbus:track",
+        SEEKED: "fpbus:seeked",
         PLAY_STATE: "fpbus:playState",
         GRAPH_ATTACHED: "fpbus:graphAttached",
         GRAPH_DETACHED: "fpbus:graphDetached",
@@ -43,23 +44,26 @@
     }
 
     var prev = g.FPAudioBus;
-    if (prev && typeof prev.version === "string" && vcmp(prev.version, VERSION) >= 0 && typeof prev.registerSlot === "function") {
-        // 已有同版本或更新的实现，直接复用（保持既有注册表不丢失）
+    if (prev && typeof prev.version === "string" && vcmp(prev.version, "2.0.0") >= 0 && typeof prev.registerSlot === "function") {
+        // 旧插件可能持有 v2 的引用与注销函数，不能把同一页面拆成两条总线。
         return;
     }
 
     // 接管旧实例时保留其已注册内容（仅当结构可读）
-    var inheritedSlots = {};
-    var inheritedListeners = {};
+    var inheritedSlots = Object.create(null);
+    var inheritedListeners = Object.create(null);
     try {
         if (prev && prev.__isFpBus) {
             var os = prev.getSlots ? prev.getSlots() : [];
             for (var si = 0; si < os.length; si++) inheritedSlots[os[si].id] = os[si];
-            if (prev.__listeners) inheritedListeners = prev.__listeners;
+            if (prev.__listeners) Object.keys(prev.__listeners).forEach(function (key) {
+                inheritedListeners[key] = prev.__listeners[key];
+            });
         }
     } catch (e) { /* ignore */ }
 
     var slots = inheritedSlots;
+    var registrations = Object.create(null);
     var listeners = inheritedListeners;
     var host = null;
     var stats = { emits: 0, slotErrors: 0, lastError: null, installedAt: Date.now() };
@@ -154,25 +158,32 @@
      *   }
      */
     function registerSlot(slot) {
-        if (!slot || typeof slot.id !== "string" || typeof slot.wire !== "function") {
+        if (!slot || typeof slot.id !== "string" || !slot.id.trim() || typeof slot.wire !== "function") {
             emit(EVENTS.ERROR, { where: "registerSlot", error: "invalid slot" });
             return function () { };
         }
-        slot.priority = typeof slot.priority === "number" ? slot.priority : 100;
-        slots[slot.id] = slot;
+        var id = slot.id, previous = slots[id], ticket = {};
+        registrations[id] = ticket;
+        slots[id] = slot;
+        if (previous && previous !== slot && typeof previous.unwire === "function") {
+            try { previous.unwire(); } catch (e) { stats.lastError = safeErr(e); }
+        }
         emit(EVENTS.SLOTS_CHANGED, getSlots());
         if (host) { try { host.rewire(); } catch (e) { stats.lastError = safeErr(e); } }
-        return function () { unregisterSlot(slot.id); };
+        return function () { if (registrations[id] === ticket) unregisterSlot(id); };
     }
 
     function unregisterSlot(id) {
         if (!slots[id]) return;
         var s = slots[id];
+        delete registrations[id];
         delete slots[id];
         try { if (typeof s.unwire === "function") s.unwire(); } catch (e) { /* ignore */ }
         emit(EVENTS.SLOTS_CHANGED, getSlots());
         if (host) { try { host.rewire(); } catch (e) { stats.lastError = safeErr(e); } }
     }
+
+    function priority(s) { return typeof s.priority === "number" && isFinite(s.priority) ? s.priority : 100; }
 
     function getSlots() {
         var out = [];
@@ -180,7 +191,7 @@
             if (Object.prototype.hasOwnProperty.call(slots, k)) out.push(slots[k]);
         }
         out.sort(function (a, b) {
-            return (a.priority || 100) - (b.priority || 100);
+            return priority(a) - priority(b);
         });
         return out;
     }
@@ -202,7 +213,7 @@
             hasHost: !!host,
             hostId: host ? host.id : null,
             slots: getSlots().map(function (s) {
-                return { id: s.id, priority: s.priority, version: s.version || null };
+                return { id: s.id, priority: priority(s), version: s.version || null };
             }),
             listenerCounts: (function () {
                 var o = {};
