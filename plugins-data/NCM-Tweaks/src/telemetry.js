@@ -114,9 +114,11 @@
             var raw = extractUrl(url);
             if (!isEnabled() || !isBlockedBeaconUrl(raw)) return open.apply(this, arguments);
 
+            var parsed = parseUrl(raw);
+            var resolved = parsed ? parsed.href : raw;
             // Reusing a real request for a blocked URL must cancel its pending network activity.
             abort.call(this);
-            blocked.set(this, { url: raw, async: arguments.length < 3 || asyncFlag !== false });
+            blocked.set(this, { url: resolved, async: arguments.length < 3 || asyncFlag !== false });
             expose(this, "readyState", 1);
             this.dispatchEvent(new Event("readystatechange"));
         };
@@ -161,11 +163,15 @@
     }
 
     function install() {
-        // Take over script URL matching inside the early <head> hook when present.
+        // Take over script URL matching and block recording inside the early <head> hook when present.
         root.__ncmTweaksMatchScript = isBlockedScriptUrl;
+        root.__ncmTweaksRecordBlock = recordBlock;
         if (!root.__ncmTweaksEarlyHook) {
-            interceptNodeInsert(Node.prototype, "appendChild");
-            interceptNodeInsert(Node.prototype, "insertBefore");
+            [root.HTMLHeadElement, root.HTMLBodyElement, root.HTMLHtmlElement].forEach(function (Ctor) {
+                if (!Ctor || !Ctor.prototype) return;
+                interceptNodeInsert(Ctor.prototype, "appendChild");
+                interceptNodeInsert(Ctor.prototype, "insertBefore");
+            });
         }
 
         if (navigator && typeof navigator.sendBeacon === "function") {

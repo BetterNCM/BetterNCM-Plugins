@@ -13,20 +13,22 @@
     telemetry.install();
     settings.syncNative();
 
+    var bootInit = root.__ncmTweaksBoot || {};
     var api = {
         version: settings.version,
         _hijackMain: false,
         _hijackMini: false,
-        _cashierBlocked: 0,
-        _sendVipBlocked: 0,
-        _appLogSuppressed: 0,
-        _statisBlocked: 0,
-        _apiBlocked: 0,
+        _cashierBlocked: bootInit._cashierBlocked || 0,
+        _sendVipBlocked: bootInit._sendVipBlocked || 0,
+        _appLogSuppressed: bootInit._appLogSuppressed || 0,
+        _statisBlocked: bootInit._statisBlocked || 0,
+        _apiBlocked: bootInit._apiBlocked || 0,
         _pmLazy: false,
         _pmHydrated: false,
         settings: settings.get,
         update: settings.update,
         onChange: settings.onChange,
+        nativeStatus: settings.nativeStatus,
         debug: function () {
             var native = settings.nativeStatus();
             var boot = root.__ncmTweaksBoot || {};
@@ -57,6 +59,7 @@
         "fixLyricTiming",
         "blockTelemetry",
         "blockPromoPopups",
+        "blockPushToasts",
         "optimizePerf",
         "optimizeStorage",
         "hideHomeBanners",
@@ -69,7 +72,7 @@
             api[key] = s[key];
             if (early) early[key] = s[key];
         });
-        api.hideFollowRedDot = s.cleanSidebar && s.hideSidebarFollowing;
+        api.hideFollowRedDot = s.cleanSidebar && (s.hideSidebarFollowing || s.hideSidebarRedDots);
         if (early) early.hideFollowRedDot = api.hideFollowRedDot;
         root.__ncmTweaksBlockTelemetry = s.blockTelemetry;
     }
@@ -88,24 +91,39 @@
             inj.__ntLazyWrapped = true;
             var origGet = inj._getConfigElement;
             var placeholder = null;
+            var realEl = null;
             var mounted = false;
             var observer = null;
+            var mountObserver = null;
 
-            function hydrate() {
-                if (mounted) return;
-                mounted = true;
-                api._pmHydrated = true;
+            function stopObservers() {
                 if (observer) {
                     observer.disconnect();
                     observer = null;
                 }
+                if (mountObserver) {
+                    mountObserver.disconnect();
+                    mountObserver = null;
+                }
                 document.removeEventListener("click", onManagerClick, true);
-                var real = origGet.call(inj);
-                if (real && placeholder && real !== placeholder && placeholder.parentNode) {
-                    placeholder.parentNode.replaceChild(real, placeholder);
+            }
+
+            function hydrate() {
+                if (mounted) return realEl;
+                mounted = true;
+                api._pmHydrated = true;
+                stopObservers();
+                realEl = origGet.call(inj);
+                if (realEl && placeholder && realEl !== placeholder) {
+                    if (placeholder.parentNode) {
+                        placeholder.parentNode.replaceChild(realEl, placeholder);
+                    }
+                    if (inj.configViewElement === placeholder) {
+                        inj.configViewElement = realEl;
+                    }
                 }
                 placeholder = null;
-                return real;
+                return realEl;
             }
 
             function onManagerClick(e) {
@@ -115,7 +133,11 @@
             }
 
             function watchManager(mgr) {
-                if (mounted || !mgr) return;
+                if (mounted || !mgr || observer) return;
+                if (mountObserver) {
+                    mountObserver.disconnect();
+                    mountObserver = null;
+                }
                 if (mgr.classList.contains("ncmm-show")) return hydrate();
                 observer = new MutationObserver(function () {
                     if (mgr.classList.contains("ncmm-show")) hydrate();
@@ -124,7 +146,7 @@
             }
 
             inj._getConfigElement = function () {
-                if (mounted) return origGet.call(this);
+                if (mounted) return realEl;
                 var mgr = document.querySelector("section.better-ncm-manager");
                 if (!api.optimizePerf || (mgr && mgr.classList.contains("ncmm-show"))) {
                     return hydrate();
@@ -138,9 +160,14 @@
                     } else {
                         // BetterNCM may request the panel before inserting the manager.
                         document.addEventListener("click", onManagerClick, true);
-                        requestAnimationFrame(function () {
-                            watchManager(document.querySelector("section.better-ncm-manager"));
-                        });
+                        var container = document.body || document.documentElement;
+                        if (container) {
+                            mountObserver = new MutationObserver(function () {
+                                var found = document.querySelector("section.better-ncm-manager");
+                                if (found) watchManager(found);
+                            });
+                            mountObserver.observe(container, { childList: true, subtree: true });
+                        }
                     }
                 }
                 return placeholder;

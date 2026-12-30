@@ -37,6 +37,16 @@
     font-weight: 600;
     line-height: 24px;
 }
+.ncm-tweaks-config .nt-warn {
+    padding: 10px 14px;
+    border: 1px solid var(--nt-accent);
+    border-radius: 12px;
+    background: var(--nt-accent-soft);
+    color: var(--nt-ink);
+    font-size: 12.5px;
+    line-height: 18px;
+}
+.ncm-tweaks-config .nt-warn[hidden] { display: none; }
 .ncm-tweaks-config .nt-lang {
     display: inline-flex;
     padding: 2px;
@@ -345,6 +355,11 @@
         background: Highlight;
         color: HighlightText;
     }
+    .ncm-tweaks-config .nt-warn {
+        border-color: Highlight;
+        background: Canvas;
+        color: CanvasText;
+    }
     .ncm-tweaks-config .nt-thumb::before { display: none; }
     .ncm-tweaks-config input:focus-visible + .nt-track,
     .ncm-tweaks-config .nt-chip:focus-visible,
@@ -361,14 +376,14 @@
             secPerformance: "Performance",
             secPlayback: "Playback & network",
             secSidebar: "Sidebar",
-            blockTelemetry: ["Block telemetry", "Blocks trackers, BI/Dawn, ad metrics, and APM (full effect on restart)."],
-            blockPromoPopups: ["Block promo popups", "Stops VIP popups, ad SDK, auto-cashier, and 360 promos; manual checkout works."],
+            blockTelemetry: ["Block telemetry", "Blocks trackers, usage logs, ad metrics, perf reports, and cleans share links (full effect on restart)."],
+            blockPromoPopups: ["Block promo popups", "Stops VIP/ad popups, auto-renewal prompts, and 360 promos; manual checkout works (full effect on restart)."],
             blockPushToasts: ["Block desktop push toasts", "Drops daily song, immersive, and feature toasts; keeps Listen Together."],
             disableBarBlur: ["Remove Now Playing bar flash", "Disables Now Playing bar blur to stop flicker."],
-            hideHomeBanners: ["Hide Home promo banners", "Hides Featured Events banners on Home (turning off reloads on revisit)."],
+            hideHomeBanners: ["Hide Home & Choice banners", "Hides promo banners on Home and Choice (revisit page after toggling)."],
             hidePetIcon: ["Hide Pet icon", "Hides the desktop pet button in the header (turning off needs restart)."],
-            optimizePerf: ["Reduce CPU & idle wakeups", "Pauses idle animations, strips flat blurs, mutes debug logs, restores occlusion (partly on restart)."],
-            optimizeStorage: ["Optimize cache & database", "Switches webdb.dat cache DB to WAL (synchronous=NORMAL) and caps request cache; disable and restart to revert."],
+            optimizePerf: ["Reduce CPU & render overhead", "Pauses idle animations, cuts scroll and tab-switch lag, mutes routine logs, throttles hidden windows (partly on restart)."],
+            optimizeStorage: ["Optimize cache & database", "Sets only webdb.dat to WAL (synchronous=NORMAL) and caps request cache (DB mode switches/reverts on restart)."],
             fixLyricTiming: ["Fix lyric timing", "Syncs lyrics on play, seek, and app reopen."],
             blockP2P: ["Disable P2P upload", "Skips Xunlei P2P proxy to stream direct (on restart)."],
             cleanSidebar: ["Clean up sidebar", "Hides selected sidebar tabs and red notification dots."],
@@ -376,6 +391,7 @@
             hideSidebarFollowing: "Following",
             hideSidebarRoam: "Roam",
             hideSidebarRedDots: "Red dots",
+            unsupportedNotice: "This NetEase Cloud Music build is not supported yet. Native patches and hijacks are disabled automatically (UI tweaks and web-layer filters still apply).",
             linkSource: "GitHub",
             linkIssues: "Report an issue"
         },
@@ -387,14 +403,14 @@
             secPerformance: "性能优化",
             secPlayback: "播放与网络",
             secSidebar: "侧边栏",
-            blockTelemetry: ["拦截遥测上报", "阻止网页追踪、使用统计、广告埋点与性能上报（重启后完全生效）。"],
-            blockPromoPopups: ["拦截推广弹窗", "屏蔽 VIP 弹窗、广告、自动续费页与 360 推广，不影响手动开通。"],
-            blockPushToasts: ["拦截桌面推荐通知", "屏蔽日推、功能与活动推荐通知，保留「一起听」邀请。"],
+            blockTelemetry: ["拦截遥测上报", "阻止网页追踪、使用统计、广告埋点与性能上报，并去除分享链接追踪参数（重启后完全生效）。"],
+            blockPromoPopups: ["拦截推广弹窗", "屏蔽 VIP/广告弹窗、自动续费页与 360 推广，不影响手动开通（重启后完全生效）。"],
+            blockPushToasts: ["拦截桌面推荐通知", "屏蔽日推、功能与沉浸式推荐通知，保留「一起听」邀请。"],
             disableBarBlur: ["修复播放页底栏闪烁", "关闭播放页底部毛玻璃效果以消除画面闪烁。"],
-            hideHomeBanners: ["隐藏首页精选活动", "隐藏首页「精选活动」横幅（关闭后重新进入首页恢复）。"],
+            hideHomeBanners: ["隐藏首页与精选页横幅", "隐藏首页与精选页推广横幅（切换后重新进入页面生效）。"],
             hidePetIcon: ["隐藏宠物图标", "隐藏顶部宠物入口（关闭后需重启恢复）。"],
-            optimizePerf: ["降低后台与渲染开销", "暂停不可见待机动画、关闭多余模糊、减少冗余日志并恢复窗口遮挡休眠（部分需重启）。"],
-            optimizeStorage: ["优化缓存与数据库", "仅对 webdb.dat 缓存库启用 WAL（synchronous=NORMAL）并限制本地接口缓存；关闭后重启可恢复默认模式。"],
+            optimizePerf: ["降低后台与渲染开销", "暂停不可见待机动画、减轻切页与滚动卡顿、屏蔽冗余日志并恢复窗口遮挡休眠（部分需重启）。"],
+            optimizeStorage: ["优化缓存与数据库", "仅对 webdb.dat 启用 WAL（synchronous=NORMAL）并限制本地接口缓存（数据库模式切换与恢复均需重启）。"],
             fixLyricTiming: ["修复歌词同步偏移", "修复播放、拖动进度条及重启后的歌词延迟与错位。"],
             blockP2P: ["禁用 P2P 后台上传", "跳过迅雷 P2P 代理改为直连曲库（需重启）。"],
             cleanSidebar: ["精简左侧边栏", "隐藏勾选的侧边栏入口与红点提醒。"],
@@ -402,6 +418,7 @@
             hideSidebarFollowing: "关注",
             hideSidebarRoam: "漫游",
             hideSidebarRedDots: "红点",
+            unsupportedNotice: "当前网易云音乐版本尚未适配，原生补丁与劫持规则已自动停用（界面调整与网页层拦截仍生效）。",
             linkSource: "GitHub",
             linkIssues: "问题反馈"
         }
@@ -557,6 +574,12 @@
             langGroup.appendChild(btn);
         });
 
+        var warnBanner = el.appendChild(make("div", "nt-warn"));
+        warnBanner.setAttribute("role", "status");
+        warnBanner.dataset.ntWarn = "unsupported";
+        var native = typeof api.nativeStatus === "function" ? api.nativeStatus() : null;
+        warnBanner.hidden = !(native && native.unsupportedVersion === true);
+
         var grid = el.appendChild(make("div", "nt-grid"));
         var headings = [];
         var rows = {};
@@ -624,6 +647,7 @@
                     branch.buttons[key].textContent = t[key];
                 });
             });
+            warnBanner.textContent = t.unsupportedNotice;
             sourceLink.textContent = t.linkSource;
             issuesLink.textContent = t.linkIssues;
         }
@@ -647,7 +671,7 @@
         }
 
         paint(api.settings());
-        api.onChange(paint);
+        el._ntDestroy = api.onChange(paint);
         return el;
     }
 
