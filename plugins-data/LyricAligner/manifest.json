@@ -1,0 +1,24 @@
+{
+  "$schema": "https://raw.githubusercontent.com/BetterNCM/BetterNCM-Plugins/refs/heads/master/manifest-schema.json",
+  "manifest_version": 1,
+  "name": "LyricAligner",
+  "slug": "lyric-aligner",
+  "author": "MiHN",
+  "author_link": "https://github.com/SUlTlUS",
+  "description": "为无逐字歌词的在线和本地歌曲生成逐字时间轴（自带前端音素预测，支持 AMLL TTML 歌词库、本地 HubertFA / 人声分离与自定义优先级）",
+  "preview": "preview.webp",
+  "version": "0.3.0",
+  "type": "extension",
+  "requirements": [ "ncm-tweaks" ],
+  "loadAfter": [ "RefinedNowPlayingNext" ],
+  "ncm-version-req": ">= 3.1.11",
+  "ncm3-compatible": true,
+  "betterncm_version": ">=1.0.0",
+  "injects": {
+    "Main": [
+      {
+        "file": "main.js"
+      }
+    ]
+  }
+}
