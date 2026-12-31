@@ -2,7 +2,7 @@
     // Persistent settings store and bridge to the native plugin.
     var NS = (root.NcmTweaks = root.NcmTweaks || {});
     var STORAGE_KEY = "ncm-tweaks:settings";
-    var VERSION = "0.4.5";
+    var VERSION = "0.5.0";
 
     var DEFAULT_LANG = (root.navigator && /^en/i.test(root.navigator.language || "")) ? "en" : "zh";
 

@@ -3,14 +3,14 @@
     "manifest_version": 1,
     "name": "NCM Tweaks",
     "slug": "ncm-tweaks",
-    "version": "0.4.5",
+    "version": "0.5.0",
     "author": "eepytofu",
     "author_link": "https://github.com/eepytofu",
     "description": "含原生进程补丁：修复歌词延迟、降低开销、优化数据库(WAL)、拦截遥测推广与 P2P",
     "preview": "preview.webp",
     "type": "extension",
     "betterncm_version": ">=1.3.4",
-    "ncm-version-req": ">=3.1.46 <3.1.47",
+    "ncm-version-req": ">=3.1.0 <3.1.47",
     "ncm3-compatible": true,
     "require_restart": true,
     "native_plugin": "backend.dll",
@@ -34,13 +34,13 @@
         ]
     },
     "hijacks": {
-        ">=3.1.46 <3.1.47": {
+        ">=3.1.45 <3.1.47": {
             "orpheus://orpheus/pub/app.html": [
                 {
                     "type": "replace",
                     "id": "ncm-tweaks-early-telemetry",
                     "from": "<script>window._enterAppTime=(new Date).getTime()</script>",
-                    "to": "<script>window._enterAppTime=(new Date).getTime();(function(){var e={fixLyricTiming:true,blockTelemetry:true,blockPromoPopups:true,blockPushToasts:true,optimizePerf:true,optimizeStorage:true,hideHomeBanners:false,hidePetIcon:false,hideFollowRedDot:false};try{var s=JSON.parse(localStorage.getItem('ncm-tweaks:settings')||'{}');['fixLyricTiming','blockTelemetry','blockPromoPopups','blockPushToasts','optimizePerf','optimizeStorage','hideHomeBanners','hidePetIcon'].forEach(function(k){if(typeof s[k]==='boolean')e[k]=s[k];});var cs=typeof s.cleanSidebar==='boolean'?s.cleanSidebar:false;var hf=typeof s.hideSidebarFollowing==='boolean'?s.hideSidebarFollowing:true;var hr=typeof s.hideSidebarRedDots==='boolean'?s.hideSidebarRedDots:true;e.hideFollowRedDot=cs&&(hf||hr);}catch(_){}window.__ncmTweaksEarly=e;window.__ncmTweaksBlockTelemetry=e.blockTelemetry;window.__ncmTweaksEarlyBlocked=[];window.__ncmTweaksEarlyBlockedCount=0;window.__ncmTweaksInc=function(k){var t=window.__ncmTweaks||(window.__ncmTweaksBoot||(window.__ncmTweaksBoot={}));t[k]=(t[k]||0)+1;};window.__ncmTweaksSkipApi=function(f,res){var w=window.__ncmTweaks||window.__ncmTweaksEarly;if(w&&w[f]){window.__ncmTweaksInc('_apiBlocked');return Promise.resolve(res);}return null;};window.__ncmTweaksAudit=function(f,flag){return function(src){var O=f(Boolean)(src).constructor;return new O(function(sub){var t=0,last,has=false;function fl(){t=0;if(has){has=false;sub.next(last);}}var inner=src.subscribe({next:function(v){var w=window.__ncmTweaks||window.__ncmTweaksEarly;if(window.__ncmTweaks)window.__ncmTweaks[flag]=true;if(w&&w.fixLyricTiming){if(t){clearTimeout(t);t=0;}has=false;sub.next(v);return;}last=v;has=true;if(!t)t=setTimeout(fl,500);},error:function(er){if(t){clearTimeout(t);t=0;}sub.error(er);},complete:function(){if(t){clearTimeout(t);t=0;}has=false;sub.complete();}});return function(){if(t){clearTimeout(t);t=0;}inner.unsubscribe();};});};};var neteaseRe=/(?:^|\\.)(?:163\\.com|126\\.net|163yun\\.com|netease\\.com)$/i;var fileRe=/^(?:musicapm|desktopApmSdk|music-corona)[^/]*\\.js$/i;function hit(u){if(!u)return false;try{var p=new URL(u,location.href);if(p.protocol!=='orpheus:'&&!neteaseRe.test(p.hostname.toLowerCase()))return false;var path=p.pathname||'';var idx=path.lastIndexOf('/');return fileRe.test(idx===-1?path:path.slice(idx+1));}catch(_){return false;}}window.__ncmTweaksMatchScript=hit;[window.HTMLHeadElement,window.HTMLBodyElement,window.HTMLHtmlElement].forEach(function(C){var p=C&&C.prototype;if(!p)return;['appendChild','insertBefore'].forEach(function(m){var o=p[m];if(typeof o!=='function')return;p[m]=function(n){if(window.__ncmTweaksBlockTelemetry&&n&&n.tagName==='SCRIPT'){var u=n.src||(n.getAttribute&&n.getAttribute('src'))||'';if((window.__ncmTweaksMatchScript||hit)(u)){if(typeof window.__ncmTweaksRecordBlock==='function'){window.__ncmTweaksRecordBlock(u);}else{window.__ncmTweaksEarlyBlockedCount+=1;if(window.__ncmTweaksEarlyBlocked.length>=20)window.__ncmTweaksEarlyBlocked.shift();window.__ncmTweaksEarlyBlocked.push(u);}setTimeout(function(){try{n.dispatchEvent(new Event('load'));}catch(_){}},0);return n;}}return o.apply(this,arguments);};});});window.__ncmTweaksEarlyHook=true;})();</script>"
+                    "to": "<script>window._enterAppTime=(new Date).getTime();(function(){var e={fixLyricTiming:true,blockTelemetry:true,blockPromoPopups:true,blockPushToasts:true,optimizePerf:true,optimizeStorage:true,hideHomeBanners:false,hidePetIcon:false,hideFollowRedDot:false};try{var s=JSON.parse(localStorage.getItem('ncm-tweaks:settings')||'{}');['fixLyricTiming','blockTelemetry','blockPromoPopups','blockPushToasts','optimizePerf','optimizeStorage','hideHomeBanners','hidePetIcon'].forEach(function(k){if(typeof s[k]==='boolean')e[k]=s[k];});var cs=typeof s.cleanSidebar==='boolean'?s.cleanSidebar:false;var hf=typeof s.hideSidebarFollowing==='boolean'?s.hideSidebarFollowing:true;var hr=typeof s.hideSidebarRedDots==='boolean'?s.hideSidebarRedDots:true;e.hideFollowRedDot=cs&&(hf||hr);}catch(_){}window.__ncmTweaksEarly=e;window.__ncmTweaksBlockTelemetry=e.blockTelemetry;window.__ncmTweaksEarlyBlocked=[];window.__ncmTweaksEarlyBlockedCount=0;window.__ncmTweaksInc=function(k){var t=window.__ncmTweaks||(window.__ncmTweaksBoot||(window.__ncmTweaksBoot={}));t[k]=(t[k]||0)+1;};window.__ncmTweaksSkipApi=function(f,res){var w=window.__ncmTweaks||window.__ncmTweaksEarly;if(w&&w[f]){window.__ncmTweaksInc('_apiBlocked');return Promise.resolve(res);}return null;};window.__ncmTweaksAudit=function(f,flag){return function(src){var O=f(Boolean)(src).constructor;return new O(function(sub){var t=0,last,has=false;function fl(){t=0;if(has){has=false;sub.next(last);}}var inner=src.subscribe({next:function(v){var w=window.__ncmTweaks||window.__ncmTweaksEarly;if(window.__ncmTweaks)window.__ncmTweaks[flag]=true;if(w&&w.fixLyricTiming){if(t){clearTimeout(t);t=0;}has=false;sub.next(v);return;}last=v;has=true;if(!t)t=setTimeout(fl,500);},error:function(er){if(t){clearTimeout(t);t=0;}sub.error(er);},complete:function(){if(t){clearTimeout(t);t=0;}has=false;sub.complete();}});return function(){if(t){clearTimeout(t);t=0;}inner.unsubscribe();};});};};var neteaseRe=/(?:^|\\.)(?:163\\.com|126\\.net|163yun\\.com|netease\\.com)$/i;var fileRe=/^(?:musicapm|desktopApmSdk|music-corona)[^/]*\\.js$/i;function hit(u){if(!u)return false;try{var p=new URL(u,location.href);if(p.protocol!=='orpheus:'&&!neteaseRe.test(p.hostname.toLowerCase()))return false;var path=p.pathname||'';var idx=path.lastIndexOf('/');return fileRe.test(idx===-1?path:path.slice(idx+1));}catch(_){return false;}}window.__ncmTweaksMatchScript=hit;[window.HTMLHeadElement,window.HTMLBodyElement,window.HTMLHtmlElement].forEach(function(C){var p=C&&C.prototype;if(!p)return;['appendChild','insertBefore'].forEach(function(m){var o=p[m];if(typeof o!=='function')return;p[m]=function(n){if(window.__ncmTweaksBlockTelemetry&&n&&n.tagName==='SCRIPT'){var u=n.src||(n.getAttribute&&n.getAttribute('src'))||'';if((window.__ncmTweaksMatchScript||hit)(u)){if(typeof window.__ncmTweaksRecordBlock==='function'){window.__ncmTweaksRecordBlock(u);}else{window.__ncmTweaksEarlyBlockedCount+=1;if(window.__ncmTweaksEarlyBlocked.length>=20)window.__ncmTweaksEarlyBlocked.shift();window.__ncmTweaksEarlyBlocked.push(u);}setTimeout(function(){try{n.dispatchEvent(new Event('load'));}catch(_){}},0);return n;}}return o.apply(this,arguments);};});});window.__ncmTweaksTier='full';window.__ncmTweaksEarlyHook=true;})();</script>"
                 }
             ],
             "orpheus://orpheus/pub/hybrid/app.chunk": [
@@ -593,6 +593,70 @@
                     "id": "ncm-tweaks-lyric-fetch-dedup-nolyric",
                     "from": "else yield b({type:\"clearLyric\"}),(D||N&&200!==N.code)&&(yield b({type:\"setLyricFetchFailed\",payload:{isLyricFetchFailed:!0}}))}U&&(j=E)}",
                     "to": "else yield b({type:\"clearLyric\"}),(D||N&&200!==N.code)&&(yield b({type:\"setLyricFetchFailed\",payload:{isLyricFetchFailed:!0}}))}if(U){j=E;yield b({type:\"onUpdate\",payload:{isLoading:!1}})}else !D&&N&&200===N.code&&!j&&(j=t)}"
+                }
+            ]
+        },
+        ">=3.1.15 <3.1.45": {
+            "orpheus://orpheus/pub/app.html": [
+                {
+                    "type": "replace",
+                    "id": "ncm-tweaks-early-telemetry",
+                    "from": "<script>window._enterAppTime=(new Date).getTime()</script>",
+                    "to": "<script>window._enterAppTime=(new Date).getTime();(function(){var e={fixLyricTiming:true,blockTelemetry:true,blockPromoPopups:true,blockPushToasts:true,optimizePerf:true,optimizeStorage:true,hideHomeBanners:false,hidePetIcon:false,hideFollowRedDot:false};try{var s=JSON.parse(localStorage.getItem('ncm-tweaks:settings')||'{}');['fixLyricTiming','blockTelemetry','blockPromoPopups','blockPushToasts','optimizePerf','optimizeStorage','hideHomeBanners','hidePetIcon'].forEach(function(k){if(typeof s[k]==='boolean')e[k]=s[k];});var cs=typeof s.cleanSidebar==='boolean'?s.cleanSidebar:false;var hf=typeof s.hideSidebarFollowing==='boolean'?s.hideSidebarFollowing:true;var hr=typeof s.hideSidebarRedDots==='boolean'?s.hideSidebarRedDots:true;e.hideFollowRedDot=cs&&(hf||hr);}catch(_){}window.__ncmTweaksEarly=e;window.__ncmTweaksBlockTelemetry=e.blockTelemetry;window.__ncmTweaksEarlyBlocked=[];window.__ncmTweaksEarlyBlockedCount=0;window.__ncmTweaksInc=function(k){var t=window.__ncmTweaks||(window.__ncmTweaksBoot||(window.__ncmTweaksBoot={}));t[k]=(t[k]||0)+1;};window.__ncmTweaksSkipApi=function(f,res){var w=window.__ncmTweaks||window.__ncmTweaksEarly;if(w&&w[f]){window.__ncmTweaksInc('_apiBlocked');return Promise.resolve(res);}return null;};window.__ncmTweaksAudit=function(f,flag){return function(src){var O=f(Boolean)(src).constructor;return new O(function(sub){var t=0,last,has=false;function fl(){t=0;if(has){has=false;sub.next(last);}}var inner=src.subscribe({next:function(v){var w=window.__ncmTweaks||window.__ncmTweaksEarly;if(window.__ncmTweaks)window.__ncmTweaks[flag]=true;if(w&&w.fixLyricTiming){if(t){clearTimeout(t);t=0;}has=false;sub.next(v);return;}last=v;has=true;if(!t)t=setTimeout(fl,500);},error:function(er){if(t){clearTimeout(t);t=0;}sub.error(er);},complete:function(){if(t){clearTimeout(t);t=0;}has=false;sub.complete();}});return function(){if(t){clearTimeout(t);t=0;}inner.unsubscribe();};});};};var neteaseRe=/(?:^|\\.)(?:163\\.com|126\\.net|163yun\\.com|netease\\.com)$/i;var fileRe=/^(?:musicapm|desktopApmSdk|music-corona)[^/]*\\.js$/i;function hit(u){if(!u)return false;try{var p=new URL(u,location.href);if(p.protocol!=='orpheus:'&&!neteaseRe.test(p.hostname.toLowerCase()))return false;var path=p.pathname||'';var idx=path.lastIndexOf('/');return fileRe.test(idx===-1?path:path.slice(idx+1));}catch(_){return false;}}window.__ncmTweaksMatchScript=hit;[window.HTMLHeadElement,window.HTMLBodyElement,window.HTMLHtmlElement].forEach(function(C){var p=C&&C.prototype;if(!p)return;['appendChild','insertBefore'].forEach(function(m){var o=p[m];if(typeof o!=='function')return;p[m]=function(n){if(window.__ncmTweaksBlockTelemetry&&n&&n.tagName==='SCRIPT'){var u=n.src||(n.getAttribute&&n.getAttribute('src'))||'';if((window.__ncmTweaksMatchScript||hit)(u)){if(typeof window.__ncmTweaksRecordBlock==='function'){window.__ncmTweaksRecordBlock(u);}else{window.__ncmTweaksEarlyBlockedCount+=1;if(window.__ncmTweaksEarlyBlocked.length>=20)window.__ncmTweaksEarlyBlocked.shift();window.__ncmTweaksEarlyBlocked.push(u);}setTimeout(function(){try{n.dispatchEvent(new Event('load'));}catch(_){}},0);return n;}}return o.apply(this,arguments);};});});window.__ncmTweaksTier='compat';window.__ncmTweaksEarlyHook=true;})();</script>"
+                }
+            ],
+            "orpheus://orpheus/pub/hybrid/app.chunk": [
+                {
+                    "type": "regex",
+                    "id": "ncm-tweaks-lyric-sync-main",
+                    "from": "Object\\(([A-Za-z0-9_$]+)\\.auditTime\\)\\(500\\),Object\\(\\1\\.filter\\)\\(\\(\\)=>!\\(null===([A-Za-z0-9_$]+)\\|\\|void 0===\\2\\|\\|!\\2\\.current\\)\\)",
+                    "to": "(window.__ncmTweaksAudit?window.__ncmTweaksAudit(Object($1.filter),'_hijackMain'):Object($1.auditTime)(500)),Object($1.filter)(()=>!(null===$2||void 0===$2||!$2.current))"
+                },
+                {
+                    "type": "regex",
+                    "id": "ncm-tweaks-lyric-sync-mini",
+                    "from": "Object\\(([A-Za-z0-9_$]+)\\.auditTime\\)\\(500\\),Object\\(\\1\\.map\\)\\(([A-Za-z0-9_$]+)=>\\{const ([A-Za-z0-9_$]+)=((?:Number\\()?\\2\\.current\\)?),([A-Za-z0-9_$]+)=Object\\(([A-Za-z0-9_$]+)\\.([A-Za-z0-9_$]+)\\)\\(",
+                    "to": "(window.__ncmTweaksAudit?window.__ncmTweaksAudit(Object($1.filter),'_hijackMini'):Object($1.auditTime)(500)),Object($1.map)($2=>{const $3=$4,$5=Object($6.$7)("
+                },
+                {
+                    "type": "replace",
+                    "id": "ncm-tweaks-vip-cashier-auto",
+                    "from": "static openCashier(e){",
+                    "to": "static openCashier(e){var __nt=window.__ncmTweaks||window.__ncmTweaksEarly;if(e&&e.refer==='iosCashierPopWindow'&&__nt&&__nt.blockPromoPopups){window.__ncmTweaksInc&&window.__ncmTweaksInc('_cashierBlocked');return;}"
+                },
+                {
+                    "type": "replace",
+                    "id": "ncm-tweaks-vip-send-modal",
+                    "from": "static openGeneralSendVipModel(e){",
+                    "to": "static openGeneralSendVipModel(e){var __nt=window.__ncmTweaks||window.__ncmTweaksEarly;if(e&&e.exposureCode&&__nt&&__nt.blockPromoPopups){window.__ncmTweaksInc&&window.__ncmTweaksInc('_sendVipBlocked');return;}"
+                },
+                {
+                    "type": "regex",
+                    "id": "ncm-tweaks-applog-mute",
+                    "from": "return yield ([A-Za-z0-9_$]+)\\.call\\(\"app\\.log\",e\\),!0",
+                    "to": "if((window.__ncmTweaks||window.__ncmTweaksEarly||{}).optimizePerf){window.__ncmTweaksInc&&window.__ncmTweaksInc('_appLogSuppressed');return!0}return yield $1.call(\"app.log\",e),!0"
+                },
+                {
+                    "type": "replace",
+                    "id": "ncm-tweaks-marquee-focus",
+                    "from": "windowFocus:!1,windowShow:!0,vinylPage:\"all\"",
+                    "to": "windowFocus:!!(window.__ncmTweaks||window.__ncmTweaksEarly||{}).optimizePerf,windowShow:!0,vinylPage:\"all\""
+                },
+                {
+                    "type": "replace",
+                    "id": "ncm-tweaks-wheel-passive",
+                    "from": "const e=u.current,t=e=>{e.stopPropagation()};return e.addEventListener(\"wheel\",t),()=>{e.removeEventListener(\"wheel\",t)}});",
+                    "to": "const e=u.current,t=e=>{e.stopPropagation()};return e.addEventListener(\"wheel\",t,{passive:!0}),()=>{e.removeEventListener(\"wheel\",t)}},[]);"
+                }
+            ]
+        },
+        ">=3.1.0 <3.1.15": {
+            "orpheus://orpheus/pub/app.html": [
+                {
+                    "type": "replace",
+                    "id": "ncm-tweaks-early-telemetry",
+                    "from": "<script>window._enterAppTime=(new Date).getTime()</script>",
+                    "to": "<script>window._enterAppTime=(new Date).getTime();(function(){var e={fixLyricTiming:true,blockTelemetry:true,blockPromoPopups:true,blockPushToasts:true,optimizePerf:true,optimizeStorage:true,hideHomeBanners:false,hidePetIcon:false,hideFollowRedDot:false};try{var s=JSON.parse(localStorage.getItem('ncm-tweaks:settings')||'{}');['fixLyricTiming','blockTelemetry','blockPromoPopups','blockPushToasts','optimizePerf','optimizeStorage','hideHomeBanners','hidePetIcon'].forEach(function(k){if(typeof s[k]==='boolean')e[k]=s[k];});var cs=typeof s.cleanSidebar==='boolean'?s.cleanSidebar:false;var hf=typeof s.hideSidebarFollowing==='boolean'?s.hideSidebarFollowing:true;var hr=typeof s.hideSidebarRedDots==='boolean'?s.hideSidebarRedDots:true;e.hideFollowRedDot=cs&&(hf||hr);}catch(_){}window.__ncmTweaksEarly=e;window.__ncmTweaksBlockTelemetry=e.blockTelemetry;window.__ncmTweaksEarlyBlocked=[];window.__ncmTweaksEarlyBlockedCount=0;window.__ncmTweaksInc=function(k){var t=window.__ncmTweaks||(window.__ncmTweaksBoot||(window.__ncmTweaksBoot={}));t[k]=(t[k]||0)+1;};var neteaseRe=/(?:^|\\.)(?:163\\.com|126\\.net|163yun\\.com|netease\\.com)$/i;var fileRe=/^(?:musicapm|desktopApmSdk|music-corona)[^/]*\\.js$/i;function hit(u){if(!u)return false;try{var p=new URL(u,location.href);if(p.protocol!=='orpheus:'&&!neteaseRe.test(p.hostname.toLowerCase()))return false;var path=p.pathname||'';var idx=path.lastIndexOf('/');return fileRe.test(idx===-1?path:path.slice(idx+1));}catch(_){return false;}}window.__ncmTweaksMatchScript=hit;[window.HTMLHeadElement,window.HTMLBodyElement,window.HTMLHtmlElement].forEach(function(C){var p=C&&C.prototype;if(!p)return;['appendChild','insertBefore'].forEach(function(m){var o=p[m];if(typeof o!=='function')return;p[m]=function(n){if(window.__ncmTweaksBlockTelemetry&&n&&n.tagName==='SCRIPT'){var u=n.src||(n.getAttribute&&n.getAttribute('src'))||'';if((window.__ncmTweaksMatchScript||hit)(u)){if(typeof window.__ncmTweaksRecordBlock==='function'){window.__ncmTweaksRecordBlock(u);}else{window.__ncmTweaksEarlyBlockedCount+=1;if(window.__ncmTweaksEarlyBlocked.length>=20)window.__ncmTweaksEarlyBlocked.shift();window.__ncmTweaksEarlyBlocked.push(u);}setTimeout(function(){try{n.dispatchEvent(new Event('load'));}catch(_){}},0);return n;}}return o.apply(this,arguments);};});});window.__ncmTweaksTier='compat';window.__ncmTweaksEarlyHook=true;})();</script>"
                 }
             ]
         }

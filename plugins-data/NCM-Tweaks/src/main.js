@@ -16,6 +16,7 @@
     var bootInit = root.__ncmTweaksBoot || {};
     var api = {
         version: settings.version,
+        tier: root.__ncmTweaksTier || null,
         _hijackMain: false,
         _hijackMini: false,
         _cashierBlocked: bootInit._cashierBlocked || 0,
@@ -34,6 +35,7 @@
             var boot = root.__ncmTweaksBoot || {};
             return {
                 version: settings.version,
+                tier: root.__ncmTweaksTier || null,
                 settings: settings.get(),
                 earlyBootstrap: root.__ncmTweaksEarlyHook === true,
                 hijackMain: api._hijackMain,
@@ -199,10 +201,12 @@
         });
     }
     if (host && typeof host.onConfig === "function") {
-        // A panel keeps its settings listener even when BetterNCM detaches it.
+        // A panel keeps its settings listener even when BetterNCM detaches it;
+        // refresh capability state on reopen in case late native install settled.
         var panel;
         host.onConfig(function () {
             if (!panel) panel = NS.panel.build(api);
+            else if (typeof panel._ntRefreshCaps === "function") panel._ntRefreshCaps();
             return panel;
         });
     }
