@@ -1,0 +1,25 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>LyricAligner Worker</title>
+<script>
+'use strict';
+window.addEventListener('message', function connect(event) {
+	if (event.source !== parent || event.origin !== 'orpheus://orpheus' || !event.ports[0]) return;
+	window.removeEventListener('message', connect);
+	const port = event.ports[0];
+	let url;
+	try {
+		url = URL.createObjectURL(event.data.script);
+		const worker = new Worker(url, { name: 'LyricAligner' });
+		worker.onerror = event => port.postMessage({ fatal: event.message || 'Worker script failed' });
+		worker.onmessageerror = () => port.postMessage({ fatal: 'Invalid worker response' });
+		worker.onmessage = event => port.postMessage(event.data, event.data.transfer || []);
+		port.onmessage = event => worker.postMessage(event.data, event.data.transfer || []);
+		port.postMessage({ ready: true });
+	} catch (err) {
+		port.postMessage({ error: err.message });
+	} finally {
+		if (url) URL.revokeObjectURL(url);
+	}
+});
+</script>
