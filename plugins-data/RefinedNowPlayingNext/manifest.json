@@ -5,7 +5,7 @@
   "author_links": [ "https://github.com/SUlTlUS", "https://github.com/solstice23/refined-now-playing-netease" ],
   "description": "重新设计的正在播放页面和歌词适配全新网易云音乐",
   "preview": "preview.webp",
-  "version": "3.1.7",
+  "version": "3.1.8",
   "type": "extension",
   "requirements": [],
   "loadAfter": [ "MaterialYouTheme", "LibFrontendPlay", "SimpleAudioVisualizer" ],
