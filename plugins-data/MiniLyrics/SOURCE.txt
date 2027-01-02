@@ -1,8 +1,8 @@
 MiniLyrics — GPL-3.0-or-later
 Author: shoebillback
-Corresponding source commit: d0fc506cd361b52305abc1d255f0671ccea0c619
-Source: https://github.com/shoebillback/MiniLyrics/tree/d0fc506cd361b52305abc1d255f0671ccea0c619
-Full source archive: https://github.com/shoebillback/MiniLyrics/archive/d0fc506cd361b52305abc1d255f0671ccea0c619.zip
+Corresponding source commit: f5e826451db50471cee76ca0d9e56ee9beec0c7a
+Source: https://github.com/shoebillback/MiniLyrics/tree/f5e826451db50471cee76ca0d9e56ee9beec0c7a
+Full source archive: https://github.com/shoebillback/MiniLyrics/archive/f5e826451db50471cee76ca0d9e56ee9beec0c7a.zip
 Build: install MinGW-w64 g++ and run powershell -NoProfile -File .\build.ps1
-GitHub Actions build: https://github.com/shoebillback/MiniLyrics/actions/runs/49928772465
+GitHub Actions build: https://github.com/shoebillback/MiniLyrics/actions/runs/53154138633
 Keep the referenced source commit and its complete build scripts publicly available.
